@@ -31,9 +31,9 @@ let admin: SignedInHttp;
 let apiKey: string;
 
 const STRIPE = {
-  secretKey: 'sk_test_conn',
+  secretKey: 'sk_live_conn',
   webhookSecret: 'whsec_conn',
-  publishableKey: 'pk_test_conn',
+  publishableKey: 'pk_live_conn',
 };
 
 beforeAll(async () => {
@@ -103,7 +103,7 @@ describe('managing Gateway Connections', () => {
       (c) => c.gatewayId === 'stripe',
     );
     expect(stored?.credentialsCiphertext).toBeTruthy();
-    expect(stored?.credentialsCiphertext).not.toContain('sk_test_conn');
+    expect(stored?.credentialsCiphertext).not.toContain('sk_live_conn');
     expect(stored?.credentialsKeyId).toBe('dev');
   });
 
@@ -129,10 +129,10 @@ describe('managing Gateway Connections', () => {
     const id = (await connectStripe()).body.id as string;
     const res = await admin
       .post(`/internal/gateway-connections/${id}/credentials`)
-      .send({ credentials: { ...STRIPE, secretKey: 'sk_test_rotated' } });
+      .send({ credentials: { ...STRIPE, secretKey: 'sk_live_rotated' } });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.credentialsVersion).toBe(2);
-    expect(JSON.stringify(res.body)).not.toContain('sk_test_rotated');
+    expect(JSON.stringify(res.body)).not.toContain('sk_live_rotated');
   });
 
   it('enables and disables', async () => {
@@ -215,7 +215,7 @@ describe('starting a PaymentTransaction', () => {
     const { res } = await startAttempt('stripe');
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.attempt.nextAction.clientParams.publishableKey).toBe(
-      'pk_test_conn',
+      'pk_live_conn',
     );
   });
 

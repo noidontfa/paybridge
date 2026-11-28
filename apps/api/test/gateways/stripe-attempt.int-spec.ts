@@ -7,7 +7,7 @@ import { STRIPE_HTTP_CLIENT } from '../../src/gateways/gateways.module.js';
 import { FixtureHttpClient } from '../../src/gateways/stripe/fixture-http-client.js';
 import { ManageGatewayConnections } from '../../src/payment-core/application/use-cases/manage-gateway-connections.js';
 import { newId } from '../../src/payment-core/domain/ids.js';
-import { defaultScope } from '../setup/organizations.js';
+import { DEFAULT_ORGANIZATION_ID, testScope } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { bearer, createApiKey } from '../setup/api-keys.js';
@@ -36,7 +36,13 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication({ logger: false });
   app.setGlobalPrefix(GLOBAL_PREFIX);
   await app.init();
-  apiKey = await createApiKey(prisma);
+  // Stripe test keys: a Test Gateway Connection and a Test API Key (ADR 0012).
+  apiKey = await createApiKey(
+    prisma,
+    DEFAULT_ORGANIZATION_ID,
+    'Test key',
+    'TEST',
+  );
   connections = moduleRef.get(ManageGatewayConnections);
 });
 
@@ -49,7 +55,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetDatabase(prisma);
   // The Organization's own Stripe account (ADR 0007).
-  await connections.create(defaultScope, {
+  await connections.create(testScope, {
     gatewayId: 'stripe',
     credentials: {
       secretKey: STRIPE_ENV.STRIPE_SECRET_KEY,
@@ -63,7 +69,8 @@ describe('POST /api/payments/:paymentId/attempts with gatewayId "stripe"', () =>
   it('returns a CLIENT_SDK next action with clientParams', async () => {
     stripeHttp.respond(200, 'payment-intent.requires-payment-method');
     const created = await request(app.getHttpServer())
-      .post('/api/payments').set(bearer(apiKey))
+      .post('/api/payments')
+      .set(bearer(apiKey))
       .send({
         amount: '150000',
         currency: 'VND',
@@ -72,7 +79,8 @@ describe('POST /api/payments/:paymentId/attempts with gatewayId "stripe"', () =>
       .expect(201);
 
     const res = await request(app.getHttpServer())
-      .post(`/api/payments/${created.body.id}/attempts`).set(bearer(apiKey))
+      .post(`/api/payments/${created.body.id}/attempts`)
+      .set(bearer(apiKey))
       .send({ gatewayId: 'stripe', returnUrl: 'https://shop.example/return' })
       .expect(201);
 

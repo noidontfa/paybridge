@@ -13,9 +13,14 @@ import {
   gatewayListSchema,
 } from '../../contract/console/gateways.js';
 import { createConsoleApp, type ConsoleApp } from '../../setup/console-app.js';
-import { resetDatabase } from '../../setup/reset-db.js';
+import { connectFakeGateway, resetDatabase } from '../../setup/reset-db.js';
+import { GatewaysOverview } from '../../../src/payment-core/application/use-cases/console/gateways.js';
 import { createTestPrismaClient } from '../../setup/test-prisma.js';
-import { DEFAULT_ORGANIZATION_ID } from '../../setup/organizations.js';
+import {
+  DEFAULT_ORGANIZATION_ID,
+  defaultScope,
+  testScope,
+} from '../../setup/organizations.js';
 
 // Ticket 06: GET /internal/gateways and /internal/gateways/:id over HTTP on
 // real PostgreSQL. Responses are parsed with the Console's copied schemas.
@@ -74,10 +79,12 @@ async function insertPaymentOn(...gatewayIds: string[]): Promise<void> {
   }
 }
 
-/** The per-connection Callback URL names the default Organization's connection. */
-async function fakeConnectionId(): Promise<string> {
+/** The per-connection Callback URL names the default Organization's connection in that Mode. */
+async function fakeConnectionId(
+  mode: 'LIVE' | 'TEST' = 'LIVE',
+): Promise<string> {
   const row = await prisma.gatewayConnection.findFirstOrThrow({
-    where: { organizationId: DEFAULT_ORGANIZATION_ID, gatewayId: 'fake' },
+    where: { organizationId: DEFAULT_ORGANIZATION_ID, mode, gatewayId: 'fake' },
   });
   return row.id;
 }
@@ -98,17 +105,37 @@ describe('gateways without Stripe configured', () => {
   });
   beforeEach(() => resetDatabase(prisma));
 
-  it('lists the registered fake gateway as test mode with its Callback URL', async () => {
+  it("lists the registered fake gateway in the User's Mode with its Callback URL", async () => {
     const list = await api.getValid('/internal/gateways', gatewayListSchema);
     expect(list.items).toEqual([
       {
         id: 'fake',
         registered: true,
         configured: true,
-        mode: 'test',
+        mode: 'live',
         callbackUrl: `https://pay.example.com/api/webhooks/fake/${await fakeConnectionId()}`,
       },
     ]);
+  });
+
+  it("shows the selected Mode's connection, each Mode with its own Callback URL", async () => {
+    await connectFakeGateway(prisma, 'TEST');
+    const overview = api.app.get(GatewaysOverview);
+
+    const [live] = await overview.list(defaultScope);
+    const [test] = await overview.list(testScope);
+
+    expect(live).toMatchObject({
+      id: 'fake',
+      mode: 'live',
+      callbackUrl: `https://pay.example.com/api/webhooks/fake/${await fakeConnectionId('LIVE')}`,
+    });
+    expect(test).toMatchObject({
+      id: 'fake',
+      mode: 'test',
+      callbackUrl: `https://pay.example.com/api/webhooks/fake/${await fakeConnectionId('TEST')}`,
+    });
+    expect(test?.callbackUrl).not.toBe(live?.callbackUrl);
   });
 
   it('also lists a gateway that holds data but has no plugin, as unregistered', async () => {
@@ -118,7 +145,7 @@ describe('gateways without Stripe configured', () => {
       ['fake', true, true],
       ['stripe', false, false],
     ]);
-    expect(list.items.every((g) => g.mode === 'test')).toBe(true);
+    expect(list.items.every((g) => g.mode === 'live')).toBe(true);
   });
 
   it('detail counts the last 24 hours of Callbacks by status, every status present', async () => {
@@ -221,7 +248,7 @@ describe('gateways with Stripe configured', () => {
   });
   beforeEach(() => resetDatabase(prisma));
 
-  it('lists both gateways, derives Stripe mode from the key, and never leaks a credential', async () => {
+  it("lists both gateways in the User's Mode and never leaks a credential", async () => {
     const res = await api.get('/internal/gateways');
     const list = gatewayListSchema.parse(res.body);
     expect(list.items).toEqual([
@@ -229,14 +256,14 @@ describe('gateways with Stripe configured', () => {
         id: 'fake',
         registered: true,
         configured: true,
-        mode: 'test',
+        mode: 'live',
         callbackUrl: `https://pay.example.com/api/webhooks/fake/${await fakeConnectionId()}`,
       },
       {
         id: 'stripe',
         registered: true,
         configured: true,
-        mode: 'test',
+        mode: 'live',
         callbackUrl: 'https://pay.example.com/api/webhooks/stripe',
       },
     ]);

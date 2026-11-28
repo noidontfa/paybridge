@@ -3,6 +3,7 @@ import {
   GatewayConnectionExistsError,
   GatewayConnectionNotFoundError,
   GatewayConnectionUsedError,
+  GatewayModeNotSupportedError,
   InvalidGatewayCredentialsError,
   UnknownGatewayIdError,
 } from '../../domain/errors.js';
@@ -10,11 +11,12 @@ import { newId } from '../../domain/ids.js';
 import type { GatewayConnection } from '../../domain/entities/gateway-connection.js';
 import {
   scopeOfRow,
+  type Mode,
   type OrganizationScope,
   type ReadScope,
 } from '../../domain/value-objects/organization-scope.js';
 import { UniqueViolationError } from '../../domain/repositories/repositories.js';
-import { GatewayManager } from '../gateway-manager.js';
+import { GatewayManager, gatewayModeOf } from '../gateway-manager.js';
 import { CredentialCipher } from '../../domain/services/credential-cipher.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
 
@@ -22,6 +24,8 @@ import { TransactionRunner } from '../../domain/repositories/transaction-runner.
 export interface GatewayConnectionView {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test; the connection acts only for its own Mode's Payments. */
+  readonly mode: Mode;
   readonly gatewayId: string;
   readonly enabled: boolean;
   readonly credentialsVersion: number;
@@ -34,7 +38,9 @@ export interface GatewayConnectionView {
 /**
  * Organization Admins manage their Organization's Gateway Connections
  * (ADR 0007): connect, replace credentials, enable, disable, and delete one
- * that was never used.
+ * that was never used. Each connection belongs to the scope's Mode; a gateway
+ * is connected at most once per Mode, only in a Mode its plugin supports, and
+ * with credentials for that Mode (ADR 0012).
  */
 @Injectable()
 export class ManageGatewayConnections {
@@ -53,7 +59,7 @@ export class ManageGatewayConnections {
     scope: OrganizationScope,
     input: { gatewayId: string; credentials?: unknown },
   ): Promise<GatewayConnectionView> {
-    const sealed = this.seal(input.gatewayId, input.credentials);
+    const sealed = this.seal(scope, input.gatewayId, input.credentials);
     try {
       const row = await this.runner.repositories.gatewayConnections.create(
         scope,
@@ -80,7 +86,7 @@ export class ManageGatewayConnections {
   ): Promise<GatewayConnectionView> {
     const repo = this.runner.repositories.gatewayConnections;
     const existing = await this.require(scope, id);
-    const sealed = this.seal(existing.gatewayId, credentials);
+    const sealed = this.seal(scope, existing.gatewayId, credentials);
     if (!sealed) {
       throw new InvalidGatewayCredentialsError(existing.gatewayId, [
         'this gateway takes no credentials',
@@ -125,15 +131,20 @@ export class ManageGatewayConnections {
     return row;
   }
 
-  /** Validates the credentials for the gateway, then encrypts them. */
+  /** Validates the credentials for the gateway in the scope's Mode, then encrypts them. */
   private seal(
+    scope: OrganizationScope,
     gatewayId: string,
     credentials: unknown,
   ): { ciphertext: string; keyId: string } | null {
     if (!this.gateways.isRegistered(gatewayId)) {
       throw new UnknownGatewayIdError(gatewayId);
     }
-    const schema = this.gateways.credentialsSchema(gatewayId);
+    const mode = gatewayModeOf(scope.mode);
+    if (!this.gateways.supportsMode(gatewayId, mode)) {
+      throw new GatewayModeNotSupportedError(gatewayId, scope.mode);
+    }
+    const schema = this.gateways.credentialsSchema(gatewayId, mode);
     if (!schema) {
       if (credentials !== undefined && credentials !== null) {
         throw new InvalidGatewayCredentialsError(gatewayId, [
@@ -159,6 +170,7 @@ export class ManageGatewayConnections {
     return {
       id: row.id,
       organizationId: row.organizationId,
+      mode: row.mode,
       gatewayId: row.gatewayId,
       enabled: row.enabled,
       credentialsVersion: row.credentialsVersion,

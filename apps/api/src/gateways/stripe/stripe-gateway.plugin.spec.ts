@@ -9,7 +9,10 @@ import {
   type InitiateInput,
 } from '../../payment-core/port/index.js';
 import { FixtureHttpClient } from './fixture-http-client.js';
-import { StripeGatewayPlugin } from './stripe-gateway.plugin.js';
+import {
+  StripeGatewayPlugin,
+  stripeGatewayFactory,
+} from './stripe-gateway.plugin.js';
 
 const ATTEMPT_KEY = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const WEBHOOK_SECRET = 'whsec_test_fixture';
@@ -33,6 +36,7 @@ describe('StripeGatewayPlugin', () => {
     logger.warn.mockClear();
     http = new FixtureHttpClient();
     plugin = new StripeGatewayPlugin({
+      mode: 'test',
       secretKey: 'sk_test_fixture',
       publishableKey: 'pk_test_fixture',
       webhookSecret: WEBHOOK_SECRET,
@@ -48,15 +52,57 @@ describe('StripeGatewayPlugin', () => {
       expect(plugin.capabilities.supportsCancel).toBe(true);
       expect(plugin.callbackHeaders).toEqual(['stripe-signature']);
       expect(typeof plugin.cancel).toBe('function');
-      expect(plugin.mode).toBe('test');
-      expect(
-        new StripeGatewayPlugin({
-          secretKey: 'sk_live_fixture',
-          publishableKey: 'pk_live_fixture',
-          webhookSecret: WEBHOOK_SECRET,
-          httpClient: http,
-        }).mode,
-      ).toBe('live');
+    });
+
+    it('runs in the Mode its Gateway Connection is in, never one read from the key', () => {
+      const credentials = {
+        secretKey: 'sk_test_fixture',
+        publishableKey: 'pk_test_fixture',
+        webhookSecret: WEBHOOK_SECRET,
+      };
+      expect(stripeGatewayFactory.modes).toEqual(['test', 'live']);
+      expect(stripeGatewayFactory.create(credentials, 'test').mode).toBe(
+        'test',
+      );
+      expect(stripeGatewayFactory.create(credentials, 'live').mode).toBe(
+        'live',
+      );
+    });
+  });
+
+  describe('credentials', () => {
+    const credentials = (secretKey: string, publishableKey: string) => ({
+      secretKey,
+      publishableKey,
+      webhookSecret: 'whsec_x',
+    });
+    const schema = stripeGatewayFactory.credentialsSchema!;
+    const errorsOf = (mode: 'test' | 'live', secretKey: string, pk: string) => {
+      const parsed = schema(mode).safeParse(credentials(secretKey, pk));
+      return parsed.success ? [] : parsed.error.issues.map((i) => i.message);
+    };
+
+    it('takes test keys on a Test connection and live keys on a Live one', () => {
+      expect(errorsOf('test', 'sk_test_1', 'pk_test_1')).toEqual([]);
+      expect(errorsOf('test', 'rk_test_1', 'pk_test_1')).toEqual([]);
+      expect(errorsOf('live', 'sk_live_1', 'pk_live_1')).toEqual([]);
+      expect(errorsOf('live', 'rk_live_1', 'pk_live_1')).toEqual([]);
+    });
+
+    it('refuses live keys on a Test connection', () => {
+      expect(errorsOf('test', 'sk_live_1', 'pk_test_1')).toEqual([
+        'is a live key; a Test Gateway Connection takes test keys',
+      ]);
+      expect(errorsOf('test', 'rk_live_1', 'pk_test_1')).toHaveLength(1);
+      expect(errorsOf('test', 'sk_test_1', 'pk_live_1')).toHaveLength(1);
+    });
+
+    it('refuses test keys on a Live connection', () => {
+      expect(errorsOf('live', 'sk_test_1', 'pk_live_1')).toEqual([
+        'is a test key; a Live Gateway Connection takes live keys',
+      ]);
+      expect(errorsOf('live', 'rk_test_1', 'pk_live_1')).toHaveLength(1);
+      expect(errorsOf('live', 'sk_live_1', 'pk_test_1')).toHaveLength(1);
     });
   });
 
@@ -491,6 +537,7 @@ describe('StripeGatewayPlugin', () => {
 
     it('ignores a test-mode event on live keys', async () => {
       const live = new StripeGatewayPlugin({
+        mode: 'live',
         secretKey: 'sk_live_fixture',
         publishableKey: 'pk_live_fixture',
         webhookSecret: WEBHOOK_SECRET,

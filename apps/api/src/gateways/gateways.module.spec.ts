@@ -105,6 +105,7 @@ describe('Gateway composition root', () => {
         GatewayManagerModule.forRoot({ imports: [GatewaysModule] }),
       ],
     }).compile();
+    // The env account predates Modes: it is the default Organization's Live account.
     const plugin = moduleRef.get(GatewayManager).resolve('stripe');
 
     const sign = (secret: string) => {
@@ -112,14 +113,14 @@ describe('Gateway composition root', () => {
         id: 'evt_1QxModule',
         object: 'event',
         type: 'payment_intent.succeeded',
-        livemode: false,
+        livemode: true,
         data: {
           object: {
             id: 'pi_3QxModule',
             object: 'payment_intent',
             amount: 150000,
             amount_received: 150000,
-            livemode: false,
+            livemode: true,
             metadata: { attemptKey: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b' },
           },
         },

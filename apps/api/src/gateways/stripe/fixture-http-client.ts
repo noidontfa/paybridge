@@ -45,9 +45,17 @@ export class FixtureHttpClient extends Stripe.HttpClient {
   readonly requests: RecordedRequest[] = [];
   private readonly replies: Reply[] = [];
 
-  /** Queues a response whose JSON body is the named fixture. */
-  respond(status: number, fixture: string): this {
-    this.replies.push({ kind: 'response', status, body: loadFixture(fixture) });
+  /**
+   * Queues a response whose JSON body is the named fixture, with any
+   * top-level fields replaced by `overrides` (for example another `id`).
+   */
+  respond(
+    status: number,
+    fixture: string,
+    overrides: Readonly<Record<string, unknown>> = {},
+  ): this {
+    const body = { ...(loadFixture(fixture) as object), ...overrides };
+    this.replies.push({ kind: 'response', status, body });
     return this;
   }
 
@@ -77,7 +85,9 @@ export class FixtureHttpClient extends Stripe.HttpClient {
     });
     const reply = this.replies.shift();
     if (!reply) {
-      return Promise.reject(new Error(`No fixture queued for ${method} ${path}`));
+      return Promise.reject(
+        new Error(`No fixture queued for ${method} ${path}`),
+      );
     }
     if (reply.kind === 'failure') return Promise.reject(reply.error);
     return Promise.resolve(new FixtureResponse(reply.status, reply.body));

@@ -13,7 +13,10 @@ import {
   fakeGatewayFactory,
   fakeQrGatewayFactory,
 } from './fake/fake-gateway.plugin.js';
-import { stripeGatewayFactory } from './stripe/stripe-gateway.plugin.js';
+import {
+  StripeGatewayPlugin,
+  stripeGatewayFactory,
+} from './stripe/stripe-gateway.plugin.js';
 
 /**
  * Optional replacement for the Stripe SDK's HTTP layer. Unset in production;
@@ -57,9 +60,10 @@ export const STRIPE_HTTP_CLIENT = Symbol('STRIPE_HTTP_CLIENT');
         // replaces the HTTP layer for those instances too.
         const stripeFactory: typeof stripeGatewayFactory = {
           ...stripeGatewayFactory,
-          create: (options) =>
-            stripeGatewayFactory.create({
-              ...options,
+          create: (credentials, mode) =>
+            new StripeGatewayPlugin({
+              ...credentials,
+              mode,
               ...(httpClient ? { httpClient } : {}),
             }),
         };
