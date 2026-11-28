@@ -1,4 +1,8 @@
-import type { Mode } from '../../../common/organization-scope.js';
+import {
+  publicModeOf,
+  type Mode,
+  type PublicMode,
+} from '../../../common/organization-scope.js';
 export type WebhookDeliveryStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
 
 /**
@@ -55,6 +59,8 @@ export interface WebhookEnvelope {
   /** ISO 8601 time the Payment Event happened. */
   readonly createdAt: string;
   readonly organizationId: string;
+  /** The Payment Event's Mode, so a Live handler can reject a Test Webhook. */
+  readonly mode: PublicMode;
   readonly data: unknown;
 }
 
@@ -64,6 +70,7 @@ export function envelopeOf(delivery: WebhookDelivery): WebhookEnvelope {
     type: delivery.eventKind,
     createdAt: delivery.eventCreatedAt.toISOString(),
     organizationId: delivery.organizationId,
+    mode: publicModeOf(delivery.mode),
     data: delivery.data,
   };
 }

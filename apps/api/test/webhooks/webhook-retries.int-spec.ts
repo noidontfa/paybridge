@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -37,7 +38,15 @@ import {
   BullDeliveryDispatcher,
   WEBHOOK_QUEUES,
 } from '../../src/webhooks/infrastructure/queue/webhook-queues.js';
+import type { Mode } from '../../src/common/organization-scope.js';
+import { ManageWebhookEndpoints } from '../../src/webhooks/application/use-cases/webhook-endpoints.js';
+import { SendWebhooksByHand } from '../../src/webhooks/application/use-cases/webhook-deliveries.js';
 import { bearer, createApiKey } from '../setup/api-keys.js';
+import {
+  DEFAULT_ORGANIZATION_ID,
+  defaultScope,
+  testScope,
+} from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { signedInHttp } from '../setup/users.js';
@@ -133,8 +142,13 @@ async function registerEndpoint(path: string): Promise<{ id: string }> {
 }
 
 /** Creates a Payment and publishes its `payment.created` event. */
-async function paymentEvent(): Promise<void> {
-  const key = await createApiKey(prisma);
+async function paymentEvent(mode: Mode = 'LIVE'): Promise<void> {
+  const key = await createApiKey(
+    prisma,
+    DEFAULT_ORGANIZATION_ID,
+    'Test key',
+    mode,
+  );
   await request(app.getHttpServer())
     .post('/api/payments')
     .set(bearer(key))
@@ -392,6 +406,78 @@ describe('a resend by hand (ticket 03) and automatic retries', () => {
       (await prisma.webhookDelivery.findUniqueOrThrow({ where: { id } }))
         .attempts,
     ).toBe(11);
+  });
+});
+
+describe('a Test Webhook Endpoint', () => {
+  const admin = {
+    userId: randomUUID(),
+    role: 'ORGANIZATION_ADMIN' as const,
+    name: 'Admin',
+  };
+  // Until the Console can switch Mode (ticket 03), Test endpoints are
+  // managed through the use cases, in the Test scope.
+  const endpoints = () => moduleRef.get(ManageWebhookEndpoints);
+  async function registerTestEndpoint(path: string): Promise<{ id: string }> {
+    const { endpoint } = await endpoints().create(
+      testScope,
+      { url: `${receiverUrl}${path}`, eventKinds: ['payment.created'] },
+      admin,
+    );
+    return { id: endpoint.id };
+  }
+  const modeOf = (n: number) => JSON.parse(received[n]!.body).mode as string;
+
+  it('retries a Test delivery like a Live one, still marked test', async () => {
+    await registerTestEndpoint('/hook');
+    answer = (n, p, res) => (n === 0 ? status(500) : ok)(n, p, res);
+    await paymentEvent('TEST');
+    await deliveryAfter(1);
+
+    clock.advance(MIN);
+    expect((await sweep()).dispatched).toBe(1);
+    const delivered = await deliveryAfter(2);
+
+    expect(delivered.status).toBe('SUCCEEDED');
+    expect(delivered.mode).toBe('TEST');
+    expect([0, 1].map(modeOf)).toEqual(['test', 'test']);
+  });
+
+  it('resends a Test delivery in Test, and never from Live', async () => {
+    await registerTestEndpoint('/hook');
+    answer = status(500);
+    await paymentEvent('TEST');
+    const { id } = await deliveryAfter(1);
+    const send = moduleRef.get(SendWebhooksByHand);
+
+    await expect(send.resend(defaultScope, id, admin)).rejects.toThrow(
+      /not found/i,
+    );
+    answer = ok;
+    await send.resend(testScope, id, admin);
+
+    expect(received).toHaveLength(2);
+    expect(modeOf(1)).toBe('test');
+  });
+
+  it('rolls a Test signing secret in Test, and never from Live', async () => {
+    const { id } = await registerTestEndpoint('/hook');
+
+    await expect(
+      endpoints().rollSecret(defaultScope, id, 'now', admin),
+    ).rejects.toThrow(/not found/i);
+    answer = (n, p, res) => (n === 0 ? status(500) : ok)(n, p, res);
+    await paymentEvent('TEST');
+    await deliveryAfter(1);
+    await endpoints().rollSecret(testScope, id, '1h', admin);
+    clock.advance(MIN);
+    await sweep();
+    await deliveryAfter(2);
+
+    const v1s = (received[1]!.headers['paybridge-signature'] as string)
+      .split(',')
+      .filter((p) => p.startsWith('v1='));
+    expect(v1s).toHaveLength(2);
   });
 });
 
