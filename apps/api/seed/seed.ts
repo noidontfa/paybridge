@@ -4,7 +4,7 @@ import { v5 } from 'uuid';
 import { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 import { DEFAULT_ORGANIZATION_ID } from '../src/identity/domain/entities/organization.js';
 import {
-  API_KEY_PREFIX,
+  API_KEY_PREFIXES,
   hashApiKey,
 } from '../src/identity/application/api-key-secret.js';
 import type { UserRole } from '../src/identity/domain/entities/user.js';
@@ -195,19 +195,19 @@ export interface SeedApiKey {
 export const SEED_API_KEYS: readonly SeedApiKey[] = [
   {
     label: 'Seed: default Organization',
-    key: `${API_KEY_PREFIX}seed_default_000000000000000000000000`,
+    key: `${API_KEY_PREFIXES.LIVE}seed_default_000000000000000000000000`,
     organization: 'primary',
     revoked: false,
   },
   {
     label: 'Seed: default Organization (old, revoked)',
-    key: `${API_KEY_PREFIX}seed_default_old_0000000000000000000000`,
+    key: `${API_KEY_PREFIXES.LIVE}seed_default_old_0000000000000000000000`,
     organization: 'primary',
     revoked: true,
   },
   {
     label: 'Seed: Acme Retail',
-    key: `${API_KEY_PREFIX}seed_acme_00000000000000000000000000`,
+    key: `${API_KEY_PREFIXES.LIVE}seed_acme_00000000000000000000000000`,
     organization: 'acme',
     revoked: false,
   },
@@ -345,7 +345,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
               id: id(`api-key:${k.label}`),
               organizationId: ORGANIZATIONS[k.organization].id,
               label: k.label,
-              prefix: k.key.slice(0, API_KEY_PREFIX.length + 8),
+              prefix: k.key.slice(0, API_KEY_PREFIXES.LIVE.length + 8),
               keyHash: hashApiKey(k.key),
               revokedAt: k.revoked ? new Date(now - DAY) : null,
             },

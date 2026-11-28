@@ -1,6 +1,7 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
 import type { Mode } from '../../src/common/organization-scope.js';
+import { generatePublishableKey } from '../../src/identity/application/publishable-key-secret.js';
 import { DEFAULT_ORGANIZATION_ID } from './organizations.js';
 
 /** The host page a test checkout runs on. */
@@ -18,7 +19,7 @@ export async function createPublishableKey(
   mode: Mode = 'LIVE',
 ): Promise<{ id: string; key: string }> {
   const id = randomUUID();
-  const key = `pb_pk_${randomBytes(24).toString('base64url')}`;
+  const key = generatePublishableKey(mode);
   await prisma.publishableKey.create({
     data: {
       id,

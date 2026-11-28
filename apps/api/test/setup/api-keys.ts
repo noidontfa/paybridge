@@ -15,7 +15,7 @@ export async function createApiKey(
   label = 'Test key',
   mode: Mode = 'LIVE',
 ): Promise<string> {
-  const generated = generateApiKey();
+  const generated = generateApiKey(mode);
   await prisma.apiKey.create({
     data: {
       id: randomUUID(),

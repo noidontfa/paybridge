@@ -47,12 +47,13 @@ export class CreatePublishableKey {
     const allowedOrigins = normaliseAllowedOrigins(
       input.allowedOrigins,
       this.rules,
+      scope.mode,
     );
     return this.runner.repositories.publishableKeys.create(scope, {
       id: newIdentityId(),
       organizationId: scope.organizationId,
       label,
-      key: generatePublishableKey(),
+      key: generatePublishableKey(scope.mode),
       allowedOrigins,
       createdBy: by,
       createdAt: this.clock.now(),
@@ -86,7 +87,11 @@ export class SetPublishableKeyOrigins {
     allowedOrigins: readonly string[],
     by: Actor,
   ): Promise<PublishableKey> {
-    const origins = normaliseAllowedOrigins(allowedOrigins, this.rules);
+    const origins = normaliseAllowedOrigins(
+      allowedOrigins,
+      this.rules,
+      scope.mode,
+    );
     return this.runner.run(async (repos) => {
       const found = await repos.publishableKeys.findById(scope, id);
       if (!found) throw new PublishableKeyNotFoundError(id);

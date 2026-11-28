@@ -34,7 +34,7 @@ export class CreateApiKey {
     label: string,
   ): Promise<CreatedApiKey> {
     const normalised = normaliseApiKeyLabel(label);
-    const generated = generateApiKey();
+    const generated = generateApiKey(scope.mode);
     const apiKey = await this.runner.repositories.apiKeys.create(scope, {
       id: newIdentityId(),
       label: normalised,
