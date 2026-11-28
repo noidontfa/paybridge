@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -16,10 +15,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { RequireSensitivePermission } from '../../../common/principal/access-policy.js';
-import {
-  PRINCIPAL_REQUEST_KEY,
-  type Principal,
-} from '../../../common/principal/principal.js';
+import { organizationScopeOf } from '../../../common/principal/caller.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import {
@@ -45,18 +41,6 @@ const view = (key: ApiKey) => ({
   revokedAt: key.revokedAt,
 });
 
-/** The Organization the caller works in: one is always required. */
-function organizationOf(request: Record<string, unknown>): string {
-  const principal = request[PRINCIPAL_REQUEST_KEY] as Principal;
-  if (!principal.organizationId) {
-    throw new ForbiddenException({
-      message: 'Choose one Organization to work in',
-      code: 'ORGANIZATION_REQUIRED',
-    });
-  }
-  return principal.organizationId;
-}
-
 /**
  * API Key management. Creating and revoking are sensitive writes: the
  * caller is re-checked in the database (ADR 0008). Listing is a read, but it
@@ -80,10 +64,10 @@ export class ApiKeysController {
     @Req() request: Record<string, unknown>,
     @Body(new ZodValidationPipe(createSchema)) body: CreateBody,
   ) {
-    const organizationId = organizationOf(request);
+    const scope = organizationScopeOf(request);
     try {
       const { apiKey, key } = await this.createKey.execute(
-        organizationId,
+        scope,
         body.label,
       );
       return { ...view(apiKey), key };
@@ -101,7 +85,7 @@ export class ApiKeysController {
   @Get()
   @ApiOperation({ summary: "List the Organization's API Keys (never the key)" })
   async list(@Req() request: Record<string, unknown>) {
-    const items = await this.listKeys.execute(organizationOf(request));
+    const items = await this.listKeys.execute(organizationScopeOf(request));
     return { items: items.map(view) };
   }
 
@@ -113,7 +97,7 @@ export class ApiKeysController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     try {
-      await this.revokeKey.execute(organizationOf(request), id);
+      await this.revokeKey.execute(organizationScopeOf(request), id);
     } catch (error) {
       if (error instanceof ApiKeyNotFoundError) {
         throw new NotFoundException({

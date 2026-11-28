@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 export type WebhookDeliveryStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
 
 /**
@@ -8,6 +9,8 @@ export type WebhookDeliveryStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
 export interface WebhookDelivery {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly endpointId: string;
   readonly eventId: string;
   readonly eventKind: string;

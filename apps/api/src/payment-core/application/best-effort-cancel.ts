@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { organizationScope } from '../domain/value-objects/organization-scope.js';
+import { scopeOfRow } from '../domain/value-objects/organization-scope.js';
 import type { PaymentTransaction } from '../domain/entities/payment-transaction.js';
 import { ConnectionPlugins } from './connection-plugins.js';
 import { TransactionRunner } from '../domain/repositories/transaction-runner.js';
@@ -7,7 +7,7 @@ import { TransactionRunner } from '../domain/repositories/transaction-runner.js'
 /** What a provider cancel needs to know about an attempt. */
 export type CancellableAttempt = Pick<
   PaymentTransaction,
-  'id' | 'organizationId' | 'gatewayId' | 'providerMetadata'
+  'id' | 'organizationId' | 'mode' | 'gatewayId' | 'providerMetadata'
 >;
 
 /**
@@ -37,7 +37,7 @@ export class BestEffortCancel {
   private async cancelOne(attempt: CancellableAttempt): Promise<void> {
     try {
       const plugin = await this.plugins.forExisting(
-        attempt.organizationId,
+        scopeOfRow(attempt),
         attempt.gatewayId,
       );
       if (!plugin.capabilities.supportsCancel || !plugin.cancel) {
@@ -52,7 +52,7 @@ export class BestEffortCancel {
         providerMetadata: attempt.providerMetadata ?? {},
       });
       await this.runner.repositories.gatewayRawResponses.record(
-        organizationScope(attempt.organizationId),
+        scopeOfRow(attempt),
         {
           attemptId: attempt.id,
           operation: 'cancel',

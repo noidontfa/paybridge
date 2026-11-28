@@ -113,6 +113,7 @@ describe('a Publishable Key at a checkout endpoint', () => {
 
     expect(res.body).toEqual({
       organizationId: orgId,
+      mode: 'LIVE',
       publishableKeyId: id,
       allowedOrigins: [SHOP, 'https://www.example.com'],
       origin: 'https://www.example.com',

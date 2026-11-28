@@ -370,6 +370,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
               : null;
           const data = {
             organizationId: ORGANIZATIONS[connection.organization].id,
+            mode: 'LIVE' as const,
             gatewayId: connection.gatewayId,
             credentialsCiphertext: sealed?.ciphertext ?? null,
             credentialsKeyId: sealed?.keyId ?? null,
@@ -377,8 +378,9 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
           };
           await tx.gatewayConnection.upsert({
             where: {
-              organizationId_gatewayId: {
+              organizationId_mode_gatewayId: {
                 organizationId: data.organizationId,
+                mode: data.mode,
                 gatewayId: data.gatewayId,
               },
             },

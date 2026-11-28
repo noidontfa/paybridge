@@ -11,6 +11,7 @@ import {
   ORGANIZATION_HEADER,
   type Principal,
 } from '../../../common/principal/principal.js';
+import type { Mode } from '../../../common/organization-scope.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import { AccessTokenService } from '../../domain/services/access-token.service.js';
 import { IdentityClock } from '../../domain/services/clock.js';
@@ -24,6 +25,12 @@ import {
   OriginNotAllowedError,
 } from '../../domain/entities/publishable-key.js';
 import { HOST_ORIGIN_HEADER, isCheckoutPath } from './checkout-endpoint.js';
+
+/**
+ * The Mode a signed-in User works in. Live until the Console's Mode toggle
+ * (ticket 03) sends one.
+ */
+const USER_MODE = 'LIVE' satisfies Mode;
 
 interface RequestLike {
   readonly path?: string;
@@ -102,11 +109,15 @@ export class HttpPrincipalResolver extends PrincipalResolver {
       permissions: claims.permissions,
     };
     if (claims.role === 'SUPER_ADMIN') {
-      return { ...superAdminScope(req.headers[ORGANIZATION_HEADER]), user };
+      return {
+        ...superAdminScope(req.headers[ORGANIZATION_HEADER]),
+        mode: USER_MODE,
+        user,
+      };
     }
     // Everyone else works in the Organization their token names; a header
     // naming another one is ignored.
-    return { organizationId: claims.organizationId, user };
+    return { organizationId: claims.organizationId, mode: USER_MODE, user };
   }
 
   /**
@@ -131,6 +142,7 @@ export class HttpPrincipalResolver extends PrincipalResolver {
       );
       return {
         organizationId: caller.organizationId,
+        mode: caller.mode,
         user: null,
         checkout: {
           publishableKeyId: caller.publishableKeyId,
@@ -178,8 +190,8 @@ export class HttpPrincipalResolver extends PrincipalResolver {
         : null;
     try {
       if (!match) throw new InvalidApiKeyError();
-      const { organizationId } = await this.apiKeys.execute(match[1]!);
-      return { organizationId, user: null };
+      const { organizationId, mode } = await this.apiKeys.execute(match[1]!);
+      return { organizationId, mode, user: null };
     } catch (error) {
       if (error instanceof InvalidApiKeyError) {
         throw new UnauthorizedException({

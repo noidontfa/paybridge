@@ -10,7 +10,7 @@ import {
   decideOutcome,
   type OutcomeDecision,
 } from '../domain/rules/apply-outcome.js';
-import { organizationScope } from '../domain/value-objects/organization-scope.js';
+import { scopeOfRow } from '../domain/value-objects/organization-scope.js';
 import { isOpenAttempt } from '../domain/rules/attempt-transitions.js';
 import { canTransitionPayment } from '../domain/rules/payment-transitions.js';
 import type { ReviewReason } from '../domain/statuses.js';
@@ -132,7 +132,7 @@ export async function applyProviderOutcome(
     case 'no-change':
       if (Object.keys(providerData).length > 0) {
         updated = await repos.payments.updateAttempt(
-          organizationScope(payment.organizationId),
+          scopeOfRow(payment),
           attempt.id,
           providerData,
         );
@@ -140,10 +140,7 @@ export async function applyProviderOutcome(
       break;
   }
 
-  const after = await repos.payments.findById(
-    organizationScope(payment.organizationId),
-    payment.id,
-  );
+  const after = await repos.payments.findById(scopeOfRow(payment), payment.id);
   if (!after) throw new Error(`Payment ${payment.id} vanished`);
   return {
     decision,
@@ -165,7 +162,7 @@ export async function succeedPayment(
       `Payment ${payment.id} cannot succeed from ${payment.status}`,
     );
   }
-  const scope = organizationScope(payment.organizationId);
+  const scope = scopeOfRow(payment);
   const succeeded = await repos.payments.update(scope, payment.id, {
     status: 'SUCCEEDED',
   });
@@ -243,7 +240,7 @@ async function openReview(
       refundRequired: true,
     },
   );
-  await repos.outbox.add(organizationScope(payment.organizationId), {
+  await repos.outbox.add(scopeOfRow(payment), {
     eventType: 'PaymentRequiresReview',
     paymentId: payment.id,
     payload: {

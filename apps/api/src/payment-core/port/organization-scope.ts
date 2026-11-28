@@ -3,7 +3,15 @@
 // all modules share one definition of "which Organization may be seen".
 export {
   ALL_ORGANIZATIONS,
+  isMode,
+  MODES,
   organizationScope,
+  requireParentInScope,
+  scopeData,
+  scopeOfRow,
+  scopeWhere,
+  ScopeMismatchError,
+  type Mode,
   type AllOrganizations,
   type OrganizationScope,
   type ReadScope,

@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { ALL_ORGANIZATIONS } from '../domain/value-objects/organization-scope.js';
-import { organizationScope } from '../domain/value-objects/organization-scope.js';
+import {
+  ALL_ORGANIZATIONS,
+  scopeOfRow,
+  type OrganizationScope,
+} from '../domain/value-objects/organization-scope.js';
 import { ConnectionPlugins } from './connection-plugins.js';
 import { JobDispatcher } from '../domain/services/job-dispatcher.js';
 import { TransactionRunner } from '../domain/repositories/transaction-runner.js';
@@ -35,10 +38,10 @@ export interface IncomingCallback extends CallbackInput {
 
 /**
  * Whose Gateway Connection verifies the Callback: the one the URL names, or
- * (legacy route) the Organization's own for that gateway.
+ * (legacy route) the one of that Organization and Mode for that gateway.
  */
 export type CallbackTarget =
-  { readonly connectionId: string } | { readonly organizationId: string };
+  { readonly connectionId: string } | { readonly scope: OrganizationScope };
 
 /** The URL names no Gateway Connection for that gateway. */
 export class UnknownGatewayConnectionError extends Error {
@@ -53,7 +56,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * later from the webhook queue.
  *
  * The Gateway Connection is resolved first and verifies with its own
- * credentials; the Callback is stored with the connection's Organization, and
+ * credentials; the Callback is stored with the connection's Organization and Mode, and
  * a disabled connection still counts. Throws `UnknownGatewayConnectionError`
  * for an unknown connection or one of another gateway, and
  * `UnknownGatewayError` for an unregistered gateway; any other plugin error
@@ -73,8 +76,7 @@ export class WebhookIntake {
     target: CallbackTarget,
     callback: IncomingCallback,
   ): Promise<CallbackAck> {
-    const { organizationId, plugin } = await this.resolve(target, callback);
-    const scope = organizationScope(organizationId);
+    const { scope, plugin } = await this.resolve(target, callback);
 
     let parsed;
     try {
@@ -120,9 +122,9 @@ export class WebhookIntake {
   private async resolve(target: CallbackTarget, callback: IncomingCallback) {
     if (!('connectionId' in target)) {
       return {
-        organizationId: target.organizationId,
+        scope: target.scope,
         plugin: await this.plugins.forLegacyCallback(
-          target.organizationId,
+          target.scope,
           callback.gatewayId,
         ),
       };
@@ -138,8 +140,10 @@ export class WebhookIntake {
         `No Gateway Connection ${target.connectionId} for gateway "${callback.gatewayId}"`,
       );
     }
+    // The Callback, and everything Core does with it, takes the Gateway
+    // Connection's Organization and Mode.
     return {
-      organizationId: connection.organizationId,
+      scope: scopeOfRow(connection),
       plugin: this.plugins.forConnection(connection),
     };
   }

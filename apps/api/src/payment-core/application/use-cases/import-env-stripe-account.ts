@@ -15,7 +15,8 @@ export type ImportEnvStripeResult = 'created' | 'exists' | 'not-configured';
 
 /**
  * One-off migration step: copies the env-configured Stripe account into the
- * default Organization's Stripe Gateway Connection, encrypted. Never replaces
+ * default Organization's Live Stripe Gateway Connection, encrypted (the env
+ * account predates Modes, so it is Live). Never replaces
  * an existing connection.
  */
 @Injectable()
@@ -30,7 +31,7 @@ export class ImportEnvStripeAccount {
   ): Promise<ImportEnvStripeResult> {
     if (!account) return 'not-configured';
     const repo = this.runner.repositories.gatewayConnections;
-    const scope = organizationScope(DEFAULT_ORGANIZATION_ID);
+    const scope = organizationScope(DEFAULT_ORGANIZATION_ID, 'LIVE');
     if (await repo.findByGateway(scope, 'stripe')) return 'exists';
     const sealed = this.cipher.encrypt(
       JSON.stringify({

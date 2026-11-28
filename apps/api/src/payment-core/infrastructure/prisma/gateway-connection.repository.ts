@@ -9,7 +9,7 @@ import type {
   NewGatewayConnection,
 } from '../../domain/repositories/repositories.js';
 import type { DbContext } from './db.js';
-import { scopeWhere } from './scope.js';
+import { scopeData, scopeWhere } from './scope.js';
 import { rethrowUniqueViolation } from './unique-violation.js';
 
 /** Gateway Connections: one per Organization per gateway. */
@@ -35,8 +35,8 @@ export class PrismaGatewayConnectionRepository implements GatewayConnectionRepos
   ): Promise<GatewayConnection | null> {
     return this.ctx.db.gatewayConnection.findUnique({
       where: {
-        organizationId_gatewayId: {
-          organizationId: scope.organizationId,
+        organizationId_mode_gatewayId: {
+          ...scopeData(scope),
           gatewayId,
         },
       },
@@ -51,7 +51,7 @@ export class PrismaGatewayConnectionRepository implements GatewayConnectionRepos
       this.ctx.db.gatewayConnection.create({
         data: {
           id: connection.id,
-          organizationId: scope.organizationId,
+          ...scopeData(scope),
           gatewayId: connection.gatewayId,
           credentialsCiphertext: connection.credentialsCiphertext,
           credentialsKeyId: connection.credentialsKeyId,
@@ -68,7 +68,7 @@ export class PrismaGatewayConnectionRepository implements GatewayConnectionRepos
     sealed: SealedValue,
   ): Promise<GatewayConnection> {
     return this.ctx.db.gatewayConnection.update({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
       data: {
         credentialsCiphertext: sealed.ciphertext,
         credentialsKeyId: sealed.keyId,
@@ -84,7 +84,7 @@ export class PrismaGatewayConnectionRepository implements GatewayConnectionRepos
     sealed: SealedValue,
   ): Promise<GatewayConnection> {
     return this.ctx.db.gatewayConnection.update({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
       data: {
         credentialsCiphertext: sealed.ciphertext,
         credentialsKeyId: sealed.keyId,
@@ -98,21 +98,21 @@ export class PrismaGatewayConnectionRepository implements GatewayConnectionRepos
     enabled: boolean,
   ): Promise<GatewayConnection> {
     return this.ctx.db.gatewayConnection.update({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
       data: { enabled },
     });
   }
 
   async delete(scope: OrganizationScope, id: string): Promise<void> {
     await this.ctx.db.gatewayConnection.delete({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
     });
   }
 
   /** True once any PaymentTransaction of the Organization used the gateway. */
   async isUsed(scope: OrganizationScope, gatewayId: string): Promise<boolean> {
     const count = await this.ctx.db.paymentTransaction.count({
-      where: { organizationId: scope.organizationId, gatewayId },
+      where: { ...scopeData(scope), gatewayId },
     });
     return count > 0;
   }

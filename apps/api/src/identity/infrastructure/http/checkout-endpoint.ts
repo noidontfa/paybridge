@@ -48,6 +48,7 @@ export const CurrentCheckout = createParamDecorator(
     const checkout = principal.checkout!;
     return {
       organizationId: principal.organizationId!,
+      mode: principal.mode,
       publishableKeyId: checkout.publishableKeyId,
       allowedOrigins: checkout.allowedOrigins,
       origin: checkout.origin,

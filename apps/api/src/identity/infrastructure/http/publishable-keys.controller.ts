@@ -22,6 +22,7 @@ import {
   type ErrorRule,
 } from '../../../common/http/map-errors.js';
 import { actorLabel, type Actor } from '../../../common/principal/actor.js';
+import type { OrganizationScope } from '../../../common/organization-scope.js';
 import { callerOf } from '../../../common/principal/caller.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
@@ -67,9 +68,9 @@ const view = (key: PublishableKey) => ({
   updatedBy: writerView(key.updatedBy),
 });
 
-/** The Organization the caller works in: one is always required. */
-const organizationOf = (request: Record<string, unknown>): string =>
-  callerOf(request).scope.organizationId;
+/** The Organization and Mode the caller works in: one is always required. */
+const scopeOf = (request: Record<string, unknown>): OrganizationScope =>
+  callerOf(request).scope;
 
 /** The signed-in writer; a sensitive write has re-read their name. */
 const writerOf = (request: Record<string, unknown>): Actor =>
@@ -127,17 +128,15 @@ export class PublishableKeysController {
     @Req() request: Record<string, unknown>,
     @Body(new ZodValidationPipe(createSchema)) body: CreateBody,
   ) {
-    const organizationId = organizationOf(request);
-    return view(
-      await this.createKey.execute(organizationId, body, writerOf(request)),
-    );
+    const scope = scopeOf(request);
+    return view(await this.createKey.execute(scope, body, writerOf(request)));
   }
 
   @Get()
   @RequirePermission('publishable-keys:manage')
   @ApiOperation({ summary: "List the Organization's Publishable Keys" })
   async list(@Req() request: Record<string, unknown>) {
-    const items = await this.listKeys.execute(organizationOf(request));
+    const items = await this.listKeys.execute(scopeOf(request));
     return { items: items.map(view) };
   }
 
@@ -150,10 +149,10 @@ export class PublishableKeysController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(originsSchema)) body: OriginsBody,
   ) {
-    const organizationId = organizationOf(request);
+    const scope = scopeOf(request);
     return view(
       await this.setOrigins.execute(
-        organizationId,
+        scope,
         id,
         body.allowedOrigins,
         writerOf(request),
@@ -171,8 +170,8 @@ export class PublishableKeysController {
     @Req() request: Record<string, unknown>,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    const organizationId = organizationOf(request);
-    await this.revokeKey.execute(organizationId, id, writerOf(request));
+    const scope = scopeOf(request);
+    await this.revokeKey.execute(scope, id, writerOf(request));
     return { revoked: true };
   }
 }

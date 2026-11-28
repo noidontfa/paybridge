@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 /**
  * An Organization's credential for the public payments API. The database
  * keeps a hash and a recognisable prefix; the full key is shown once.
@@ -5,6 +6,8 @@
 export interface ApiKey {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly label: string;
   /** The first characters of the key, safe to show (`pb_live_ab12cd34`). */
   readonly prefix: string;
@@ -14,10 +17,7 @@ export interface ApiKey {
   readonly revokedAt: Date | null;
 }
 
-export type NewApiKey = Pick<
-  ApiKey,
-  'id' | 'organizationId' | 'label' | 'prefix' | 'keyHash'
->;
+export type NewApiKey = Pick<ApiKey, 'id' | 'label' | 'prefix' | 'keyHash'>;
 
 export const API_KEY_LABEL_MAX = 100;
 

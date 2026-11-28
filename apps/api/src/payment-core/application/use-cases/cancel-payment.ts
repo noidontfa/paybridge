@@ -3,7 +3,10 @@ import {
   PaymentNotFoundError,
   PaymentNotPendingError,
 } from '../../domain/errors.js';
-import type { OrganizationScope } from '../../domain/value-objects/organization-scope.js';
+import {
+  scopeOfRow,
+  type OrganizationScope,
+} from '../../domain/value-objects/organization-scope.js';
 import {
   checkoutOriginPayload,
   type Payment,
@@ -99,10 +102,7 @@ export class CancelPayment {
   private async canCancel(attempt: CancellableAttempt): Promise<boolean> {
     try {
       return (
-        await this.plugins.forExisting(
-          attempt.organizationId,
-          attempt.gatewayId,
-        )
+        await this.plugins.forExisting(scopeOfRow(attempt), attempt.gatewayId)
       ).capabilities.supportsCancel;
     } catch {
       return false;

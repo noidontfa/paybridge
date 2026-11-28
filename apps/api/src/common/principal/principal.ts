@@ -1,3 +1,4 @@
+import type { Mode } from '../organization-scope.js';
 /** The signed-in User behind an operator request, from a verified access token. */
 export interface PrincipalUser {
   readonly id: string;
@@ -31,6 +32,13 @@ export interface Principal {
    * chose, or null when they chose none or "all Organizations".
    */
   readonly organizationId: string | null;
+  /**
+   * Live or Test (ADR 0011): every Organization-scoped call runs in it. Set by
+   * the identity module from the credential (Live for every principal until
+   * Test keys and the Console Mode toggle exist), never from a request body
+   * or query parameter.
+   */
+  readonly mode: Mode;
   /** A Super Admin reading across every Organization. Reads only. */
   readonly allOrganizations?: boolean;
   /** Set on operator requests (a User); null on the public payments API. */

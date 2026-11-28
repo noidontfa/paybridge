@@ -18,7 +18,7 @@ import {
   CurrentCheckout,
   type CheckoutCaller,
 } from '../../../identity/port/index.js';
-import { organizationScope } from '../../../payment-core/port/organization-scope.js';
+import { scopeOfRow } from '../../../payment-core/port/organization-scope.js';
 import type { CheckoutAttemptView } from '../../../payment-core/port/payments.js';
 import {
   CheckoutPaymentFlow,
@@ -132,7 +132,7 @@ export class CheckoutPaymentsController {
     @Body(new ZodValidationPipe(startSchema)) body: StartBody,
   ) {
     const result = await this.flow.start(
-      organizationScope(caller.organizationId),
+      scopeOfRow(caller),
       {
         publishableKeyId: caller.publishableKeyId,
         clientIp: request.ip ?? request.socket?.remoteAddress ?? 'unknown',
@@ -149,9 +149,7 @@ export class CheckoutPaymentsController {
     @CurrentCheckout() caller: CheckoutCaller,
     @Param('paymentId') paymentId: string,
   ) {
-    return paymentView(
-      await this.flow.get(organizationScope(caller.organizationId), paymentId),
-    );
+    return paymentView(await this.flow.get(scopeOfRow(caller), paymentId));
   }
 
   @Post(':paymentId/attempts')
@@ -166,7 +164,7 @@ export class CheckoutPaymentsController {
     @Body(new ZodValidationPipe(attemptSchema)) body: AttemptBody,
   ) {
     const result = await this.flow.startAttempt(
-      organizationScope(caller.organizationId),
+      scopeOfRow(caller),
       paymentId,
       body,
     );

@@ -2,7 +2,15 @@
 // Organization data, so it lives in `src/common`. Re-exported for Core's layers.
 export {
   ALL_ORGANIZATIONS,
+  isMode,
+  MODES,
   organizationScope,
+  requireParentInScope,
+  scopeData,
+  scopeOfRow,
+  scopeWhere,
+  ScopeMismatchError,
+  type Mode,
   type AllOrganizations,
   type OrganizationScope,
   type ReadScope,

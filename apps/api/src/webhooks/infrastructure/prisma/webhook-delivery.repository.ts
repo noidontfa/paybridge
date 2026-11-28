@@ -1,7 +1,10 @@
 import type { Prisma } from '../../../generated/prisma/client.js';
-import type {
-  OrganizationScope,
-  ReadScope,
+import {
+  requireParentInScope,
+  scopeData,
+  scopeWhere,
+  type OrganizationScope,
+  type ReadScope,
 } from '../../../payment-core/port/organization-scope.js';
 import type {
   DeliveryAttemptResult,
@@ -10,9 +13,6 @@ import type {
 } from '../../domain/entities/webhook-delivery.js';
 import { WebhookDeliveryRepository } from '../../domain/repositories/webhook-delivery.repository.js';
 import type { DbContext } from './db.js';
-
-const organizationOf = (scope: ReadScope) =>
-  scope.kind === 'organization' ? { organizationId: scope.organizationId } : {};
 
 /** Deliveries in `wh_deliveries`, attempts in `wh_delivery_attempts`. */
 export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
@@ -25,10 +25,19 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
     deliveries: readonly NewWebhookDelivery[],
   ): Promise<void> {
     if (deliveries.length === 0) return;
+    const endpointIds = new Set(deliveries.map((d) => d.endpointId));
+    const found = await this.ctx.db.webhookEndpoint.count({
+      where: { id: { in: [...endpointIds] }, ...scopeData(scope) },
+    });
+    requireParentInScope(
+      found === endpointIds.size ? found : null,
+      'Webhook delivery',
+      'Webhook Endpoint',
+    );
     await this.ctx.db.webhookDelivery.createMany({
       data: deliveries.map((d) => ({
         id: d.id,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         endpointId: d.endpointId,
         eventId: d.eventId,
         eventKind: d.eventKind,
@@ -47,7 +56,7 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
   ): Promise<string[]> {
     const rows = await this.ctx.db.webhookDelivery.findMany({
       where: {
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         eventId,
         status: 'PENDING',
       },
@@ -62,12 +71,13 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
     id: string,
   ): Promise<WebhookDelivery | null> {
     const row = await this.ctx.db.webhookDelivery.findFirst({
-      where: { id, ...organizationOf(scope) },
+      where: { id, ...scopeWhere(scope) },
     });
     if (!row) return null;
     return {
       id: row.id,
       organizationId: row.organizationId,
+      mode: row.mode,
       endpointId: row.endpointId,
       eventId: row.eventId,
       eventKind: row.eventKind,
@@ -90,7 +100,7 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
     const { count } = await this.ctx.db.webhookDelivery.updateMany({
       where: {
         id,
-        ...organizationOf(scope),
+        ...scopeWhere(scope),
         ...dueAndFree(now, staleBefore),
       },
       data: { lockedAt: now },
@@ -105,7 +115,7 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
     limit: number,
   ): Promise<{ id: string; attempts: number }[]> {
     return this.ctx.db.webhookDelivery.findMany({
-      where: { ...organizationOf(scope), ...dueAndFree(now, staleBefore) },
+      where: { ...scopeWhere(scope), ...dueAndFree(now, staleBefore) },
       select: { id: true, attempts: true },
       orderBy: [
         { nextAttemptAt: { sort: 'asc', nulls: 'first' } },
@@ -117,7 +127,7 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
 
   async deleteFinishedBefore(scope: ReadScope, before: Date): Promise<number> {
     const where = {
-      ...organizationOf(scope),
+      ...scopeWhere(scope),
       status: { in: ['SUCCEEDED', 'FAILED'] },
       createdAt: { lt: before },
     } satisfies Prisma.WebhookDeliveryWhereInput;
@@ -135,10 +145,15 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
     result: DeliveryAttemptResult,
     nextAttemptAt: Date | null,
   ): Promise<void> {
+    const delivery = await this.ctx.db.webhookDelivery.findFirst({
+      where: { id: deliveryId, ...scopeData(scope) },
+      select: { id: true },
+    });
+    requireParentInScope(delivery, 'delivery attempt', 'Webhook delivery');
     await this.ctx.db.webhookDeliveryAttempt.create({
       data: {
         id: attemptId,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         deliveryId,
         attemptedAt: result.attemptedAt,
         succeeded: result.succeeded,
@@ -149,7 +164,7 @@ export class PrismaWebhookDeliveryRepository extends WebhookDeliveryRepository {
       },
     });
     await this.ctx.db.webhookDelivery.updateMany({
-      where: { id: deliveryId, organizationId: scope.organizationId },
+      where: { id: deliveryId, ...scopeData(scope) },
       data: {
         status: result.succeeded
           ? 'SUCCEEDED'

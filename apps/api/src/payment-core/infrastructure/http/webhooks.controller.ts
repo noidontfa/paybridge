@@ -18,6 +18,7 @@ import {
 } from '../../application/webhook-intake.js';
 import { DEFAULT_ORGANIZATION_ID, Public } from '../../../identity/port/index.js';
 import { UnknownGatewayError } from '../../application/gateway-manager.js';
+import { organizationScope } from '../../domain/value-objects/organization-scope.js';
 import type { CallbackAck, HeaderValues } from '../../port/index.js';
 
 /**
@@ -59,7 +60,8 @@ export class WebhooksController {
     @Res() res: Response,
   ): Promise<void> {
     return this.handle(
-      { organizationId: DEFAULT_ORGANIZATION_ID },
+      // Predates Modes: always the default Organization's Live Mode.
+      { scope: organizationScope(DEFAULT_ORGANIZATION_ID, 'LIVE') },
       gatewayId,
       req,
       res,

@@ -8,11 +8,11 @@ import {
 } from '../../domain/errors.js';
 import { newId } from '../../domain/ids.js';
 import type { GatewayConnection } from '../../domain/entities/gateway-connection.js';
-import type {
-  OrganizationScope,
-  ReadScope,
+import {
+  scopeOfRow,
+  type OrganizationScope,
+  type ReadScope,
 } from '../../domain/value-objects/organization-scope.js';
-import { organizationScope } from '../../domain/value-objects/organization-scope.js';
 import { UniqueViolationError } from '../../domain/repositories/repositories.js';
 import { GatewayManager } from '../gateway-manager.js';
 import { CredentialCipher } from '../../domain/services/credential-cipher.js';
@@ -204,11 +204,7 @@ export class ReencryptGatewayCredentials {
         ciphertext: row.credentialsCiphertext,
         keyId: row.credentialsKeyId,
       });
-      await repo.recrypt(
-        organizationScope(row.organizationId),
-        row.id,
-        this.cipher.encrypt(plain),
-      );
+      await repo.recrypt(scopeOfRow(row), row.id, this.cipher.encrypt(plain));
       rewritten += 1;
     }
     return rewritten;

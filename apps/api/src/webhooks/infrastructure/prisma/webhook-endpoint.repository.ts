@@ -1,6 +1,9 @@
 import { roleOf } from '../../../common/principal/actor.js';
 import type { WebhookEndpoint as Row } from '../../../generated/prisma/client.js';
-import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
+import {
+  scopeData,
+  type OrganizationScope,
+} from '../../../payment-core/port/organization-scope.js';
 import type { PaymentEventKind } from '../../domain/entities/event-kinds.js';
 import type {
   Actor,
@@ -17,6 +20,7 @@ function toEndpoint(row: Row): WebhookEndpoint {
   return {
     id: row.id,
     organizationId: row.organizationId,
+    mode: row.mode,
     url: row.url,
     eventKinds: row.eventKinds as PaymentEventKind[],
     status: row.status,
@@ -62,7 +66,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     const row = await this.ctx.db.webhookEndpoint.create({
       data: {
         id: endpoint.id,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         url: endpoint.url,
         eventKinds: [...endpoint.eventKinds],
         secretCiphertext: endpoint.secretCiphertext,
@@ -76,7 +80,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
 
   async list(scope: OrganizationScope): Promise<WebhookEndpoint[]> {
     const rows = await this.ctx.db.webhookEndpoint.findMany({
-      where: { organizationId: scope.organizationId, deletedAt: null },
+      where: { ...scopeData(scope), deletedAt: null },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(toEndpoint);
@@ -87,7 +91,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     id: string,
   ): Promise<WebhookEndpoint | null> {
     const row = await this.ctx.db.webhookEndpoint.findFirst({
-      where: { id, organizationId: scope.organizationId, deletedAt: null },
+      where: { id, ...scopeData(scope), deletedAt: null },
     });
     return row && toEndpoint(row);
   }
@@ -98,7 +102,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     changes: WebhookEndpointChanges,
   ): Promise<WebhookEndpoint | null> {
     const { count } = await this.ctx.db.webhookEndpoint.updateMany({
-      where: { id, organizationId: scope.organizationId, deletedAt: null },
+      where: { id, ...scopeData(scope), deletedAt: null },
       data: {
         url: changes.url,
         eventKinds: changes.eventKinds && [...changes.eventKinds],
@@ -116,7 +120,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     changes: Pick<WebhookEndpointChanges, 'updatedBy'>,
   ): Promise<boolean> {
     const { count } = await this.ctx.db.webhookEndpoint.updateMany({
-      where: { id, organizationId: scope.organizationId, deletedAt: null },
+      where: { id, ...scopeData(scope), deletedAt: null },
       data: { deletedAt: at, ...writer(changes.updatedBy) },
     });
     return count > 0;
@@ -129,7 +133,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     recordId: string,
   ): Promise<WebhookEndpoint | null> {
     const { count } = await this.ctx.db.webhookEndpoint.updateMany({
-      where: { id, organizationId: scope.organizationId, deletedAt: null },
+      where: { id, ...scopeData(scope), deletedAt: null },
       data: {
         secretCiphertext: roll.secretCiphertext,
         secretKeyId: roll.secretKeyId,
@@ -144,7 +148,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     await this.ctx.db.webhookSecretRoll.create({
       data: {
         id: recordId,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         endpointId: id,
         rolledAt: roll.rolledAt,
         previousSecretExpiresAt: roll.previousSecret?.expiresAt ?? null,
@@ -161,7 +165,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
     id: string,
   ): Promise<SecretRollRecord[]> {
     const rows = await this.ctx.db.webhookSecretRoll.findMany({
-      where: { endpointId: id, organizationId: scope.organizationId },
+      where: { endpointId: id, ...scopeData(scope) },
       orderBy: [{ rolledAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map((row) => ({
@@ -181,7 +185,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
   ): Promise<WebhookEndpoint[]> {
     const rows = await this.ctx.db.webhookEndpoint.findMany({
       where: {
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         deletedAt: null,
         status: 'ENABLED',
         eventKinds: { has: kind },

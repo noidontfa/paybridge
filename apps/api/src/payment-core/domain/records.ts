@@ -1,3 +1,4 @@
+import type { Mode } from './value-objects/organization-scope.js';
 // Records of Core's infrastructure tables (outbox, webhook inbox, idempotency
 // keys, raw gateway responses, status transitions), as plain objects. The
 // repositories return these; they carry no ORM type.
@@ -32,6 +33,8 @@ export interface NewStatusTransition {
 export interface StatusTransition extends NewStatusTransition {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly reason: string | null;
   readonly createdAt: Date;
 }
@@ -58,6 +61,8 @@ export interface NewOutboxEvent {
 export interface OutboxEvent {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly eventType: OutboxEventType;
   readonly paymentId: string;
   readonly payload: unknown;
@@ -93,6 +98,8 @@ export interface NewWebhookInboxEntry {
 export interface WebhookInboxEntry {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly gatewayId: string;
   readonly dedupeKey: string;
   readonly providerEventId: string | null;
@@ -126,6 +133,8 @@ export interface IdempotencyRecord extends Omit<
   'createdAt'
 > {
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly createdAt: Date;
 }
 
@@ -143,5 +152,7 @@ export interface NewGatewayRawResponse {
 export interface GatewayRawResponse extends NewGatewayRawResponse {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly createdAt: Date;
 }

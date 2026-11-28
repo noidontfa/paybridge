@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 import type { Actor } from '../../../common/principal/actor.js';
 /**
  * Who made a change to a credential: kept on the row so the Console can show
@@ -14,6 +15,8 @@ export type { Actor };
 export interface PublishableKey {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly label: string;
   readonly key: string;
   /** Normalised origins (`https://shop.example.com:8443`), at least one. */

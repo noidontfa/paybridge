@@ -10,7 +10,7 @@ import type {
 } from '../../domain/value-objects/organization-scope.js';
 import type { StatusTransitionRepository } from '../../domain/repositories/repositories.js';
 import type { DbContext } from './db.js';
-import { scopeWhere } from './scope.js';
+import { scopeData, scopeWhere } from './scope.js';
 
 /**
  * Append-only audit trail of status changes. Write it with the runner's
@@ -26,7 +26,7 @@ export class PrismaStatusTransitionRepository implements StatusTransitionReposit
     return this.ctx.db.statusTransition.create({
       data: {
         id: newId(),
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         entityType: transition.entityType,
         entityId: transition.entityId,
         fromStatus: transition.fromStatus,

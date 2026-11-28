@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 import type { Actor } from '../../../common/principal/actor.js';
 import {
   DEFAULT_PAYMENT_EXPIRY_MS,
@@ -56,6 +57,8 @@ export interface PricingPlanTerms {
 export interface PricingPlan extends PricingPlanTerms {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly status: PricingPlanStatus;
   readonly updatedBy: Actor;
   readonly createdAt: Date;

@@ -3,7 +3,7 @@ import { validate as isUuid } from 'uuid';
 import { Clock } from '../../domain/services/clock.js';
 import {
   ALL_ORGANIZATIONS,
-  organizationScope,
+  scopeOfRow,
   type OrganizationScope,
 } from '../../domain/value-objects/organization-scope.js';
 import type { Payment } from '../../domain/entities/payment.js';
@@ -113,10 +113,7 @@ export class RequeryAttempt {
     let result: QueryResult;
     try {
       result = await (
-        await this.plugins.forExisting(
-          payment.organizationId,
-          attempt.gatewayId,
-        )
+        await this.plugins.forExisting(scopeOfRow(payment), attempt.gatewayId)
       ).query({
         attemptKey: attempt.id,
         providerMetadata: attempt.providerMetadata ?? {},
@@ -139,7 +136,7 @@ export class RequeryAttempt {
       // attempt is untouched and the queue retries the job.
       throw error;
     }
-    const scope = organizationScope(payment.organizationId);
+    const scope = scopeOfRow(payment);
     await repos.gatewayRawResponses.record(scope, {
       attemptId: attempt.id,
       operation: 'query',

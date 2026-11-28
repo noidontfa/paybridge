@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
+import type { Mode } from '../../src/common/organization-scope.js';
 import { DEFAULT_ORGANIZATION_ID } from './organizations.js';
 
 /** The host page a test checkout runs on. */
@@ -7,12 +8,14 @@ export const SHOP_ORIGIN = 'https://shop.example.com';
 
 /**
  * Inserts a Publishable Key allowing `allowedOrigins` and returns its id and
- * key. `iam_` rows survive `resetDatabase`; delete them in `beforeEach`.
+ * key, in `mode` (Live by default). `iam_` rows survive `resetDatabase`;
+ * delete them in `beforeEach`.
  */
 export async function createPublishableKey(
   prisma: PrismaClient,
   organizationId: string = DEFAULT_ORGANIZATION_ID,
   allowedOrigins: string[] = [SHOP_ORIGIN],
+  mode: Mode = 'LIVE',
 ): Promise<{ id: string; key: string }> {
   const id = randomUUID();
   const key = `pb_pk_${randomBytes(24).toString('base64url')}`;
@@ -20,6 +23,7 @@ export async function createPublishableKey(
     data: {
       id,
       organizationId,
+      mode,
       label: 'Test checkout',
       key,
       allowedOrigins,
@@ -37,6 +41,8 @@ export interface TestPricingPlan {
   readonly status?: 'ACTIVE' | 'ARCHIVED';
   readonly successUrl?: string;
   readonly cancelUrl?: string;
+  /** Live by default. */
+  readonly mode?: Mode;
 }
 
 /** Inserts a Pricing Plan and returns its id. */
@@ -50,6 +56,7 @@ export async function createPricingPlan(
     data: {
       id,
       organizationId,
+      mode: plan.mode ?? 'LIVE',
       name: plan.name ?? 'Pro',
       description: '',
       features: [],

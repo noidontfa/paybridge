@@ -15,6 +15,7 @@ function attempt(
   return {
     id: 'a1',
     organizationId: 'org-1',
+    mode: 'LIVE',
     paymentId: 'p1',
     gatewayId: 'fake',
     status: 'REQUIRES_REVIEW',
@@ -34,6 +35,7 @@ function payment(status: Payment['status'] = 'PENDING'): Payment {
   return {
     id: 'p1',
     organizationId: 'org-1',
+    mode: 'LIVE',
     merchantOrderId: 'o1',
     checkoutOrigin: null,
     amount: '150000',

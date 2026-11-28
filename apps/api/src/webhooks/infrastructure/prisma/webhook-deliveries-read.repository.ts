@@ -3,16 +3,16 @@ import { validate as isUuid } from 'uuid';
 import { roleOf } from '../../../common/principal/actor.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import type { Prisma, PrismaClient } from '../../../generated/prisma/client.js';
-import type { ReadScope } from '../../../payment-core/port/organization-scope.js';
+import {
+  scopeWhere,
+  type ReadScope,
+} from '../../../payment-core/port/organization-scope.js';
 import {
   WebhookDeliveriesReadRepository,
   type WebhookDeliveryDetailRow,
   type WebhookDeliveryListQuery,
   type WebhookDeliveryListRow,
 } from '../../domain/repositories/webhook-deliveries-read.repository.js';
-
-const organizationOf = (scope: ReadScope) =>
-  scope.kind === 'organization' ? { organizationId: scope.organizationId } : {};
 
 const LIST_SELECT = {
   id: true,
@@ -64,7 +64,7 @@ export class PrismaWebhookDeliveriesReadRepository extends WebhookDeliveriesRead
     query: WebhookDeliveryListQuery,
   ): Promise<WebhookDeliveryListRow[]> {
     const { filters, after } = query;
-    const and: Prisma.WebhookDeliveryWhereInput[] = [organizationOf(scope)];
+    const and: Prisma.WebhookDeliveryWhereInput[] = [scopeWhere(scope)];
     if (filters.endpointId) and.push({ endpointId: filters.endpointId });
     if (filters.status) and.push({ status: filters.status });
     if (filters.kind) and.push({ eventKind: filters.kind });
@@ -94,12 +94,12 @@ export class PrismaWebhookDeliveriesReadRepository extends WebhookDeliveriesRead
   ): Promise<WebhookDeliveryDetailRow | null> {
     if (!isUuid(id)) return null;
     const row = await this.prisma.webhookDelivery.findFirst({
-      where: { id, ...organizationOf(scope) },
+      where: { id, ...scopeWhere(scope) },
       select: { ...LIST_SELECT, eventCreatedAt: true },
     });
     if (!row) return null;
     const attempts = await this.prisma.webhookDeliveryAttempt.findMany({
-      where: { deliveryId: row.id, ...organizationOf(scope) },
+      where: { deliveryId: row.id, ...scopeWhere(scope) },
       orderBy: [{ attemptedAt: 'desc' }, { id: 'desc' }],
     });
     return {
@@ -132,7 +132,7 @@ export class PrismaWebhookDeliveriesReadRepository extends WebhookDeliveriesRead
     const entries = await Promise.all(
       endpointIds.map(async (endpointId) => {
         const rows = await this.prisma.webhookDeliveryAttempt.findMany({
-          where: { ...organizationOf(scope), delivery: { endpointId } },
+          where: { ...scopeWhere(scope), delivery: { endpointId } },
           orderBy: [{ attemptedAt: 'desc' }, { id: 'desc' }],
           take: count,
           select: { succeeded: true },

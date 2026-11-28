@@ -1,6 +1,9 @@
 import { roleOf } from '../../../common/principal/actor.js';
 import type { PricingPlan as PricingPlanRow } from '../../../generated/prisma/client.js';
-import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
+import {
+  scopeData,
+  type OrganizationScope,
+} from '../../../payment-core/port/organization-scope.js';
 import type {
   PricingPlan,
   Actor,
@@ -18,6 +21,7 @@ function toPlan(row: PricingPlanRow): PricingPlan {
   return {
     id: row.id,
     organizationId: row.organizationId,
+    mode: row.mode,
     name: row.name,
     description: row.description,
     features: row.features as unknown as PricingPlanFeature[],
@@ -78,7 +82,7 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
     const row = await this.ctx.db.pricingPlan.create({
       data: {
         id: plan.id,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         ...termColumns(plan),
         ...editorColumns(plan.updatedBy, plan.at),
         createdAt: plan.at,
@@ -89,7 +93,7 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
 
   async list(scope: OrganizationScope): Promise<PricingPlan[]> {
     const rows = await this.ctx.db.pricingPlan.findMany({
-      where: { organizationId: scope.organizationId },
+      where: { ...scopeData(scope) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(toPlan);
@@ -100,7 +104,7 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
     id: string,
   ): Promise<PricingPlan | null> {
     const row = await this.ctx.db.pricingPlan.findFirst({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
     });
     return row ? toPlan(row) : null;
   }
@@ -130,7 +134,7 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
 
   async delete(scope: OrganizationScope, id: string): Promise<boolean> {
     const { count } = await this.ctx.db.pricingPlan.deleteMany({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
     });
     return count > 0;
   }
@@ -141,7 +145,7 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
     data: Parameters<DbContext['db']['pricingPlan']['updateMany']>[0]['data'],
   ): Promise<PricingPlan | null> {
     const { count } = await this.ctx.db.pricingPlan.updateMany({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
       data,
     });
     if (count === 0) return null;

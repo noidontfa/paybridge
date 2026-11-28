@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  ALL_ORGANIZATIONS,
+  organizationScope,
+  type OrganizationScope,
+} from '../../../common/organization-scope.js';
+import {
   ApiKeyNotFoundError,
   InvalidApiKeyError,
   normaliseApiKeyLabel,
@@ -25,14 +30,13 @@ export class CreateApiKey {
   ) {}
 
   async execute(
-    organizationId: string,
+    scope: OrganizationScope,
     label: string,
   ): Promise<CreatedApiKey> {
     const normalised = normaliseApiKeyLabel(label);
     const generated = generateApiKey();
-    const apiKey = await this.runner.repositories.apiKeys.create({
+    const apiKey = await this.runner.repositories.apiKeys.create(scope, {
       id: newIdentityId(),
-      organizationId,
       label: normalised,
       prefix: generated.prefix,
       keyHash: generated.keyHash,
@@ -47,8 +51,8 @@ export class ListApiKeys {
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
   ) {}
 
-  execute(organizationId: string): Promise<ApiKey[]> {
-    return this.runner.repositories.apiKeys.listOfOrganization(organizationId);
+  execute(scope: OrganizationScope): Promise<ApiKey[]> {
+    return this.runner.repositories.apiKeys.list(scope);
   }
 }
 
@@ -60,9 +64,9 @@ export class RevokeApiKey {
     @Inject(IdentityClock) private readonly clock: IdentityClock,
   ) {}
 
-  async execute(organizationId: string, id: string): Promise<void> {
+  async execute(scope: OrganizationScope, id: string): Promise<void> {
     const found = await this.runner.repositories.apiKeys.revoke(
-      organizationId,
+      scope,
       id,
       this.clock.now(),
     );
@@ -71,7 +75,7 @@ export class RevokeApiKey {
 }
 
 /**
- * Finds the Organization behind a presented key. An unknown or revoked key,
+ * Finds the Organization and Mode behind a presented key. An unknown or revoked key,
  * or one of a suspended Organization, is refused; a good one has its
  * last-used time recorded.
  */
@@ -84,10 +88,13 @@ export class AuthenticateApiKey {
     private readonly organizations: OrganizationRepository,
   ) {}
 
-  async execute(presented: string): Promise<{ organizationId: string }> {
+  async execute(presented: string): Promise<OrganizationScope> {
     if (!looksLikeApiKey(presented)) throw new InvalidApiKeyError();
     const keys = this.runner.repositories.apiKeys;
-    const stored = await keys.findByHash(hashApiKey(presented));
+    const stored = await keys.findByHash(
+      ALL_ORGANIZATIONS,
+      hashApiKey(presented),
+    );
     if (!stored || stored.revokedAt) throw new InvalidApiKeyError();
     const organization = await this.organizations.findById(
       stored.organizationId,
@@ -95,7 +102,9 @@ export class AuthenticateApiKey {
     if (!organization || organization.status !== 'ACTIVE') {
       throw new InvalidApiKeyError();
     }
-    await keys.touch(stored.id, this.clock.now());
-    return { organizationId: stored.organizationId };
+    // The request runs in the key's own Organization and Mode (ADR 0011).
+    const scope = organizationScope(stored.organizationId, stored.mode);
+    await keys.touch(scope, stored.id, this.clock.now());
+    return scope;
   }
 }

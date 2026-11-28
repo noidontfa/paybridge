@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ALL_ORGANIZATIONS,
-  organizationScope,
+  scopeOfRow,
 } from '../../../payment-core/port/organization-scope.js';
 import { refused, AttemptDelivery } from '../attempt-delivery.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
@@ -61,7 +61,7 @@ export class DeliverWebhook {
       new Date(now.getTime() - WEBHOOK_DELIVERY_LOCK_TIMEOUT_MS),
     );
     if (!delivery) return 'skipped';
-    const scope = organizationScope(delivery.organizationId);
+    const scope = scopeOfRow(delivery);
     const endpoint = await repos.endpoints.findById(scope, delivery.endpointId);
 
     const attemptedAt = this.clock.now();

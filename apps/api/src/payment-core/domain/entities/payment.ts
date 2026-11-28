@@ -1,3 +1,4 @@
+import type { Mode } from '../value-objects/organization-scope.js';
 import type { PaymentTransaction } from './payment-transaction.js';
 import type { PaymentStatus } from '../statuses.js';
 
@@ -9,6 +10,8 @@ export interface Payment {
   readonly id: string;
   /** The Organization this Payment belongs to; set once. */
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   /** Upstream Reference: unique within the Organization, immutable. */
   readonly merchantOrderId: string;
   /** Decimal string in the currency's major unit (VND: whole dong). */

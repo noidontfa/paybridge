@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 import type { Actor } from '../../../common/principal/actor.js';
 import type { PaymentEventKind } from './event-kinds.js';
 
@@ -14,6 +15,8 @@ export type WebhookEndpointStatus = 'ENABLED' | 'DISABLED';
 export interface WebhookEndpoint {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly url: string;
   readonly eventKinds: readonly PaymentEventKind[];
   readonly status: WebhookEndpointStatus;

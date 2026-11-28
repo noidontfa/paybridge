@@ -318,6 +318,7 @@ describe('cancel errors', () => {
           {
             id: attempt.id,
             organizationId: attempt.organizationId,
+            mode: attempt.mode,
             gatewayId: attempt.gatewayId,
             providerMetadata: null,
           },

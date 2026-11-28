@@ -23,7 +23,12 @@ import {
   toPayment,
   toPaymentTransaction,
 } from './mappers.js';
-import { scopeSql, scopeWhere } from './scope.js';
+import {
+  requireParentInScope,
+  scopeData,
+  scopeSql,
+  scopeWhere,
+} from './scope.js';
 import { rethrowUniqueViolation } from './unique-violation.js';
 
 const ATTEMPTS_OLDEST_FIRST = {
@@ -74,7 +79,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       this.ctx.db.payment.create({
         data: {
           id: payment.id,
-          organizationId: scope.organizationId,
+          ...scopeData(scope),
           merchantOrderId: payment.merchantOrderId,
           amount: toDecimal(payment.amount),
           currency: payment.currency,
@@ -109,11 +114,12 @@ export class PrismaPaymentRepository implements PaymentRepository {
     scope: OrganizationScope,
     attempt: NewPaymentTransaction,
   ): Promise<PaymentTransaction> {
+    await this.requirePayment(scope, attempt.paymentId, 'PaymentTransaction');
     const row = await rethrowUniqueViolation(
       this.ctx.db.paymentTransaction.create({
         data: {
           id: attempt.id,
-          organizationId: scope.organizationId,
+          ...scopeData(scope),
           paymentId: attempt.paymentId,
           gatewayId: attempt.gatewayId,
           status: attempt.status,
@@ -202,7 +208,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     pricingPlanId: string,
   ): Promise<boolean> {
     const row = await this.ctx.db.payment.findFirst({
-      where: { organizationId: scope.organizationId, pricingPlanId },
+      where: { ...scopeData(scope), pricingPlanId },
       select: { id: true },
     });
     return row !== null;
@@ -214,14 +220,27 @@ export class PrismaPaymentRepository implements PaymentRepository {
   ): Promise<string | null> {
     const row = await this.ctx.db.payment.findUnique({
       where: {
-        organizationId_merchantOrderId: {
-          organizationId: scope.organizationId,
+        organizationId_mode_merchantOrderId: {
+          ...scopeData(scope),
           merchantOrderId,
         },
       },
       select: { id: true },
     });
     return row?.id ?? null;
+  }
+
+  /** A child row must live in its Payment's Organization and Mode. */
+  private async requirePayment(
+    scope: OrganizationScope,
+    paymentId: string,
+    child: string,
+  ): Promise<void> {
+    const payment = await this.ctx.db.payment.findFirst({
+      where: { id: paymentId, ...scopeData(scope) },
+      select: { id: true },
+    });
+    requireParentInScope(payment, child, 'Payment');
   }
 }
 

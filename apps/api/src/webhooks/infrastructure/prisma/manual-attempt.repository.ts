@@ -1,5 +1,9 @@
 import type { Prisma } from '../../../generated/prisma/client.js';
-import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
+import {
+  requireParentInScope,
+  scopeData,
+  type OrganizationScope,
+} from '../../../payment-core/port/organization-scope.js';
 import type {
   DeliveryAttemptResult,
   NewWebhookDelivery,
@@ -9,7 +13,7 @@ import { ManualAttemptRepository } from '../../domain/repositories/manual-attemp
 import type { DbContext } from './db.js';
 
 function attemptRow(
-  organizationId: string,
+  scope: OrganizationScope,
   deliveryId: string,
   attemptId: string,
   result: DeliveryAttemptResult,
@@ -17,7 +21,7 @@ function attemptRow(
 ): Prisma.WebhookDeliveryAttemptUncheckedCreateInput {
   return {
     id: attemptId,
-    organizationId,
+    ...scopeData(scope),
     deliveryId,
     attemptedAt: result.attemptedAt,
     succeeded: result.succeeded,
@@ -47,7 +51,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
     const { count } = await this.ctx.db.webhookDelivery.updateMany({
       where: {
         id: deliveryId,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         OR: [{ lockedAt: null }, { lockedAt: { lt: staleBefore } }],
       },
       data: { lockedAt: now },
@@ -57,7 +61,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
 
   async release(scope: OrganizationScope, deliveryId: string): Promise<void> {
     await this.ctx.db.webhookDelivery.updateMany({
-      where: { id: deliveryId, organizationId: scope.organizationId },
+      where: { id: deliveryId, ...scopeData(scope) },
       data: { lockedAt: null },
     });
   }
@@ -70,7 +74,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
     actor: Actor,
   ): Promise<boolean> {
     const { count } = await this.ctx.db.webhookDelivery.updateMany({
-      where: { id: deliveryId, organizationId: scope.organizationId },
+      where: { id: deliveryId, ...scopeData(scope) },
       data: {
         lockedAt: null,
         // Delivered: no automatic retry is due any more.
@@ -79,13 +83,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
     });
     if (count === 0) return false;
     await this.ctx.db.webhookDeliveryAttempt.create({
-      data: attemptRow(
-        scope.organizationId,
-        deliveryId,
-        attemptId,
-        result,
-        actor,
-      ),
+      data: attemptRow(scope, deliveryId, attemptId, result, actor),
     });
     return true;
   }
@@ -97,10 +95,15 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
     result: DeliveryAttemptResult,
     actor: Actor,
   ): Promise<void> {
+    const endpoint = await this.ctx.db.webhookEndpoint.findFirst({
+      where: { id: delivery.endpointId, ...scopeData(scope) },
+      select: { id: true },
+    });
+    requireParentInScope(endpoint, 'test delivery', 'Webhook Endpoint');
     await this.ctx.db.webhookDelivery.create({
       data: {
         id: delivery.id,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         endpointId: delivery.endpointId,
         eventId: delivery.eventId,
         eventKind: delivery.eventKind,
@@ -112,13 +115,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
       },
     });
     await this.ctx.db.webhookDeliveryAttempt.create({
-      data: attemptRow(
-        scope.organizationId,
-        delivery.id,
-        attemptId,
-        result,
-        actor,
-      ),
+      data: attemptRow(scope, delivery.id, attemptId, result, actor),
     });
   }
 }
