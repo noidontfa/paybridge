@@ -5,6 +5,10 @@ import { MockBanner } from '@/components/layout/mock-banner';
 import { Providers } from '@/components/layout/providers';
 import { OperatorProvider } from '@/features/auth/components/operator-provider';
 import { getSessionOperator } from '@/server/session-user';
+import { cookies } from 'next/headers';
+import { ModeProvider } from '@/features/mode/components/mode-provider';
+import { TestDataBanner } from '@/features/mode/components/test-data-banner';
+import { API_DEFAULT_MODE, MODE_COOKIE, parseMode } from '@/features/mode/utils/mode';
 import { Toaster } from '@/components/ui/sonner';
 import { DensityEffect } from '@/components/layout/settings-panel';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
@@ -25,6 +29,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const operator = await getSessionOperator();
+  // The page proxy has set it for a signed-in User; the BFF forwards the same cookie.
+  const mode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? API_DEFAULT_MODE;
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
@@ -34,15 +40,18 @@ export default async function RootLayout({ children, modal }: { children: React.
             <Providers>
               {operator ? (
                 <OperatorProvider operator={operator}>
-                  <SidebarProvider>
-                    <DensityEffect />
-                    <AppSidebar />
-                    <SidebarInset className="min-w-0 overflow-x-hidden">
-                      {getEnvironment().mockMode && <MockBanner />}
-                      {children}
-                      {modal}
-                    </SidebarInset>
-                  </SidebarProvider>
+                  <ModeProvider mode={mode}>
+                    <SidebarProvider>
+                      <DensityEffect />
+                      <AppSidebar />
+                      <SidebarInset className="min-w-0 overflow-x-hidden">
+                        {getEnvironment().mockMode && <MockBanner />}
+                        <TestDataBanner />
+                        {children}
+                        {modal}
+                      </SidebarInset>
+                    </SidebarProvider>
+                  </ModeProvider>
                 </OperatorProvider>
               ) : (
                 // Nobody is signed in: only the sign-in page, without the shell.

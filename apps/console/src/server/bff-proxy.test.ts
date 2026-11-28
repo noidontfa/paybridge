@@ -287,4 +287,40 @@ describe('forwardToApi', () => {
       });
     });
   });
+
+  describe('the chosen Mode', () => {
+    const modeHeader = (call: { init: RequestInit }) => new Headers(call.init.headers).get('x-mode');
+    const call = (fetchImpl: typeof fetch, cookies: string, authenticate: boolean, browserHeaders: Record<string, string> = {}) =>
+      forwardToApi(
+        new Request('http://console.test/api/bff/internal/payments', { headers: { cookie: cookies, ...browserHeaders } }),
+        ['internal', 'payments'],
+        { baseUrl: 'http://api.internal:3000', fetch: fetchImpl, authenticate },
+      );
+
+    it('forwards the Mode cookie as the Mode header, signed in or in mock mode', async () => {
+      const signedIn = recordingFetch();
+      await call(signedIn.fetchImpl, 'pb_access=a; pb_refresh=r; pb_mode=test', true);
+      expect(modeHeader(signedIn.calls[0]!)).toBe('test');
+
+      const mock = recordingFetch();
+      await call(mock.fetchImpl, 'pb_mode=live', false);
+      expect(modeHeader(mock.calls[0]!)).toBe('live');
+    });
+
+    it('sends Live for no or an invalid Mode cookie', async () => {
+      const none = recordingFetch();
+      await call(none.fetchImpl, 'pb_access=a; pb_refresh=r', true);
+      expect(modeHeader(none.calls[0]!)).toBe('live');
+
+      const junk = recordingFetch();
+      await call(junk.fetchImpl, 'pb_access=a; pb_refresh=r; pb_mode=sandbox', true);
+      expect(modeHeader(junk.calls[0]!)).toBe('live');
+    });
+
+    it('never lets the browser send the header itself', async () => {
+      const { calls, fetchImpl } = recordingFetch();
+      await call(fetchImpl, 'pb_access=a; pb_refresh=r; pb_mode=live', true, { 'x-mode': 'test' });
+      expect(modeHeader(calls[0]!)).toBe('live');
+    });
+  });
 });
