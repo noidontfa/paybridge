@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -13,17 +13,20 @@ import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
+import type { Mode } from '../../src/common/organization-scope.js';
 import { newId } from '../../src/payment-core/domain/ids.js';
 import { OutboxRelay } from '../../src/payment-core/infrastructure/queue/outbox-relay.js';
 import {
   WEBHOOK_DELIVERY_OPTIONS,
   type WebhookDeliveryOptions,
 } from '../../src/webhooks/infrastructure/config/delivery-options.js';
+import { ManageWebhookEndpoints } from '../../src/webhooks/application/use-cases/webhook-endpoints.js';
 import { bearer, createApiKey } from '../setup/api-keys.js';
 import {
   DEFAULT_ORGANIZATION_ID,
   ensureOtherOrganization,
   OTHER_ORGANIZATION_ID,
+  testScope,
 } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
@@ -116,8 +119,9 @@ async function registerEndpoint(
 
 async function createPayment(
   organizationId = DEFAULT_ORGANIZATION_ID,
+  mode: Mode = 'LIVE',
 ): Promise<{ id: string; upstreamReference: string }> {
-  const key = await createApiKey(prisma, organizationId);
+  const key = await createApiKey(prisma, organizationId, 'Test key', mode);
   const res = await request(app.getHttpServer())
     .post('/api/payments')
     .set(bearer(key))
@@ -207,6 +211,7 @@ describe('delivering a Payment Event', () => {
       type: 'payment.created',
       createdAt: outbox.createdAt.toISOString(),
       organizationId: DEFAULT_ORGANIZATION_ID,
+      mode: 'live',
       data: outbox.payload,
     });
     expect(JSON.parse(delivery!.body).data).toMatchObject({
@@ -334,6 +339,69 @@ describe('delivering a Payment Event', () => {
 
     expect(received).toHaveLength(1);
     expect(await prisma.webhookDelivery.count()).toBe(1);
+  });
+});
+
+describe('Webhooks in each Mode', () => {
+  // Until the Console can switch Mode (ticket 03), a Test Webhook Endpoint is
+  // registered through the use case, in the Test scope.
+  async function registerTestEndpoint(
+    path: string,
+  ): Promise<{ id: string; secret: string }> {
+    const { endpoint, secret } = await moduleRef
+      .get(ManageWebhookEndpoints)
+      .create(
+        testScope,
+        {
+          url: `${receiverUrl}${path}`,
+          eventKinds: ['payment.created'],
+        },
+        { userId: randomUUID(), role: 'ORGANIZATION_ADMIN', name: 'Admin' },
+      );
+    return { id: endpoint.id, secret };
+  }
+
+  it('sends a Test Payment Event only to Test endpoints, signed with their own secret', async () => {
+    await registerEndpoint(await admin(), '/live');
+    const test = await registerTestEndpoint('/test');
+    const payment = await createPayment(DEFAULT_ORGANIZATION_ID, 'TEST');
+
+    await publish();
+    await settledDeliveries(1);
+
+    expect(received.map((r) => r.path)).toEqual(['/test']);
+    const [webhook] = received;
+    expect(
+      verifies(
+        test.secret,
+        webhook!.headers['paybridge-signature'] as string,
+        webhook!.body,
+      ),
+    ).toBe(true);
+    expect(JSON.parse(webhook!.body)).toMatchObject({
+      type: 'payment.created',
+      mode: 'test',
+      data: { paymentId: payment.id },
+    });
+  });
+
+  it('sends a Live Payment Event only to Live endpoints', async () => {
+    await registerEndpoint(await admin(), '/live');
+    await registerTestEndpoint('/test');
+    await createPayment();
+
+    await publish();
+    await settledDeliveries(1);
+
+    expect(received.map((r) => r.path)).toEqual(['/live']);
+    expect(JSON.parse(received[0]!.body).mode).toBe('live');
+  });
+
+  it('gives each Mode its own signing secret', async () => {
+    const live = await registerEndpoint(await admin(), '/live');
+    const test = await registerTestEndpoint('/test');
+
+    expect(test.secret).not.toBe(live.secret);
   });
 });
 

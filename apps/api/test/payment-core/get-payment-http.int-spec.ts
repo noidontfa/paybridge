@@ -13,7 +13,10 @@ import { TransactionRunner } from '../../src/payment-core/domain/repositories/tr
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { bearer, createApiKey } from '../setup/api-keys.js';
-import { defaultScope } from '../setup/organizations.js';
+import {
+  DEFAULT_ORGANIZATION_ID,
+  defaultScope,
+} from '../setup/organizations.js';
 
 // GET /api/payments/:id over HTTP: the Payment with all its attempts.
 
@@ -42,23 +45,39 @@ beforeEach(async () => {
   await resetDatabase(prisma);
 });
 
-async function createPayment(): Promise<{ id: string; ref: string }> {
+async function createPayment(
+  key = apiKey,
+): Promise<{ id: string; ref: string }> {
   const ref = `order-${newId()}`;
   const res = await request(app.getHttpServer())
     .post('/api/payments')
-    .set(bearer(apiKey))
+    .set(bearer(key))
     .send({ amount: '150000', currency: 'VND', upstreamReference: ref })
     .expect(201);
   return { id: res.body.id as string, ref };
 }
 
-function get(id: string) {
+function get(id: string, key = apiKey) {
   return request(app.getHttpServer())
     .get(`/api/payments/${id}`)
-    .set(bearer(apiKey));
+    .set(bearer(key));
 }
 
 describe('GET /api/payments/:id', () => {
+  it('says the Payment is a Test one when read with a Test API Key', async () => {
+    const testKey = await createApiKey(
+      prisma,
+      DEFAULT_ORGANIZATION_ID,
+      'Test key',
+      'TEST',
+    );
+    const { id } = await createPayment(testKey);
+
+    const res = await get(id, testKey).expect(200);
+
+    expect(res.body.mode).toBe('test');
+  });
+
   it('200 with the Payment and no attempts before any attempt starts', async () => {
     const { id, ref } = await createPayment();
 
@@ -67,6 +86,7 @@ describe('GET /api/payments/:id', () => {
     expect(res.body).toEqual({
       id,
       upstreamReference: ref,
+      mode: 'live',
       amount: '150000',
       currency: 'VND',
       status: 'PENDING',
