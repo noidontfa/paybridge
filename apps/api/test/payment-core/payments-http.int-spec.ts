@@ -69,6 +69,7 @@ describe('POST /api/payments', () => {
       amount: '150000',
       currency: 'VND',
       upstreamReference: payload.upstreamReference,
+      mode: 'live',
       expiresAt: '2026-05-01T12:00:00.000Z',
       createdAt: expect.any(String),
     });

@@ -15,6 +15,13 @@
 export const MODES = ['LIVE', 'TEST'] as const;
 export type Mode = (typeof MODES)[number];
 
+/** How the public API and Webhooks spell a Mode: `"live"` or `"test"`. */
+export type PublicMode = Lowercase<Mode>;
+
+export function publicModeOf(mode: Mode): PublicMode {
+  return mode === 'TEST' ? 'test' : 'live';
+}
+
 export function isMode(value: unknown): value is Mode {
   return (MODES as readonly unknown[]).includes(value);
 }

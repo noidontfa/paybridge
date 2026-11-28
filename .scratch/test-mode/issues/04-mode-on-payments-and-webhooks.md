@@ -4,10 +4,10 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Payment reads in the public API include `mode` (`"test"` / `"live"`).
-- [ ] `WebhookEnvelope` / `envelopeOf` include `mode`; the signature covers it as part of the body.
-- [ ] Webhook Endpoints are created in a Mode, each with its own signing secret; fan-out (`listSubscribed`) delivers a Payment Event only to Endpoints of its Mode.
-- [ ] Retries, resends and secret rotation work per Mode, unchanged otherwise.
-- [ ] Integration tests: a Test Payment Event reaches only Test Endpoints and a Live one only Live Endpoints; `mode` appears in the signed body and on Payment reads.
+- [x] Payment reads in the public API include `mode` (`"test"` / `"live"`).
+- [x] `WebhookEnvelope` / `envelopeOf` include `mode`; the signature covers it as part of the body.
+- [x] Webhook Endpoints are created in a Mode, each with its own signing secret; fan-out (`listSubscribed`) delivers a Payment Event only to Endpoints of its Mode.
+- [x] Retries, resends and secret rotation work per Mode, unchanged otherwise.
+- [x] Integration tests: a Test Payment Event reaches only Test Endpoints and a Live one only Live Endpoints; `mode` appears in the signed body and on Payment reads.
