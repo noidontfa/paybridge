@@ -43,7 +43,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm exec prisma 
 # ---- prod-deps: production dependencies only ---------------------------------
 FROM manifests AS prod-deps
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --filter @paybridge/api...
+    pnpm install --frozen-lockfile --prod --no-optional --filter @paybridge/api...
 
 # ---- migrate: one-off `prisma migrate deploy` job ----------------------------
 FROM build AS migrate
