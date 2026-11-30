@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars and fill in real values. terraform.tfvars is gitignored.
+
+postgres_password = "change-me"
+redis_password    = "change-me"
+
+# ES256 (P-256) PKCS#8 PEM private key, newlines written as \n on one line:
+#   openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt | awk 'NF {printf "%s\\n", $0}'
+auth_jwt_private_key = "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+
+# Comma-separated id:base64key pairs, each key 32 random bytes:
+#   openssl rand -base64 32
+gateway_credential_keys = "local-1:<base64 32 bytes>"
