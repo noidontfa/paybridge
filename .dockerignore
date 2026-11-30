@@ -1,0 +1,23 @@
+**/node_modules
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+**/coverage
+.next
+.git
+.github
+.claude
+.scratch
+docs
+infrastructure
+
+# env files: configuration is injected at runtime, never baked into the image
+**/.env
+**/.env.*
+!**/.env.example
+
+**/src/generated
+**/*.log
+.DS_Store
+.idea
+.vscode
