@@ -10,6 +10,8 @@ export interface NewPricingPlan extends PricingPlanTerms {
   readonly id: string;
   readonly updatedBy: Actor;
   readonly at: Date;
+  /** The Test Pricing Plan a Live copy was made from (Copy to Live). */
+  readonly copiedFromId?: string;
 }
 
 /**
@@ -26,6 +28,14 @@ export abstract class PricingPlanRepository {
   abstract findById(
     scope: OrganizationScope,
     id: string,
+  ): Promise<PricingPlan | null>;
+  /**
+   * The newest Pricing Plan in `scope` copied from `sourceId` (a Test
+   * Pricing Plan), or null when it has no copy there.
+   */
+  abstract findCopyOf(
+    scope: OrganizationScope,
+    sourceId: string,
   ): Promise<PricingPlan | null>;
   /** Replaces every field an Organization Admin sets; null when not found. */
   abstract update(

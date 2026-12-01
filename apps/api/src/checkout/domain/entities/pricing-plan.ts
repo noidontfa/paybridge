@@ -194,6 +194,30 @@ function expiry(minutes: number | undefined): number {
 }
 
 /**
+ * The terms a Live copy of a Test Pricing Plan gets: the same, less the
+ * allowed PaymentGateways that cannot run in Live (the Test Gateway).
+ */
+export function liveCopyTerms(
+  plan: PricingPlanTerms,
+  runsInLive: (gatewayId: string) => boolean,
+): PricingPlanTerms {
+  return {
+    name: plan.name,
+    description: plan.description,
+    features: plan.features.map((f) => ({
+      text: f.text,
+      included: f.included,
+    })),
+    amount: plan.amount,
+    currency: plan.currency,
+    allowedGatewayIds: plan.allowedGatewayIds.filter((id) => runsInLive(id)),
+    successUrl: plan.successUrl,
+    cancelUrl: plan.cancelUrl,
+    expiryMinutes: plan.expiryMinutes,
+  };
+}
+
+/**
  * Validates and normalises what an Organization Admin set: text is trimmed,
  * the Amount normalised as Payment Core will read it, duplicate gateway ids
  * dropped, and a missing Payment Expiry set to the default.

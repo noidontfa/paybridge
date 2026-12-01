@@ -583,6 +583,9 @@ model PricingPlan {
   cancelUrl         String?           @map("cancel_url")
   expiryMinutes     Int               @map("expiry_minutes")
   status            PricingPlanStatus @default(ACTIVE)
+  /// The Test Pricing Plan a Live one was copied from (Copy to Live). A plain
+  /// id, not a relation: the copy keeps no link to the original.
+  copiedFromId      String?           @map("copied_from_id") @db.Uuid
   /// The User who last changed it, with their Role and name at that moment.
   updatedByUserId   String            @map("updated_by_user_id") @db.Uuid
   updatedByRole     String            @map("updated_by_role")
@@ -595,6 +598,7 @@ model PricingPlan {
   tables           PricingTablePlan[]
 
   @@index([organizationId, createdAt, id], map: "chk_pricing_plans_org_created_at_idx")
+  @@index([organizationId, mode, copiedFromId], map: "chk_pricing_plans_org_mode_copied_from_idx")
   @@map("chk_pricing_plans")
 }
 

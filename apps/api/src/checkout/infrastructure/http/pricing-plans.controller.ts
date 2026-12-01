@@ -20,6 +20,7 @@ import { actorLabel } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
+import { CopyToLive } from '../../application/use-cases/copy-to-live.js';
 import {
   ManagePricingPlans,
   type PricingPlanDetail,
@@ -88,6 +89,7 @@ const detailView = ({ plan, pricingTables }: PricingPlanDetail) => ({
 export class PricingPlansController {
   constructor(
     @Inject(ManagePricingPlans) private readonly plans: ManagePricingPlans,
+    @Inject(CopyToLive) private readonly copy: CopyToLive,
   ) {}
 
   @Get()
@@ -159,6 +161,20 @@ export class PricingPlansController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return detailView(await this.plans.restore(scope, id, editor));
+  }
+
+  @Post(':id/copy-to-live')
+  @RequireSensitivePermission('pricing:manage')
+  @ApiOperation({
+    summary:
+      'Copy a Test Pricing Plan into Live, without PaymentGateways that cannot run in Live',
+  })
+  async copyToLive(
+    @CurrentScope() scope: OrganizationScope,
+    @CurrentActor() editor: Actor,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return view(await this.copy.plan(scope, id, editor));
   }
 
   @Delete(':id')

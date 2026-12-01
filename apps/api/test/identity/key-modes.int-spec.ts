@@ -432,11 +432,19 @@ describe('the checkout endpoints', () => {
       const paymentId = started.body.id as string;
       const missing = randomUUID();
 
+      // A Pricing Table in the other Mode is unavailable like a missing one;
+      // only its developer reason names the Mode mismatch (ticket 08).
+      const table = answer(
+        await as(caller.key).get(`/api/checkout/pricing-tables/${tableId}`),
+      );
+      expect(table).toEqual({
+        ...answer(
+          await as(caller.key).get(`/api/checkout/pricing-tables/${missing}`),
+        ),
+        details: { reason: 'PRICING_TABLE_MODE_MISMATCH' },
+      });
+
       const pairs: [request.Test, request.Test][] = [
-        [
-          as(caller.key).get(`/api/checkout/pricing-tables/${tableId}`),
-          as(caller.key).get(`/api/checkout/pricing-tables/${missing}`),
-        ],
         [
           as(caller.key).post('/api/checkout/payments', {
             pricingPlanId: planId,

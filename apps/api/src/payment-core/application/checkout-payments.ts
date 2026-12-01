@@ -124,6 +124,18 @@ export class CheckoutPayments {
       .sort();
   }
 
+  /**
+   * Whether the gateway's factory declares that it runs in Live (ADR 0012):
+   * false for the Test Gateway. A gateway this deployment does not register
+   * cannot be judged and counts as running in Live.
+   */
+  runsInLive(gatewayId: string): boolean {
+    return (
+      !this.gateways.isRegistered(gatewayId) ||
+      this.gateways.supportsMode(gatewayId, 'live')
+    );
+  }
+
   /** True once a Payment was created for the Pricing Plan. */
   anyForPricingPlan(
     scope: OrganizationScope,

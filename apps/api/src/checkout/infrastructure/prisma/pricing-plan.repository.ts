@@ -86,6 +86,7 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
         ...termColumns(plan),
         ...editorColumns(plan.updatedBy, plan.at),
         createdAt: plan.at,
+        copiedFromId: plan.copiedFromId ?? null,
       },
     });
     return toPlan(row);
@@ -105,6 +106,17 @@ export class PrismaPricingPlanRepository extends PricingPlanRepository {
   ): Promise<PricingPlan | null> {
     const row = await this.ctx.db.pricingPlan.findFirst({
       where: { id, ...scopeData(scope) },
+    });
+    return row ? toPlan(row) : null;
+  }
+
+  async findCopyOf(
+    scope: OrganizationScope,
+    sourceId: string,
+  ): Promise<PricingPlan | null> {
+    const row = await this.ctx.db.pricingPlan.findFirst({
+      where: { copiedFromId: sourceId, ...scopeData(scope) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return row ? toPlan(row) : null;
   }
