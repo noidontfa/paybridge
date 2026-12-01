@@ -18,6 +18,8 @@ pnpm dev         # the API (:9999), the checkout app (:3200), this shop (:5175),
 
 Open `http://localhost:5175`, choose a Pricing Plan, pick **Test Gateway** and choose an outcome on the simulator page. Try "Paid" and "Declined".
 
+If the checkout pops up as an empty frame with a broken-page icon, your database was seeded before the shop existed: run `pnpm db:seed` again and reload. The checkout can only be framed by the Publishable Key's allowed origins (the any-localhost rule for Test keys covers API calls only), and older seeds list only `http://localhost:5173`. Re-seeding adds `:5175` and the shop's Webhook Endpoint; it resets the seed's own rows and is safe to repeat.
+
 Run only the shop with `pnpm --filter @paybridge/sample-shop dev` (the API and checkout app must be running). Configuration is in [`.env.example`](.env.example); every value defaults to the seed's. It refuses to start with a Live key.
 
 ## The integration, in two parts
