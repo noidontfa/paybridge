@@ -38,7 +38,7 @@ document.addEventListener('paybridge:success', (event) => showThankYou(event.det
 
 ### When nothing can be sold
 
-The Customer sees only "Payment is not available right now", in the Pricing Table's language (or, when the table itself cannot be read, the page's `<html lang>`: `vi…` for Vietnamese, English otherwise). The reason (`ORIGIN_NOT_ALLOWED`, `INVALID_PUBLISHABLE_KEY`, `PRICING_TABLE_NOT_FOUND`, `PRICING_PLAN_ARCHIVED`, `ORGANIZATION_SUSPENDED`, `NO_GATEWAY_AVAILABLE`, ...) is written to the browser console, prefixed `[PayBridge]`, and passed to `onError`.
+The Customer sees only "Payment is not available right now", in the Pricing Table's language (or, when the table itself cannot be read, the page's `<html lang>`: `vi…` for Vietnamese, English otherwise). The reason (`ORIGIN_NOT_ALLOWED`, `INVALID_PUBLISHABLE_KEY`, `PRICING_TABLE_NOT_FOUND`, `PRICING_TABLE_MODE_MISMATCH` (the Publishable Key and the Pricing Table are in different Modes), `PRICING_PLAN_ARCHIVED`, `ORGANIZATION_SUSPENDED`, `NO_GATEWAY_AVAILABLE`, ...) is written to the browser console, prefixed `[PayBridge]`, and passed to `onError`.
 
 ## How it fits together
 
