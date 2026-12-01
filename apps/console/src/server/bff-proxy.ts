@@ -18,6 +18,7 @@
 import { refreshOnce } from './refresh-once';
 import { ACCESS_COOKIE, ORGANIZATION_COOKIE, REFRESH_COOKIE, clearedSessionCookies, readCookie, sessionCookies, withCookies } from './session-cookies';
 import type { FetchLike } from './auth-api';
+import { API_DEFAULT_MODE, MODE_COOKIE, MODE_HEADER, parseMode } from '@/features/mode/utils/mode';
 
 const FORWARDED_REQUEST_HEADERS = ['content-type', 'accept', 'idempotency-key'];
 const DROPPED_RESPONSE_HEADERS = ['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'set-cookie'];
@@ -111,6 +112,10 @@ export async function forwardToApi(request: Request, path: string[], options: Fo
     const chosen = organization && (organization === 'all' || UUID.test(organization)) ? organization : 'all';
     headers.set('x-organization-id', chosen);
   }
+
+  // The Mode toggle's choice, also in mock mode, whose mocked API keeps one
+  // store per Mode. Like the Organization, never the browser's own header.
+  headers.set(MODE_HEADER, parseMode(readCookie(request, MODE_COOKIE)) ?? API_DEFAULT_MODE);
 
   if (authenticate && !accessToken && !(await refresh())) return sessionExpired(request);
 

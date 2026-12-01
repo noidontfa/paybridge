@@ -1,3 +1,9 @@
+import {
+  scopeData,
+  scopeWhere,
+  type OrganizationScope,
+  type ReadScope,
+} from '../../../common/organization-scope.js';
 import type { ApiKey, NewApiKey } from '../../domain/entities/api-key.js';
 import { ApiKeyRepository } from '../../domain/repositories/api-key.repository.js';
 import type { DbContext } from './db.js';
@@ -8,34 +14,43 @@ export class PrismaApiKeyRepository extends ApiKeyRepository {
     super();
   }
 
-  create(key: NewApiKey): Promise<ApiKey> {
-    return this.ctx.db.apiKey.create({ data: key });
+  create(scope: OrganizationScope, key: NewApiKey): Promise<ApiKey> {
+    return this.ctx.db.apiKey.create({ data: { ...key, ...scopeData(scope) } });
   }
 
-  findByHash(keyHash: string): Promise<ApiKey | null> {
-    return this.ctx.db.apiKey.findUnique({ where: { keyHash } });
+  findByHash(scope: ReadScope, keyHash: string): Promise<ApiKey | null> {
+    return this.ctx.db.apiKey.findFirst({
+      where: { keyHash, ...scopeWhere(scope) },
+    });
   }
 
-  listOfOrganization(organizationId: string): Promise<ApiKey[]> {
+  list(scope: OrganizationScope): Promise<ApiKey[]> {
     return this.ctx.db.apiKey.findMany({
-      where: { organizationId },
+      where: scopeData(scope),
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   }
 
-  async revoke(organizationId: string, id: string, at: Date): Promise<boolean> {
+  async revoke(
+    scope: OrganizationScope,
+    id: string,
+    at: Date,
+  ): Promise<boolean> {
     const found = await this.ctx.db.apiKey.findFirst({
-      where: { id, organizationId },
+      where: { id, ...scopeData(scope) },
     });
     if (!found) return false;
     await this.ctx.db.apiKey.updateMany({
-      where: { id, organizationId, revokedAt: null },
+      where: { id, ...scopeData(scope), revokedAt: null },
       data: { revokedAt: at },
     });
     return true;
   }
 
-  async touch(id: string, at: Date): Promise<void> {
-    await this.ctx.db.apiKey.update({ where: { id }, data: { lastUsedAt: at } });
+  async touch(scope: OrganizationScope, id: string, at: Date): Promise<void> {
+    await this.ctx.db.apiKey.updateMany({
+      where: { id, ...scopeData(scope) },
+      data: { lastUsedAt: at },
+    });
   }
 }

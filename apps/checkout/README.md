@@ -38,7 +38,7 @@ document.addEventListener('paybridge:success', (event) => showThankYou(event.det
 
 ### When nothing can be sold
 
-The Customer sees only "Payment is not available right now", in the Pricing Table's language (or, when the table itself cannot be read, the page's `<html lang>`: `vi…` for Vietnamese, English otherwise). The reason (`ORIGIN_NOT_ALLOWED`, `INVALID_PUBLISHABLE_KEY`, `PRICING_TABLE_NOT_FOUND`, `PRICING_PLAN_ARCHIVED`, `ORGANIZATION_SUSPENDED`, `NO_GATEWAY_AVAILABLE`, ...) is written to the browser console, prefixed `[PayBridge]`, and passed to `onError`.
+The Customer sees only "Payment is not available right now", in the Pricing Table's language (or, when the table itself cannot be read, the page's `<html lang>`: `vi…` for Vietnamese, English otherwise). The reason (`ORIGIN_NOT_ALLOWED`, `INVALID_PUBLISHABLE_KEY`, `PRICING_TABLE_NOT_FOUND`, `PRICING_TABLE_MODE_MISMATCH` (the Publishable Key and the Pricing Table are in different Modes), `PRICING_PLAN_ARCHIVED`, `ORGANIZATION_SUSPENDED`, `NO_GATEWAY_AVAILABLE`, ...) is written to the browser console, prefixed `[PayBridge]`, and passed to `onError`.
 
 ## How it fits together
 
@@ -59,12 +59,12 @@ pnpm --filter @paybridge/checkout build && pnpm --filter @paybridge/checkout sta
 
 Environment: `PORT` (3200), `CHECKOUT_PUBLIC_URL` (how browsers reach this app), `PAYBRIDGE_API_URL` (how browsers reach the API), `PAYBRIDGE_INTERNAL_API_URL` (how this server reaches it). The API must list `CHECKOUT_PUBLIC_URL` in `CHECKOUT_APP_ORIGINS` (it allows `http://localhost:3200` outside production by default).
 
-Try it after `pnpm db:seed`: serve a page containing the snippet above with the seed's Publishable Key and Pricing Table (both printed by the seed) on `http://localhost:5173`, the origin the seed key allows. The seed connects the `fake-qr` gateway, which pays by QR: send a signed fake callback for the attempt key in the QR payload.
+Try it after `pnpm db:seed`: serve a page containing the snippet above with the seed's Test Publishable Key (`pb_pk_test_seed_…`) and Pricing Table (both printed by the seed) on `http://localhost:5173`. Everything the seed creates is in Test Mode, and a Test key also accepts any `http://localhost` or `http://127.0.0.1` port. Pay with the Test Gateway: it sends you to this app's simulator page (`/test-gateway/<attemptKey>`), where you choose how the attempt ends. The seed also connects the `fake-qr` gateway (development only), which pays by QR: send a signed fake callback for the attempt key in the QR payload to `/api/webhooks/fake-qr/<connectionId>` (its Test Mode Gateway Connection).
 
 ## Tests
 
 - `pnpm test`: unit tests (message protocol, session token, the server's routes and headers).
-- `pnpm build && pnpm test:e2e`: Playwright against the real API (its own database `paybridge_e2e_checkout`, migrated and seeded; Redis from docker compose), the built app, and plain HTML host pages on `http://localhost:5173` (allowed) and `http://127.0.0.1:5174` (not allowed). Set `PLAYWRIGHT_CHANNEL=chrome` to use the installed Chrome.
+- `pnpm build && pnpm test:e2e`: Playwright against the real API (its own database `paybridge_e2e_checkout`, migrated and seeded; Redis from docker compose), the built app, and plain HTML host pages on `http://localhost:5173` (allowed) and `http://shop.localhost:5174` (not allowed: the seed's Test key accepts any `localhost` or `127.0.0.1` port, but not other hosts). Set `PLAYWRIGHT_CHANNEL=chrome` to use the installed Chrome.
 
 ## Return page
 

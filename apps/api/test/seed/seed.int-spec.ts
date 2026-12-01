@@ -178,7 +178,7 @@ describe('seed contents', () => {
     expect(switched).toHaveLength(1);
     expect(
       switched[0]!.transactions.some(
-        (t) => t.gatewayId === 'fake' && t.status === 'SUCCEEDED',
+        (t) => t.gatewayId === 'test' && t.status === 'SUCCEEDED',
       ),
     ).toBe(true);
     expect(
@@ -191,16 +191,54 @@ describe('seed contents', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('uses only the stripe and fake gateways and creates no Refunds', async () => {
+  it('uses only Stripe and the Test Gateway and creates no Refunds', async () => {
     expect(
       distinct(
         (await prisma.paymentTransaction.findMany()).map((t) => t.gatewayId),
       ),
-    ).toEqual(['fake', 'stripe']);
+    ).toEqual(['stripe', 'test']);
     expect(
       distinct((await prisma.webhookInbox.findMany()).map((t) => t.gatewayId)),
-    ).toEqual(['fake', 'stripe']);
+    ).toEqual(['stripe', 'test']);
     expect(await prisma.refund.count()).toBe(0);
+  });
+
+  it('lets the Test Gateway answer for every seeded attempt that reached it', async () => {
+    const attempts = await prisma.paymentTransaction.findMany({
+      where: { gatewayId: 'test', status: { not: 'CREATED' } },
+      include: { payment: true },
+    });
+    expect(attempts.length).toBeGreaterThan(0);
+    const ledger = await prisma.testGatewayAttempt.findMany({
+      where: { attemptKey: { in: attempts.map((a) => a.id) } },
+    });
+    expect(ledger).toHaveLength(attempts.length);
+    for (const attempt of attempts) {
+      const entry = ledger.find((e) => e.attemptKey === attempt.id)!;
+      expect(entry.amount, attempt.id).toBe(attempt.payment.amount.toFixed(0));
+      if (attempt.status === 'SUCCEEDED') {
+        expect(entry.status, attempt.id).toBe('SUCCEEDED');
+      }
+      if (attempt.status === 'PENDING') {
+        expect(entry.status, attempt.id).toBe('PENDING');
+      }
+    }
+  });
+
+  it('sends redirects at the Test Gateway to its simulator page', async () => {
+    const redirects = (
+      await prisma.paymentTransaction.findMany({
+        where: { gatewayId: 'test' },
+      })
+    ).filter(
+      (a) => (a.nextAction as { type?: string } | null)?.type === 'REDIRECT',
+    );
+    expect(redirects.length).toBeGreaterThan(0);
+    for (const a of redirects) {
+      expect((a.nextAction as { url: string }).url).toBe(
+        `http://localhost:3200/test-gateway/${a.id}`,
+      );
+    }
   });
 
   it('has six Callbacks covering every status, a missing event id and an unknown Attempt Key', async () => {
@@ -310,6 +348,53 @@ describe('seed organizations', () => {
     expect(qr?.enabled).toBe(true);
   });
 
+  it('connects every Organization to the Test Gateway in Test Mode, with a generated secret kept across re-runs', async () => {
+    const cipher = AesCredentialCipher.fromConfig(DEVELOPMENT_CREDENTIAL_KEYS);
+    const secrets = async () => {
+      const organizations = await prisma.organization.findMany({
+        include: { gatewayConnections: { where: { gatewayId: 'test' } } },
+      });
+      return Object.fromEntries(
+        organizations.map((o) => {
+          expect(o.gatewayConnections, o.name).toHaveLength(1);
+          const [connection] = o.gatewayConnections;
+          expect(connection).toMatchObject({ mode: 'TEST', enabled: true });
+          const { secret } = JSON.parse(
+            cipher.decrypt({
+              ciphertext: connection!.credentialsCiphertext!,
+              keyId: connection!.credentialsKeyId!,
+            }),
+          ) as { secret: string };
+          expect(secret.length).toBeGreaterThanOrEqual(32);
+          return [o.id, secret];
+        }),
+      );
+    };
+    const first = await secrets();
+    expect(Object.keys(first)).toHaveLength(3);
+    await seed();
+    expect(await secrets()).toEqual(first);
+  });
+
+  it('connects Stripe in Test Mode only, with Stripe test credentials', async () => {
+    const cipher = AesCredentialCipher.fromConfig(DEVELOPMENT_CREDENTIAL_KEYS);
+    const stripe = await prisma.gatewayConnection.findMany({
+      where: { gatewayId: 'stripe' },
+    });
+    expect(stripe.length).toBeGreaterThan(0);
+    for (const connection of stripe) {
+      expect(connection.mode).toBe('TEST');
+      const credentials = JSON.parse(
+        cipher.decrypt({
+          ciphertext: connection.credentialsCiphertext!,
+          keyId: connection.credentialsKeyId!,
+        }),
+      ) as { secretKey: string; publishableKey: string };
+      expect(credentials.secretKey).toMatch(/^sk_test_/);
+      expect(credentials.publishableKey).toMatch(/^pk_test_/);
+    }
+  });
+
   it('keeps every row of a Payment in the Payment own Organization', async () => {
     const payments = await prisma.payment.findMany({
       include: { transactions: true, outboxEvents: true },
@@ -369,6 +454,8 @@ describe('seed API Keys', () => {
       const row = keys.find((k) => k.label === issued.label)!;
       expect(row.keyHash).toBe(hashApiKey(issued.key));
       expect(issued.key.startsWith(row.prefix)).toBe(true);
+      expect(issued.key).toMatch(/^pb_test_seed_/);
+      expect(row.prefix).toMatch(/^pb_test_seed_/);
     }
   });
 });
@@ -519,7 +606,7 @@ describe('seed Publishable Keys', () => {
       const row = await prisma.publishableKey.findUniqueOrThrow({
         where: { key: issued.key },
       });
-      expect(issued.key).toMatch(/^pb_pk_seed_/);
+      expect(issued.key).toMatch(/^pb_pk_test_seed_/);
       expect(row.revokedAt).toBeNull();
       expect(row.allowedOrigins).toEqual(issued.allowedOrigins);
     }
@@ -629,6 +716,17 @@ describe('seed command line', () => {
     expect(result.status).toBe(0);
     expect(await prisma.payment.count()).toBe(28 + 3); // + checkout Payments
   });
+
+  it('prints the Test API Keys and Test Publishable Keys it created', () => {
+    const result = run([], { NODE_ENV: 'test' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(
+      /^Test API Key \(Seed: default Organization\): pb_test_seed_default_\w+$/m,
+    );
+    expect(result.stdout).toMatch(
+      /^Test Publishable Key \(Seed: local host page, http:\/\/localhost:5173\): pb_pk_test_seed_default_\w+$/m,
+    );
+  });
 });
 
 describe('seed bulk flag', () => {
@@ -651,5 +749,54 @@ describe('seed bulk flag', () => {
     expect(
       bulk.every((p) => NOW.getTime() - p.createdAt.getTime() <= 30 * DAY),
     ).toBe(true);
+  });
+});
+
+describe('seed in Test Mode', () => {
+  /** Every table with a `mode` column (ADR 0011), from the catalog. */
+  async function modeTables(): Promise<string[]> {
+    const rows = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT table_name::text FROM information_schema.columns
+      WHERE table_schema = 'public' AND column_name = 'mode'`;
+    return rows.map((r) => r.table_name).sort();
+  }
+
+  async function countByMode(table: string): Promise<Record<string, number>> {
+    const rows = await prisma.$queryRawUnsafe<{ mode: string; n: bigint }[]>(
+      `SELECT mode::text AS mode, count(*) AS n FROM "${table}" GROUP BY mode`,
+    );
+    return Object.fromEntries(rows.map((r) => [r.mode, Number(r.n)]));
+  }
+
+  it('creates everything it seeds in Test Mode and nothing in Live', async () => {
+    // Only what the seed writes: drop the Live connections the reset adds.
+    await prisma.gatewayConnection.deleteMany();
+    await seed();
+
+    const tables = await modeTables();
+    const seeded = [
+      'core_payments',
+      'core_payment_transactions',
+      'core_status_transitions',
+      'core_webhook_inbox',
+      'core_outbox_events',
+      'core_gateway_connections',
+      'iam_api_keys',
+      'iam_publishable_keys',
+      'wh_endpoints',
+      'wh_deliveries',
+      'wh_delivery_attempts',
+      'chk_pricing_plans',
+      'chk_pricing_tables',
+      'chk_pricing_table_plans',
+      'chk_checkout_sessions',
+    ];
+    expect(tables).toEqual(expect.arrayContaining(seeded));
+    for (const table of tables) {
+      expect((await countByMode(table)).LIVE ?? 0, table).toBe(0);
+    }
+    for (const table of seeded) {
+      expect((await countByMode(table)).TEST ?? 0, table).toBeGreaterThan(0);
+    }
   });
 });

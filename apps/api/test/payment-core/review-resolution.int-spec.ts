@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
+import { MODE_HEADER } from '../../src/common/principal/principal.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { PaymentService } from '../../src/payment-core/application/payment.service.js';
 import {
@@ -14,7 +15,7 @@ import { TransactionRunner } from '../../src/payment-core/domain/repositories/tr
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { signedInHttp, type SignedInHttp } from '../setup/users.js';
-import { defaultScope } from '../setup/organizations.js';
+import { defaultScope, testScope } from '../setup/organizations.js';
 
 // Ticket 29: operator review resolution over HTTP.
 
@@ -52,28 +53,33 @@ beforeEach(async () => {
 
 async function seedReview(
   reason: ReviewReason,
-  options: { openedAt?: Date; extraOpenAttempt?: boolean } = {},
+  options: {
+    openedAt?: Date;
+    extraOpenAttempt?: boolean;
+    scope?: typeof defaultScope;
+  } = {},
 ) {
-  const { payment } = await service.createPayment(defaultScope, {
+  const scope = options.scope ?? defaultScope;
+  const { payment } = await service.createPayment(scope, {
     amount: '150000',
     currency: 'VND',
     upstreamReference: `order-${newId()}`,
   });
   const attemptId = newId();
   await runner.run(async (tx) => {
-    await tx.payments.createAttempt(defaultScope, {
+    await tx.payments.createAttempt(scope, {
       id: attemptId,
       paymentId: payment.id,
       gatewayId: 'fake',
       status: 'REQUIRES_REVIEW',
     });
-    await tx.payments.updateAttempt(defaultScope, attemptId, {
+    await tx.payments.updateAttempt(scope, attemptId, {
       reviewReason: reason,
       reviewOpenedAt: options.openedAt ?? OPENED,
       refundRequired: true,
     });
     if (options.extraOpenAttempt) {
-      await tx.payments.createAttempt(defaultScope, {
+      await tx.payments.createAttempt(scope, {
         id: newId(),
         paymentId: payment.id,
         gatewayId: 'fake',
@@ -317,5 +323,49 @@ describe('POST /internal/payments/:id/review-resolution', () => {
     await resolve(paymentId, { ...body, attemptId }).expect(200);
     const again = await resolve(paymentId, { ...body, attemptId }).expect(409);
     expect(again.body.code).toBe('ATTEMPT_NOT_IN_REVIEW');
+  });
+});
+
+describe('resolving a Review across Modes (ADR 0011)', () => {
+  const body = (attemptId: string) => ({
+    attemptId,
+    note: 'checked with the provider',
+    status: 'FAILED',
+  });
+  const resolveIn = (
+    mode: 'live' | 'test',
+    paymentId: string,
+    payload: Record<string, unknown>,
+  ) =>
+    operator
+      .post(`/internal/payments/${paymentId}/review-resolution`)
+      .set(MODE_HEADER, mode)
+      .send(payload);
+
+  it('a User looking at Live cannot resolve a Test Review', async () => {
+    const { paymentId, attemptId } = await seedReview(
+      'AMBIGUOUS_PROVIDER_STATUS',
+      { scope: testScope },
+    );
+
+    await resolveIn('live', paymentId, body(attemptId)).expect(404);
+    expect((await attemptRow(attemptId)).status).toBe('REQUIRES_REVIEW');
+    expect(await trail(attemptId)).toEqual([]);
+
+    await resolveIn('test', paymentId, body(attemptId)).expect(200);
+    expect((await attemptRow(attemptId)).status).toBe('FAILED');
+  });
+
+  it('a User looking at Test cannot resolve a Live Review', async () => {
+    const { paymentId, attemptId } = await seedReview(
+      'AMBIGUOUS_PROVIDER_STATUS',
+    );
+
+    await resolveIn('test', paymentId, body(attemptId)).expect(404);
+    expect((await attemptRow(attemptId)).status).toBe('REQUIRES_REVIEW');
+    expect(await trail(attemptId)).toEqual([]);
+
+    await resolveIn('live', paymentId, body(attemptId)).expect(200);
+    expect((await attemptRow(attemptId)).status).toBe('FAILED');
   });
 });

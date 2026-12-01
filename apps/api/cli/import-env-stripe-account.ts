@@ -5,7 +5,11 @@ import {
   resolveStripeConfig,
 } from '../src/config/env.schema.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { stripeGatewayFactory } from '../src/gateways/stripe/stripe-gateway.plugin.js';
+import { GatewayManager } from '../src/payment-core/application/gateway-manager.js';
 import { ImportEnvStripeAccount } from '../src/payment-core/application/use-cases/import-env-stripe-account.js';
+import { ManageGatewayConnections } from '../src/payment-core/application/use-cases/manage-gateway-connections.js';
+import { registration } from '../src/payment-core/port/gateway-plugin-factory.js';
 import { AesCredentialCipher } from '../src/payment-core/infrastructure/crypto/credential-cipher.js';
 import { PrismaTransactionRunner } from '../src/payment-core/infrastructure/prisma/transaction-runner.js';
 
@@ -27,6 +31,8 @@ const MESSAGES = {
   exists:
     'The default Organization already has a Stripe connection; nothing changed.',
   'not-configured': 'The STRIPE_* variables are not all set; nothing to copy.',
+  invalid:
+    'The STRIPE_* account is not a valid Live Stripe account (a sk_test_/rk_test_ key belongs to a Test Mode Gateway Connection; connect it from the Console in Test Mode); nothing copied.',
 } as const;
 
 async function main(): Promise<void> {
@@ -46,11 +52,20 @@ async function main(): Promise<void> {
     adapter: new PrismaPg({ connectionString: databaseUrl }),
   });
   try {
-    const result = await new ImportEnvStripeAccount(
+    const connections = new ManageGatewayConnections(
       new PrismaTransactionRunner(prisma),
+      new GatewayManager([registration(stripeGatewayFactory, undefined)]),
       cipher,
-    ).execute(stripe);
-    console.log(MESSAGES[result]);
+    );
+    const result = await new ImportEnvStripeAccount(connections).execute(
+      stripe,
+    );
+    if (result === 'invalid') {
+      console.error(MESSAGES[result]);
+      process.exitCode = 1;
+    } else {
+      console.log(MESSAGES[result]);
+    }
   } finally {
     await prisma.$disconnect();
   }

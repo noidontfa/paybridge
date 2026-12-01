@@ -60,6 +60,7 @@ export function toPaymentTransaction(
   return {
     id: row.id,
     organizationId: row.organizationId,
+    mode: row.mode,
     paymentId: row.paymentId,
     gatewayId: row.gatewayId,
     status: row.status,
@@ -81,6 +82,7 @@ export function toPayment(
   return {
     id: row.id,
     organizationId: row.organizationId,
+    mode: row.mode,
     merchantOrderId: row.merchantOrderId,
     amount: decimalToString(row.amount),
     currency: row.currency,

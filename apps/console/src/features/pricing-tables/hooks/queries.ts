@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  copyPricingTableToLive,
   createPricingTable,
   deletePricingTable,
   getPricingTable,
@@ -43,6 +44,11 @@ export function useCreatePricingTable() {
 
 export function useUpdatePricingTable() {
   return useInvalidating(({ id, input }: { id: string; input: PricingTableInput }) => updatePricingTable(id, input));
+}
+
+/** Writes to Live only, so no Test cache changes. */
+export function useCopyPricingTableToLive() {
+  return useMutation({ mutationFn: (id: string) => copyPricingTableToLive(id) });
 }
 
 export function useDeletePricingTable() {

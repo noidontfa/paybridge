@@ -8,7 +8,7 @@ import type {
 } from '../../domain/value-objects/organization-scope.js';
 import type { IdempotencyKeyRepository } from '../../domain/repositories/repositories.js';
 import type { DbContext } from './db.js';
-import { scopeWhere } from './scope.js';
+import { requireParentInScope, scopeData, scopeWhere } from './scope.js';
 import { rethrowUniqueViolation } from './unique-violation.js';
 
 /** Idempotency-Key records for `POST /payments` (kept 24 hours). */
@@ -19,10 +19,17 @@ export class PrismaIdempotencyKeyRepository implements IdempotencyKeyRepository 
     scope: OrganizationScope,
     record: NewIdempotencyRecord,
   ): Promise<IdempotencyRecord> {
+    if (record.paymentId !== null) {
+      const payment = await this.ctx.db.payment.findFirst({
+        where: { id: record.paymentId, ...scopeData(scope) },
+        select: { id: true },
+      });
+      requireParentInScope(payment, 'idempotency record', 'Payment');
+    }
     return rethrowUniqueViolation(
       this.ctx.db.idempotencyKey.create({
         data: {
-          organizationId: scope.organizationId,
+          ...scopeData(scope),
           key: record.key,
           requestHash: record.requestHash,
           responseStatus: record.responseStatus,
@@ -41,7 +48,7 @@ export class PrismaIdempotencyKeyRepository implements IdempotencyKeyRepository 
   ): Promise<IdempotencyRecord | null> {
     return this.ctx.db.idempotencyKey.findUnique({
       where: {
-        organizationId_key: { organizationId: scope.organizationId, key },
+        organizationId_mode_key: { ...scopeData(scope), key },
       },
     });
   }

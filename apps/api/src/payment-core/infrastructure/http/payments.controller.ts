@@ -89,7 +89,7 @@ export class PaymentsController {
     });
     res.status(result.status);
     if (result.replayed) res.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
-    return snapshotToPaymentResponse(result.snapshot);
+    return snapshotToPaymentResponse(result.snapshot, result.payment.mode);
   }
 
   @Post(':id/cancel')

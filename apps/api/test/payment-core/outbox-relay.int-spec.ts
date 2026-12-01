@@ -109,6 +109,7 @@ describe('OutboxRelay.publishPending', () => {
     expect(job?.data).toEqual<OutboxJobData>({
       outboxEventId: row!.id,
       organizationId: row!.organizationId,
+      mode: row!.mode,
       eventType: 'PaymentCreated',
       paymentId,
       payload: row!.payload,

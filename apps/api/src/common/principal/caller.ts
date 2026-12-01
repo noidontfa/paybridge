@@ -32,14 +32,14 @@ function principalOf(request: Request): Principal {
  * is not one).
  */
 export function organizationScopeOf(request: Request): OrganizationScope {
-  const { organizationId } = principalOf(request);
+  const { organizationId, mode } = principalOf(request);
   if (!organizationId) {
     throw new ForbiddenException({
       message: 'Choose one Organization to work in',
       code: 'ORGANIZATION_REQUIRED',
     });
   }
-  return organizationScope(organizationId);
+  return organizationScope(organizationId, mode);
 }
 
 /**
@@ -56,7 +56,7 @@ export function readScopeOf(request: Request): ReadScope {
       code: 'ORGANIZATION_REQUIRED',
     });
   }
-  return organizationScope(principal.organizationId);
+  return organizationScope(principal.organizationId, principal.mode);
 }
 
 /** The signed-in User making a change. */

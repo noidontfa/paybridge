@@ -1,16 +1,31 @@
+import type {
+  OrganizationScope,
+  ReadScope,
+} from '../../../common/organization-scope.js';
 import type { ApiKey, NewApiKey } from '../entities/api-key.js';
 
-/** Persistence port for API Keys. Implemented in `infrastructure/prisma`. */
+/**
+ * Persistence port for API Keys. Every method takes the Organization scope
+ * first (ADR 0006, ADR 0011): a key of another Organization or Mode is simply
+ * not found. Implemented in `infrastructure/prisma`.
+ */
 export abstract class ApiKeyRepository {
-  abstract create(key: NewApiKey): Promise<ApiKey>;
-  abstract findByHash(keyHash: string): Promise<ApiKey | null>;
-  /** The Organization's keys, newest first. */
-  abstract listOfOrganization(organizationId: string): Promise<ApiKey[]>;
-  /** Revokes a key of the Organization; false when it has no such key. */
+  abstract create(scope: OrganizationScope, key: NewApiKey): Promise<ApiKey>;
+  /**
+   * The key a caller presented. Before it is found nobody knows its
+   * Organization or Mode, so authentication asks across all of them.
+   */
+  abstract findByHash(
+    scope: ReadScope,
+    keyHash: string,
+  ): Promise<ApiKey | null>;
+  /** The Organization's keys in the scope's Mode, newest first. */
+  abstract list(scope: OrganizationScope): Promise<ApiKey[]>;
+  /** Revokes a key of the scope; false when it has no such key. */
   abstract revoke(
-    organizationId: string,
+    scope: OrganizationScope,
     id: string,
     at: Date,
   ): Promise<boolean>;
-  abstract touch(id: string, at: Date): Promise<void>;
+  abstract touch(scope: OrganizationScope, id: string, at: Date): Promise<void>;
 }

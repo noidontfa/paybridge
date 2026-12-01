@@ -2,7 +2,13 @@
 // Console can display (ticket 01, spec "Seed contents"). Pure data, no
 // database access: times are offsets from the moment the seed runs.
 
-export type GatewayId = 'stripe' | 'fake';
+export type GatewayId = 'stripe' | 'test';
+
+/**
+ * The Mode everything seeded belongs to (ADR 0011, Consequences): a fresh
+ * environment shows PayBridge the way a new Organization uses it, in Test.
+ */
+export const SEED_MODE = 'TEST' as const;
 
 /**
  * The Organization a Payment belongs to. `primary` is the default
@@ -44,6 +50,7 @@ export interface AttemptSpec {
   status: AttemptStatus;
   /** Minutes after the Payment was created. Defaults to 1. */
   createdAfterMin?: number;
+  /** A Test Gateway `REDIRECT` without a `url` goes to its simulator page. */
   nextAction?: Record<string, unknown>;
   review?: {
     reason: ReviewReason;
@@ -200,12 +207,10 @@ export function paymentSpecs(): PaymentSpec[] {
       attempts: [
         {
           key: 'a1',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'PENDING',
-          nextAction: {
-            type: 'REDIRECT',
-            url: 'https://fake.example.com/pay/SEED-P04',
-          },
+          // The seed points it at the Test Gateway's simulator page.
+          nextAction: { type: 'REDIRECT' },
           transitions: [started(), accepted()],
         },
       ],
@@ -219,7 +224,7 @@ export function paymentSpecs(): PaymentSpec[] {
       attempts: [
         {
           key: 'a1',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'PENDING',
           nextAction: { type: 'QR_CODE', payload: '00020101021238SEEDP05' },
           transitions: [started(), accepted()],
@@ -235,7 +240,7 @@ export function paymentSpecs(): PaymentSpec[] {
       attempts: [
         {
           key: 'a1',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'PENDING',
           nextAction: {
             type: 'VOUCHER',
@@ -273,7 +278,7 @@ export function paymentSpecs(): PaymentSpec[] {
         },
         {
           key: 'a2',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'SUCCEEDED',
           createdAfterMin: 10,
           transitions: [started(10), accepted(11), paid(25, 'status_query')],
@@ -315,7 +320,7 @@ export function paymentSpecs(): PaymentSpec[] {
       attempts: [
         {
           key: 'a1',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'EXPIRED',
           transitions: [
             started(),
@@ -393,7 +398,7 @@ export function paymentSpecs(): PaymentSpec[] {
       attempts: [
         {
           key: 'a1',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'REQUIRES_REVIEW',
           review: {
             reason: 'AMBIGUOUS_PROVIDER_STATUS',
@@ -504,7 +509,7 @@ export function paymentSpecs(): PaymentSpec[] {
         },
         {
           key: 'a2',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'REQUIRES_REVIEW',
           createdAfterMin: 5,
           review: {
@@ -584,7 +589,7 @@ export function paymentSpecs(): PaymentSpec[] {
       attempts: [
         {
           key: 'a1',
-          gateway: 'fake',
+          gateway: 'test',
           status: 'FAILED',
           review: {
             reason: 'AMBIGUOUS_PROVIDER_STATUS',
@@ -651,7 +656,7 @@ export function paymentSpecs(): PaymentSpec[] {
     },
     // --- Older Payments so the 30-day range has data
     succeededOn('P20', 'stripe', 240 + 1, '2000000'),
-    succeededOn('P21', 'fake', 480, '2100000'),
+    succeededOn('P21', 'test', 480, '2100000'),
     succeededOn('P22', 'stripe', 672, '2200000'),
     // --- A second Organization. AC01 reuses the Upstream Reference of P01:
     // the same reference is allowed in two Organizations.
@@ -727,7 +732,7 @@ export function callbackSpecs(): CallbackSpec[] {
     },
     {
       key: 'C3',
-      gateway: 'fake',
+      gateway: 'test',
       status: 'PROCESSING',
       attempt: 'P04/a1',
       providerEventId: 'SEED-evt-3',
@@ -746,7 +751,7 @@ export function callbackSpecs(): CallbackSpec[] {
     },
     {
       key: 'C5',
-      gateway: 'fake',
+      gateway: 'test',
       status: 'PROCESSED',
       attempt: 'P08/a2',
       providerEventId: null,

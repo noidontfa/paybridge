@@ -4,7 +4,10 @@ import {
   PaymentNotFoundError,
 } from '../../domain/errors.js';
 import { Clock } from '../../domain/services/clock.js';
-import type { OrganizationScope } from '../../domain/value-objects/organization-scope.js';
+import {
+  scopeOfRow,
+  type OrganizationScope,
+} from '../../domain/value-objects/organization-scope.js';
 import type { Payment } from '../../domain/entities/payment.js';
 import {
   decideReviewResolution,
@@ -139,10 +142,7 @@ export class ResolveReview {
   private async canCancel(attempt: CancellableAttempt): Promise<boolean> {
     try {
       return (
-        await this.plugins.forExisting(
-          attempt.organizationId,
-          attempt.gatewayId,
-        )
+        await this.plugins.forExisting(scopeOfRow(attempt), attempt.gatewayId)
       ).capabilities.supportsCancel;
     } catch {
       return false;

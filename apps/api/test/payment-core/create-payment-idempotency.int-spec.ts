@@ -154,14 +154,16 @@ describe('createPayment with an Idempotency-Key', () => {
 
     const record = await prisma.idempotencyKey.findUniqueOrThrow({
       where: {
-        organizationId_key: {
+        organizationId_mode_key: {
           organizationId: DEFAULT_ORGANIZATION_ID,
+          mode: 'LIVE',
           key: 'k1',
         },
       },
     });
     expect(record).toEqual({
       organizationId: DEFAULT_ORGANIZATION_ID,
+      mode: 'LIVE',
       key: 'k1',
       requestHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       responseStatus: 201,

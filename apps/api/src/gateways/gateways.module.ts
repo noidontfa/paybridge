@@ -3,17 +3,26 @@ import type Stripe from 'stripe';
 import { ConfigService } from '@nestjs/config';
 import {
   isProduction,
+  resolveCheckoutAppUrl,
   resolveStripeConfig,
   type Env,
 } from '../config/env.schema.js';
-import type { GatewayRegistration } from '../payment-core/port/index.js';
+import {
+  TestGatewayLedger,
+  type GatewayRegistration,
+} from '../payment-core/port/index.js';
+import { TestGatewayLedgerModule } from '../payment-core/test-gateway-ledger.module.js';
 import { registration } from '../payment-core/port/gateway-plugin-factory.js';
 import { GATEWAY_PLUGINS } from '../payment-core/port/gateway-plugins.token.js';
 import {
   fakeGatewayFactory,
   fakeQrGatewayFactory,
 } from './fake/fake-gateway.plugin.js';
-import { stripeGatewayFactory } from './stripe/stripe-gateway.plugin.js';
+import {
+  StripeGatewayPlugin,
+  stripeGatewayFactory,
+} from './stripe/stripe-gateway.plugin.js';
+import { testGatewayFactory } from './test/test-gateway.plugin.js';
 
 /**
  * Optional replacement for the Stripe SDK's HTTP layer. Unset in production;
@@ -29,19 +38,24 @@ export const STRIPE_HTTP_CLIENT = Symbol('STRIPE_HTTP_CLIENT');
  *
  * Real plugins (VNPay, ZaloPay) are added to the factory below. The Stripe
  * plugin is registered in every environment whenever its configuration is
- * present, with credentials read from env. The fake plugin is registered
- * outside production only, so tests and local development have a gateway to
- * talk to; its QR variant (`fake-qr`) in development only.
+ * present, with credentials read from env. The Test Gateway (ADR 0012) is a
+ * product feature, registered in every environment including production; it
+ * runs in Test Mode only. The fake plugin is registered outside production
+ * only, so tests and local development have a gateway to script; its QR
+ * variant (`fake-qr`) in development only.
  */
 @Module({
+  // Payment Core stores the Test Gateway's records; the plugin gets the port.
+  imports: [TestGatewayLedgerModule],
   providers: [
     { provide: STRIPE_HTTP_CLIENT, useValue: undefined },
     {
       provide: GATEWAY_PLUGINS,
-      inject: [ConfigService, STRIPE_HTTP_CLIENT],
+      inject: [ConfigService, STRIPE_HTTP_CLIENT, TestGatewayLedger],
       useFactory: (
         config: ConfigService<Env, true>,
         httpClient: Stripe.HttpClient | undefined,
+        ledger: TestGatewayLedger,
       ): GatewayRegistration[] => {
         const registrations: GatewayRegistration[] = [];
         const nodeEnv = config.get('NODE_ENV', { infer: true });
@@ -57,9 +71,10 @@ export const STRIPE_HTTP_CLIENT = Symbol('STRIPE_HTTP_CLIENT');
         // replaces the HTTP layer for those instances too.
         const stripeFactory: typeof stripeGatewayFactory = {
           ...stripeGatewayFactory,
-          create: (options) =>
-            stripeGatewayFactory.create({
-              ...options,
+          create: (credentials, mode) =>
+            new StripeGatewayPlugin({
+              ...credentials,
+              mode,
               ...(httpClient ? { httpClient } : {}),
             }),
         };
@@ -84,6 +99,22 @@ export const STRIPE_HTTP_CLIENT = Symbol('STRIPE_HTTP_CLIENT');
           // No env account: the factory still serves Gateway Connections.
           registrations.push(registration(stripeFactory, undefined as never));
         }
+        // Each Test Gateway Connection holds its own generated secret; there
+        // is no deployment-wide instance.
+        registrations.push(
+          registration(
+            testGatewayFactory({
+              ledger,
+              simulatorUrl: resolveCheckoutAppUrl({
+                NODE_ENV: nodeEnv,
+                CHECKOUT_APP_ORIGINS: config.get('CHECKOUT_APP_ORIGINS', {
+                  infer: true,
+                }),
+              }),
+            }),
+            undefined as never,
+          ),
+        );
         return registrations;
       },
     },

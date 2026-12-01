@@ -91,6 +91,15 @@ const list = (query = '') =>
   api.getValid(`/internal/status-transitions${query}`, auditListSchema);
 
 describe('seeded data', () => {
+  // The seed's data is in Test Mode: look at it as the Console does there.
+  let live: ConsoleApp;
+  beforeEach(() => {
+    live = api;
+    api = api.inMode('TEST');
+  });
+  afterEach(() => {
+    api = live;
+  });
   it('lists every trigger, and links each Payment and PaymentTransaction row to its Payment', async () => {
     await runSeed({
       databaseUrl: testDatabaseUrl(),

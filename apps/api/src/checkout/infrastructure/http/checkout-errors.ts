@@ -13,6 +13,7 @@ import {
   CheckoutPaymentNotFoundError,
   CheckoutRateLimitedError,
   CheckoutUnavailableError,
+  CopyToLiveNoLiveGatewaysError,
   InvalidPricingPlanError,
   InvalidPricingTableError,
   PricingPlanInPricingTablesError,
@@ -76,6 +77,12 @@ export const CHECKOUT_ERROR_RULES: readonly ErrorRule[] = [
     error: PricingPlanInPricingTablesError,
     status: HttpStatus.CONFLICT,
     code: codeOf,
+  }),
+  errorRule({
+    error: CopyToLiveNoLiveGatewaysError,
+    status: HttpStatus.CONFLICT,
+    code: codeOf,
+    details: (e) => ({ pricingPlanId: e.pricingPlanId }),
   }),
   errorRule({
     error: CheckoutUnavailableError,

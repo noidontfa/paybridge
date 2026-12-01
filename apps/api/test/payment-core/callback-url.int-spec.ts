@@ -26,9 +26,9 @@ let moduleRef: TestingModule;
 const signer = new Stripe('sk_test_signer');
 
 const creds = (n: string) => ({
-  secretKey: `sk_test_${n}`,
+  secretKey: `sk_live_${n}`,
   webhookSecret: `whsec_${n}`,
-  publishableKey: `pk_test_${n}`,
+  publishableKey: `pk_live_${n}`,
 });
 
 beforeAll(async () => {
@@ -74,7 +74,8 @@ function stripeEvent(): string {
     id: `evt_${randomUUID()}`,
     object: 'event',
     type: 'payment_intent.succeeded',
-    livemode: false,
+    // These connections are Live.
+    livemode: true,
     data: {
       object: {
         id: 'pi_1',
@@ -183,4 +184,26 @@ describe('importing the env Stripe account', () => {
       'whsec_env',
     ).expect(200);
   });
+
+  it.each(['sk_test_env', 'rk_test_env'])(
+    'refuses an env account whose key %s is a Stripe test key: it is not a Live account',
+    async (secretKey) => {
+      const importer = moduleRef.get(ImportEnvStripeAccount);
+      expect(
+        await importer.execute({
+          secretKey,
+          webhookSecret: 'whsec_env',
+          publishableKey: 'pk_live_env',
+        }),
+      ).toBe('invalid');
+      expect(
+        await prisma.gatewayConnection.count({
+          where: {
+            organizationId: DEFAULT_ORGANIZATION_ID,
+            gatewayId: 'stripe',
+          },
+        }),
+      ).toBe(0);
+    },
+  );
 });

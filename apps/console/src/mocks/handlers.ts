@@ -7,7 +7,8 @@
  * success with `HttpResponse.json(...)` and failure with `apiError(...)` so
  * every error has the API's envelope.
  */
-import { http, HttpResponse, type HttpHandler } from 'msw';
+import { getResponse, http, HttpResponse, type HttpHandler } from 'msw';
+import { API_DEFAULT_MODE, MODE_HEADER, parseMode, type Mode } from '@/features/mode/utils/mode';
 import { apiKeysHandlers } from './api-keys';
 import { eventsAuditHandlers } from './events-audit';
 import { callbacksHandlers } from './callbacks';
@@ -32,6 +33,11 @@ export interface HandlerOptions {
   /** Where the API is, or the BFF prefix (with a wildcard origin) for a screen test. */
   baseUrl: string;
   store: MockStore;
+  /**
+   * Set when `store` is the Test store: where "Copy to Live" writes. Without
+   * it the store is Live, and copying to Live is refused as the API does.
+   */
+  liveStore?: MockStore;
 }
 
 /** The API's error envelope (apps/api AllExceptionsFilter). */
@@ -57,7 +63,37 @@ export function apiError(
   );
 }
 
-export function createHandlers({ baseUrl, store }: HandlerOptions): HttpHandler[] {
+/** Records that belong to the Organization or the platform, not to a Mode: always the Live store's. */
+const ORGANIZATION_WIDE_PATHS = ['/internal/users', '/internal/invitations', '/internal/organizations', '/internal/super-admins'];
+
+export interface ModeHandlerOptions {
+  baseUrl: string;
+  /** One store per Mode, as the API keeps one data set per Mode (ADR 0011). */
+  stores: Record<Mode, MockStore>;
+}
+
+/**
+ * The mocked API for mock mode: the same handlers over one store per Mode,
+ * chosen by the BFF's `X-Mode` header like the real API (missing or unknown
+ * means Live).
+ */
+export function createModeHandlers({ baseUrl, stores }: ModeHandlerOptions): HttpHandler[] {
+  const perMode: Record<Mode, HttpHandler[]> = {
+    live: createHandlers({ baseUrl, store: stores.live }),
+    test: createHandlers({ baseUrl, store: stores.test, liveStore: stores.live }),
+  };
+  const base = baseUrl.replace(/\/$/, '');
+  return [
+    http.all(`${base}/*`, ({ request }) => {
+      const { pathname } = new URL(request.url);
+      const shared = ORGANIZATION_WIDE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+      const mode = shared ? 'live' : (parseMode(request.headers.get(MODE_HEADER)?.toLowerCase()) ?? API_DEFAULT_MODE);
+      return getResponse(perMode[mode], request);
+    }),
+  ];
+}
+
+export function createHandlers({ baseUrl, store, liveStore }: HandlerOptions): HttpHandler[] {
   const base = baseUrl.replace(/\/$/, '');
   return [
     ...paymentsListHandlers(base, store, (request, message) =>
@@ -84,8 +120,8 @@ export function createHandlers({ baseUrl, store }: HandlerOptions): HttpHandler[
     ),
     ...platformHandlers(base, store, (request, init) => apiError(request, init, store.now)),
     ...apiKeysHandlers(base, store, (request, init) => apiError(request, init, store.now)),
-    ...pricingPlansHandlers(base, store, (request, init) => apiError(request, init, store.now)),
-    ...pricingTablesHandlers(base, store, (request, init) => apiError(request, init, store.now)),
+    ...pricingPlansHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore),
+    ...pricingTablesHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore),
     ...publishableKeysHandlers(base, store, (request, init) => apiError(request, init, store.now)),
     ...usersHandlers(base, store, (request, init) => apiError(request, init, store.now)),
     ...invitationsHandlers(base, store, (request, init) => apiError(request, init, store.now)),

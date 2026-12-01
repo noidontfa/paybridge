@@ -1,10 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { MODE_COOKIE } from '@/features/mode/utils/mode';
 import type { ReviewItem, ReviewSummary } from '@/features/reviews/api';
 
 // Needs the API running and `pnpm db:seed` applied. Expected values are read from the live API,
 // so the specs do not depend on the seed's exact numbers. Re-run `pnpm db:seed` to restore the
 // Review that the last test resolves.
 const HOUR = 3_600_000;
+
+// The seed's data is in Test Mode (ADR 0011): look at it there.
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: MODE_COOKIE, value: 'test', url: baseURL! }]);
+});
 
 test('Overview loads real figures and follows a recent Payment', async ({ page }) => {
   await page.goto('/?range=30d');
@@ -50,7 +56,7 @@ test('every screen renders the seeded data without an API error', async ({ page 
     '/exceptions',
     '/gateways',
     '/gateways/stripe',
-    '/gateways/fake',
+    '/gateways/test',
     '/callbacks',
     `/callbacks/${callback.id}`,
     '/events',

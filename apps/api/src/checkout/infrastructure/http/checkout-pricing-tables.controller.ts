@@ -5,7 +5,7 @@ import {
   CurrentCheckout,
   type CheckoutCaller,
 } from '../../../identity/port/index.js';
-import { organizationScope } from '../../../payment-core/port/organization-scope.js';
+import { scopeOfRow } from '../../../payment-core/port/organization-scope.js';
 import { ShowPricingTable } from '../../application/use-cases/pricing-tables.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
 import { CheckoutUnavailableFilter } from './checkout-unavailable.filter.js';
@@ -31,10 +31,7 @@ export class CheckoutPricingTablesController {
     @CurrentCheckout() caller: CheckoutCaller,
     @Param('id') id: string,
   ) {
-    const table = await this.show.execute(
-      organizationScope(caller.organizationId),
-      id,
-    );
+    const table = await this.show.execute(scopeOfRow(caller), id);
     return {
       id: table.id,
       mainColor: table.mainColor,

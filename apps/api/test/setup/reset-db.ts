@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
+import { isMode, type Mode } from '../../src/common/organization-scope.js';
 
 /** PostgreSQL SQLSTATE for "deadlock detected". */
 const DEADLOCK_DETECTED = '40P01';
@@ -50,14 +51,19 @@ function isDeadlock(error: unknown): boolean {
 const TEST_GATEWAY_IDS = ['fake', 'alpha', 'beta'];
 
 /**
- * Every Organization holds an enabled, credential-less Gateway Connection for
- * each test gateway after a reset, so tests start attempts without ceremony.
- * Tests about Gateway Connections delete or change them.
+ * Every Organization holds an enabled, credential-less Live Gateway
+ * Connection for each test gateway after a reset, so tests start attempts
+ * without ceremony. Tests in Test Mode call it with `'TEST'`. Tests about
+ * Gateway Connections delete or change them.
  */
-export async function connectFakeGateway(prisma: PrismaClient): Promise<void> {
+export async function connectFakeGateway(
+  prisma: PrismaClient,
+  mode: Mode = 'LIVE',
+): Promise<void> {
+  if (!isMode(mode)) throw new Error(`Unknown Mode ${String(mode)}`);
   await prisma.$executeRawUnsafe(
-    `INSERT INTO core_gateway_connections (id, organization_id, gateway_id, updated_at)
-     SELECT gen_random_uuid(), o.id, g.id, now()
+    `INSERT INTO core_gateway_connections (id, organization_id, mode, gateway_id, updated_at)
+     SELECT gen_random_uuid(), o.id, '${mode}', g.id, now()
      FROM iam_organizations o CROSS JOIN unnest(ARRAY[${TEST_GATEWAY_IDS.map((g) => `'${g}'`).join(',')}]) AS g(id)
      ON CONFLICT DO NOTHING`,
   );

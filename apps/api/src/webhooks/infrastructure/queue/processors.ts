@@ -40,6 +40,8 @@ export class PaymentEventProcessor extends WorkerHost {
     return this.fanOut.execute({
       eventId: data.outboxEventId,
       organizationId: data.organizationId,
+      // Jobs queued before Modes carry none: everything before Modes is Live.
+      mode: data.mode ?? 'LIVE',
       eventType: data.eventType,
       paymentId: data.paymentId,
       createdAt: new Date(data.createdAt),

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ErrorState, NotFoundState } from '@/components/shared/data-states';
+import { CopyToLive } from '@/features/pricing-plans/components/copy-to-live';
 import { PRICING_MANAGE } from '@/features/pricing-plans/components/pricing-plans-screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import { formatMoney } from '@/utils/format';
 import { useCan } from '@/features/auth/hooks/use-operator';
 import { usePricingPlans } from '@/features/pricing-plans/hooks/queries';
 import {
+  useCopyPricingTableToLive,
   useCreatePricingTable,
   useDeletePricingTable,
   usePricingTable,
@@ -304,6 +306,7 @@ export function PricingTableEditorScreen({ id }: { id: string }) {
   const plans = usePlans();
   const update = useUpdatePricingTable();
   const remove = useDeletePricingTable();
+  const copy = useCopyPricingTableToLive();
   const [confirming, setConfirming] = useState(false);
 
   if ((isPending && !error) || (plans.isPending && !plans.error)) {
@@ -342,6 +345,17 @@ export function PricingTableEditorScreen({ id }: { id: string }) {
         onSubmit={(input) => update.mutate({ id, input })}
       />
       <PricingTableSnippet pricingTableId={data.id} />
+      {canManage && (
+        <CopyToLive
+          what="Pricing Table"
+          note="Its Pricing Plans that have no Live copy yet are copied too, without PaymentGateways that cannot run in Live."
+          pending={copy.isPending}
+          copied={copy.isSuccess}
+          copiedNote={copy.data ? `Embed it with its Live id ${copy.data.id} and a Live Publishable Key.` : undefined}
+          error={copy.error}
+          onCopy={() => copy.mutate(id)}
+        />
+      )}
       {canManage && (
         <section aria-label="Delete" className="flex max-w-2xl flex-col gap-2 rounded-xl border p-4">
           {confirming ? (

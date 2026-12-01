@@ -3,10 +3,12 @@ import { Test } from '@nestjs/testing';
 import type request from 'supertest';
 import type { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
+import type { Mode } from '../../src/common/organization-scope.js';
+import { MODE_HEADER } from '../../src/common/principal/principal.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { apiErrorBodySchema } from '../contract/console/schemas.js';
 import { createTestPrismaClient } from './test-prisma.js';
-import { signedInHttp } from './users.js';
+import { signedInHttp, type SignedInHttp } from './users.js';
 
 export interface ConsoleApp {
   app: INestApplication;
@@ -20,6 +22,11 @@ export interface ConsoleApp {
   ) => Promise<z.output<S>>;
   /** GET and expect 400 with the API's standard error envelope. */
   expectRejected: (path: string) => Promise<void>;
+  /**
+   * The same harness looking at another Mode, as the Console's Mode toggle
+   * does (the seed's data is in Test). Without it requests are Live.
+   */
+  inMode: (mode: Mode) => ConsoleApp;
 }
 
 /**
@@ -41,11 +48,21 @@ export async function createConsoleApp(): Promise<ConsoleApp> {
   const operator = await signedInHttp(app, prisma);
   await prisma.$disconnect();
 
-  const get = (path: string) => operator.get(path);
+  return consoleApp(app, operator, null);
+}
+
+function consoleApp(
+  app: INestApplication,
+  operator: SignedInHttp,
+  mode: Mode | null,
+): ConsoleApp {
+  const withMode = (req: request.Test) =>
+    mode ? req.set(MODE_HEADER, mode) : req;
+  const get = (path: string) => withMode(operator.get(path));
   return {
     app,
     get,
-    post: (path, body) => operator.post(path).send(body),
+    post: (path, body) => withMode(operator.post(path)).send(body),
     async getValid(path, schema) {
       const res = await get(path);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -56,5 +73,6 @@ export async function createConsoleApp(): Promise<ConsoleApp> {
       expect(res.status, path).toBe(400);
       expect(apiErrorBodySchema.parse(res.body).statusCode).toBe(400);
     },
+    inMode: (next) => consoleApp(app, operator, next),
   };
 }

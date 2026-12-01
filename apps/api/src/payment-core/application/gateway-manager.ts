@@ -1,4 +1,6 @@
 import type {
+  GatewayCredentialsSchema,
+  GatewayMode,
   GatewayPluginFactory,
   GatewayRegistration,
   PaymentGateway,
@@ -6,6 +8,8 @@ import type {
 
 /** Identifies one built instance in the Gateway Manager's cache. */
 export interface PluginInstanceKey {
+  /** The Mode the instance is built for; Live when omitted. */
+  readonly mode?: GatewayMode;
   readonly connectionId?: string;
   readonly credentialsVersion?: number;
 }
@@ -14,7 +18,7 @@ export function pluginCacheKey(
   gatewayId: string,
   key: PluginInstanceKey = {},
 ): string {
-  return `${gatewayId}|${key.connectionId ?? ''}|${key.credentialsVersion ?? ''}`;
+  return `${gatewayId}|${key.mode ?? 'live'}|${key.connectionId ?? ''}|${key.credentialsVersion ?? ''}`;
 }
 
 /** Boot-time error: two plugins declare the same gateway identifier. */
@@ -51,8 +55,9 @@ export interface GatewayManagerOptions {
 /**
  * Finds the Gateway Plugin for a PaymentTransaction from its gateway
  * identifier. Plugins are registered as factories explicitly in the
- * composition root; the manager builds each instance on first use and caches
- * it by gateway, Gateway Connection id and credentials version.
+ * composition root; the manager builds each instance on first use, for one
+ * Mode, and caches it by gateway, Mode, Gateway Connection id and credentials
+ * version.
  */
 export class GatewayManager {
   private readonly registrations = new Map<string, GatewayRegistration>();
@@ -86,23 +91,20 @@ export class GatewayManager {
     }
   }
 
-  resolve(gatewayId: string, key?: PluginInstanceKey): PaymentGateway {
+  /**
+   * The deployment's own instance of a gateway, in `key.mode` (Live when
+   * omitted): built from the registered credentials, or none for a gateway
+   * that takes none.
+   */
+  resolve(gatewayId: string, key: PluginInstanceKey = {}): PaymentGateway {
     const entry = this.registrations.get(gatewayId);
     if (!entry) throw new UnknownGatewayError(gatewayId, this.gatewayIds());
-    if (entry.factory.credentialsSchema && entry.credentials === undefined) {
+    if (takesCredentials(entry) && entry.credentials === undefined) {
       // A gateway that needs credentials has no default instance unless the
       // deployment configured one (the legacy env account).
       throw new UnknownGatewayError(gatewayId, this.gatewayIds());
     }
-    const cacheKey = pluginCacheKey(gatewayId, key);
-    let instance = this.instances.get(cacheKey);
-    if (!instance) {
-      instance = (entry.factory as GatewayPluginFactory<unknown>).create(
-        entry.credentials,
-      );
-      this.instances.set(cacheKey, instance);
-    }
-    return instance;
+    return this.build(entry, entry.credentials, key);
   }
 
   /**
@@ -114,6 +116,7 @@ export class GatewayManager {
     gatewayId: string,
     connection: {
       readonly id: string;
+      readonly mode: GatewayMode;
       readonly credentialsVersion: number;
       readonly credentials: unknown;
     },
@@ -122,31 +125,65 @@ export class GatewayManager {
       connection.credentials === null ||
       connection.credentials === undefined
     ) {
-      return this.resolve(gatewayId);
+      return this.resolve(gatewayId, { mode: connection.mode });
     }
-    const entry = this.registrations.get(gatewayId);
-    if (!entry) throw new UnknownGatewayError(gatewayId, this.gatewayIds());
-    const cacheKey = pluginCacheKey(gatewayId, {
+    return this.build(this.entry(gatewayId), connection.credentials, {
+      mode: connection.mode,
       connectionId: connection.id,
       credentialsVersion: connection.credentialsVersion,
     });
+  }
+
+  /** Whether the gateway's factory declares that it runs in `mode`. */
+  supportsMode(gatewayId: string, mode: GatewayMode): boolean {
+    return this.entry(gatewayId).factory.modes.includes(mode);
+  }
+
+  /**
+   * The factory's credentials schema for a Gateway Connection in `mode`;
+   * undefined when the gateway takes none.
+   */
+  credentialsSchema(
+    gatewayId: string,
+    mode: GatewayMode,
+  ): GatewayCredentialsSchema<unknown> | undefined {
+    const factory = this.entry(gatewayId)
+      .factory as GatewayPluginFactory<unknown>;
+    return factory.credentialsSchema?.(mode);
+  }
+
+  /**
+   * Fresh credentials for a new Gateway Connection, when PayBridge generates
+   * them for this gateway (the Test Gateway); undefined otherwise.
+   */
+  generateCredentials(gatewayId: string): unknown {
+    const factory = this.entry(gatewayId)
+      .factory as GatewayPluginFactory<unknown>;
+    return factory.generateCredentials?.();
+  }
+
+  private entry(gatewayId: string): GatewayRegistration {
+    const entry = this.registrations.get(gatewayId);
+    if (!entry) throw new UnknownGatewayError(gatewayId, this.gatewayIds());
+    return entry;
+  }
+
+  private build(
+    entry: GatewayRegistration,
+    credentials: unknown,
+    key: PluginInstanceKey,
+  ): PaymentGateway {
+    const mode = key.mode ?? 'live';
+    const cacheKey = pluginCacheKey(entry.factory.gatewayId, { ...key, mode });
     let instance = this.instances.get(cacheKey);
     if (!instance) {
       instance = (entry.factory as GatewayPluginFactory<unknown>).create(
-        connection.credentials,
+        credentials,
+        mode,
       );
       this.instances.set(cacheKey, instance);
     }
     return instance;
-  }
-
-  /** The factory's credentials schema; undefined when the gateway takes none. */
-  credentialsSchema(
-    gatewayId: string,
-  ): GatewayPluginFactory['credentialsSchema'] {
-    const entry = this.registrations.get(gatewayId);
-    if (!entry) throw new UnknownGatewayError(gatewayId, this.gatewayIds());
-    return entry.factory.credentialsSchema;
   }
 
   /**
@@ -157,7 +194,7 @@ export class GatewayManager {
     return [...this.registrations.entries()]
       .filter(
         ([, entry]) =>
-          !entry.factory.credentialsSchema || entry.credentials !== undefined,
+          !takesCredentials(entry) || entry.credentials !== undefined,
       )
       .map(([id]) => id);
   }
@@ -169,4 +206,11 @@ export class GatewayManager {
   gatewayIds(): string[] {
     return [...this.registrations.keys()];
   }
+}
+
+/** Whether a gateway's instances need credentials, entered or generated. */
+function takesCredentials(entry: GatewayRegistration): boolean {
+  return Boolean(
+    entry.factory.credentialsSchema || entry.factory.generateCredentials,
+  );
 }

@@ -6,6 +6,7 @@ import {
   GatewaysReadRepository,
   type CallbackStatus,
   type GatewayCallbackHealth,
+  type GatewayConnectionRef,
 } from '../../../domain/repositories/console-read/gateways-read.repository.js';
 
 /** Read side of the operator Gateways endpoints (ADR 0005). */
@@ -32,18 +33,20 @@ export class PrismaGatewaysReadRepository implements GatewaysReadRepository {
     ];
   }
 
-  /** Gateway Connection ids in scope, by gateway id. */
-  async connectionIds(scope: ReadScope): Promise<Map<string, string[]>> {
+  /** Gateway Connections in scope (id and Mode), by gateway id. */
+  async connections(
+    scope: ReadScope,
+  ): Promise<Map<string, GatewayConnectionRef[]>> {
     const rows = await this.prisma.gatewayConnection.findMany({
       where: scopeWhere(scope),
-      select: { id: true, gatewayId: true },
+      select: { id: true, mode: true, gatewayId: true },
       orderBy: { id: 'asc' },
     });
-    const byGateway = new Map<string, string[]>();
-    for (const row of rows) {
-      byGateway.set(row.gatewayId, [
-        ...(byGateway.get(row.gatewayId) ?? []),
-        row.id,
+    const byGateway = new Map<string, GatewayConnectionRef[]>();
+    for (const { gatewayId, id, mode } of rows) {
+      byGateway.set(gatewayId, [
+        ...(byGateway.get(gatewayId) ?? []),
+        { id, mode },
       ]);
     }
     return byGateway;

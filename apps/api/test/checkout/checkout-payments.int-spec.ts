@@ -138,7 +138,7 @@ async function payAttempt(attemptKey: string, amount: string) {
   });
   const runner = moduleRef.get(TransactionRunner, { strict: false });
   const { entry } = await runner.repositories.webhookInbox.record(
-    organizationScope(DEFAULT_ORGANIZATION_ID),
+    organizationScope(DEFAULT_ORGANIZATION_ID, 'LIVE'),
     {
       gatewayId: 'fake',
       dedupeKey: newId(),

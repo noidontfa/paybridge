@@ -22,6 +22,7 @@ function attempt(id: string, status: PaymentTransaction['status']) {
   return {
     id,
     organizationId: 'org-1',
+    mode: 'LIVE',
     paymentId: 'pay-1',
     gatewayId: 'fake',
     status,
@@ -83,6 +84,7 @@ function inMemory(payment: Payment) {
 const payment: Payment = {
   id: 'pay-1',
   organizationId: 'org-1',
+  mode: 'LIVE',
   merchantOrderId: 'order-1',
   checkoutOrigin: null,
   amount: '150000',
@@ -128,7 +130,11 @@ it('a success cancels the other open attempts locally and returns them for the p
   // Every row the outcome writes belongs to the Payment's own Organization.
   expect(scopes.length).toBeGreaterThan(0);
   expect(scopes).toEqual(
-    scopes.map(() => ({ kind: 'organization', organizationId: 'org-1' })),
+    scopes.map(() => ({
+      kind: 'organization',
+      organizationId: 'org-1',
+      mode: 'LIVE',
+    })),
   );
 });
 

@@ -4,9 +4,10 @@ import { AppModule } from '../../src/app.module.js';
 import { ConnectionPlugins } from '../../src/payment-core/application/connection-plugins.js';
 import { GatewayNotConnectedError } from '../../src/payment-core/domain/errors.js';
 import {
-  DEFAULT_ORGANIZATION_ID,
-  OTHER_ORGANIZATION_ID,
+  defaultScope,
   ensureOtherOrganization,
+  otherScope,
+  testScope,
 } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
@@ -41,19 +42,22 @@ beforeEach(async () => {
 
 describe('ConnectionPlugins without a Gateway Connection', () => {
   it('forExisting refuses, for the default Organization too', async () => {
-    for (const org of [DEFAULT_ORGANIZATION_ID, OTHER_ORGANIZATION_ID]) {
-      await expect(plugins.forExisting(org, 'fake')).rejects.toBeInstanceOf(
+    for (const scope of [defaultScope, otherScope]) {
+      await expect(plugins.forExisting(scope, 'fake')).rejects.toBeInstanceOf(
         GatewayNotConnectedError,
       );
     }
   });
 
-  it('the legacy callback route falls back for the default Organization only', async () => {
+  it('the legacy callback route falls back for the default Organization in Live only', async () => {
     await expect(
-      plugins.forLegacyCallback(DEFAULT_ORGANIZATION_ID, 'fake'),
+      plugins.forLegacyCallback(defaultScope, 'fake'),
     ).resolves.toMatchObject({ gatewayId: 'fake' });
     await expect(
-      plugins.forLegacyCallback(OTHER_ORGANIZATION_ID, 'fake'),
+      plugins.forLegacyCallback(otherScope, 'fake'),
+    ).rejects.toBeInstanceOf(GatewayNotConnectedError);
+    await expect(
+      plugins.forLegacyCallback(testScope, 'fake'),
     ).rejects.toBeInstanceOf(GatewayNotConnectedError);
   });
 });

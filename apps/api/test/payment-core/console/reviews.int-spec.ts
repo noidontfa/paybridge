@@ -321,6 +321,15 @@ describe('sort and paging', () => {
 });
 
 describe('seeded data', () => {
+  // The seed's data is in Test Mode: look at it as the Console does there.
+  let live: ConsoleApp;
+  beforeEach(() => {
+    live = api;
+    api = api.inMode('TEST');
+  });
+  afterEach(() => {
+    api = live;
+  });
   it('lists the seeded Reviews, open and closed, and summarises them', async () => {
     await runSeed({
       databaseUrl: testDatabaseUrl(),

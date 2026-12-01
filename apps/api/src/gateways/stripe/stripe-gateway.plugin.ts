@@ -28,6 +28,8 @@ export const STRIPE_GATEWAY_ID = 'stripe';
 export const STRIPE_API_VERSION = '2026-11-18.endive';
 
 export interface StripeGatewayOptions {
+  /** The Mode of the Gateway Connection; Stripe uses one host for both. */
+  readonly mode: GatewayMode;
   readonly secretKey: string;
   readonly publishableKey: string;
   /** Signing secret of the webhook endpoint (`whsec_…`). */
@@ -75,7 +77,7 @@ export class StripeGatewayPlugin implements PaymentGateway {
   readonly gatewayId = STRIPE_GATEWAY_ID;
   readonly capabilities: GatewayCapabilities = { supportsCancel: true };
   readonly callbackHeaders = ['stripe-signature'] as const;
-  /** From the secret key prefix: `sk_live_`/`rk_live_` is live, anything else test. */
+  /** The Gateway Connection's Mode; events of the other Stripe mode are ignored. */
   readonly mode: GatewayMode;
 
   private readonly stripe: Stripe;
@@ -87,7 +89,7 @@ export class StripeGatewayPlugin implements PaymentGateway {
     this.publishableKey = options.publishableKey;
     this.webhookSecret = options.webhookSecret;
     this.logger = options.logger ?? new Logger(StripeGatewayPlugin.name);
-    this.mode = /^(sk|rk)_live_/.test(options.secretKey) ? 'live' : 'test';
+    this.mode = options.mode;
     this.stripe = new Stripe(options.secretKey, {
       apiVersion: STRIPE_API_VERSION,
       maxNetworkRetries: options.maxNetworkRetries ?? 2,
@@ -334,7 +336,6 @@ function translateError(error: unknown, operation: StripeOperation): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-/** Registers the Stripe plugin: one instance per set of Stripe credentials. */
 /** What a Stripe Gateway Connection stores. */
 export const stripeCredentialsSchema = z.object({
   secretKey: z.string().regex(/^(sk|rk)_/, 'must start with "sk_" or "rk_"'),
@@ -342,9 +343,36 @@ export const stripeCredentialsSchema = z.object({
   publishableKey: z.string().regex(/^pk_/, 'must start with "pk_"'),
 });
 
-export const stripeGatewayFactory: GatewayPluginFactory<StripeGatewayOptions> =
-  {
-    gatewayId: STRIPE_GATEWAY_ID,
-    credentialsSchema: stripeCredentialsSchema.strict(),
-    create: (options) => new StripeGatewayPlugin(options),
-  };
+export type StripeCredentials = z.infer<typeof stripeCredentialsSchema>;
+
+const OTHER_MODE_KEY: Record<GatewayMode, RegExp> = {
+  test: /^(sk|rk|pk)_live_/,
+  live: /^(sk|rk|pk)_test_/,
+};
+
+/**
+ * Stripe credentials for a Gateway Connection in `mode`: keys of the other
+ * Stripe mode are refused, so a Live connection never takes fake money and a
+ * Test one never takes real money (ADR 0012).
+ */
+export function stripeCredentialsSchemaFor(mode: GatewayMode) {
+  const other = mode === 'live' ? 'test' : 'live';
+  const message = `is a ${other} key; a ${mode === 'live' ? 'Live' : 'Test'} Gateway Connection takes ${mode} keys`;
+  return stripeCredentialsSchema.strict().superRefine((value, ctx) => {
+    for (const field of ['secretKey', 'publishableKey'] as const) {
+      if (OTHER_MODE_KEY[mode].test(value[field])) {
+        ctx.addIssue({ code: 'custom', path: [field], message });
+      }
+    }
+  });
+}
+
+/** Registers the Stripe plugin: one instance per set of Stripe credentials and Mode. */
+export const stripeGatewayFactory: GatewayPluginFactory<StripeCredentials> = {
+  gatewayId: STRIPE_GATEWAY_ID,
+  // One host for both; the key decides which Stripe mode a call reaches.
+  modes: ['test', 'live'],
+  credentialsSchema: stripeCredentialsSchemaFor,
+  create: (credentials, mode) =>
+    new StripeGatewayPlugin({ ...credentials, mode }),
+};

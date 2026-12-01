@@ -1,3 +1,4 @@
+import type { Mode } from '../value-objects/organization-scope.js';
 import type { NextAction, ProviderMetadata } from '../../port/index.js';
 import type { AttemptStatus, ReviewReason } from '../statuses.js';
 
@@ -8,6 +9,8 @@ import type { AttemptStatus, ReviewReason } from '../statuses.js';
 export interface PaymentTransaction {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly paymentId: string;
   readonly gatewayId: string;
   readonly status: AttemptStatus;

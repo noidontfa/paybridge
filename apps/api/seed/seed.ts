@@ -1,15 +1,21 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { v5 } from 'uuid';
 import { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 import { DEFAULT_ORGANIZATION_ID } from '../src/identity/domain/entities/organization.js';
 import {
-  API_KEY_PREFIX,
+  API_KEY_PREFIXES,
   hashApiKey,
 } from '../src/identity/application/api-key-secret.js';
 import type { UserRole } from '../src/identity/domain/entities/user.js';
-import { PUBLISHABLE_KEY_PREFIX } from '../src/identity/application/publishable-key-secret.js';
-import { DEVELOPMENT_CREDENTIAL_KEYS } from '../src/config/env.schema.js';
+import { PUBLISHABLE_KEY_PREFIXES } from '../src/identity/application/publishable-key-secret.js';
+import {
+  DEFAULT_CHECKOUT_APP_ORIGIN,
+  DEVELOPMENT_CREDENTIAL_KEYS,
+  resolveCheckoutAppUrl,
+  type Env,
+} from '../src/config/env.schema.js';
+import { TEST_GATEWAY_ID } from '../src/payment-core/port/index.js';
 import { AesCredentialCipher } from '../src/payment-core/infrastructure/crypto/credential-cipher.js';
 import { PAYMENT_EVENT_KINDS } from '../src/webhooks/domain/entities/event-kinds.js';
 import { WEBHOOK_SECRET_PREFIX } from '../src/webhooks/application/webhook-secret.js';
@@ -18,6 +24,7 @@ import {
   callbackSpecs,
   eventSpecs,
   paymentSpecs,
+  SEED_MODE,
   type OrganizationKey,
   type PaymentSpec,
   type When,
@@ -35,6 +42,10 @@ import {
 // Everything it owns is recognisable: Upstream References start with `SEED-`,
 // Callback dedupe keys start with `SEED-`, and every id is a UUID v5 derived
 // from a fixed name. A re-run deletes exactly those rows and recreates them.
+//
+// Everything an Organization owns is seeded in Test Mode (ADR 0011,
+// Consequences), at the Test Gateway and at Stripe with test credentials, so
+// a fresh environment looks the way a new Organization starts. Live is empty.
 
 export const SEED_PREFIX = 'SEED-';
 const NAMESPACE = 'c3a1e0a0-5eed-4b1d-9c5e-0d5eed5eed01';
@@ -170,17 +181,20 @@ export const SEED_USERS: readonly SeedUser[] = [
   },
 ];
 
-/** Each Organization's Gateway Connections; one of them is disabled. */
+/**
+ * Each Organization's Gateway Connections besides its Test Gateway (which
+ * every Organization has); one of them is disabled. The fake gateways are the
+ * scripted ones the checkout app's Playwright tests pay through.
+ */
 const SEED_GATEWAY_CONNECTIONS: readonly {
   organization: OrganizationKey;
   gatewayId: string;
   enabled: boolean;
 }[] = [
-  { organization: 'primary', gatewayId: 'fake', enabled: true },
   { organization: 'primary', gatewayId: 'stripe', enabled: true },
+  { organization: 'primary', gatewayId: 'fake', enabled: true },
   // Pays by QR in the embedded checkout (ticket 09).
   { organization: 'primary', gatewayId: 'fake-qr', enabled: true },
-  { organization: 'acme', gatewayId: 'fake', enabled: true },
   { organization: 'acme', gatewayId: 'stripe', enabled: false },
 ];
 
@@ -195,19 +209,19 @@ export interface SeedApiKey {
 export const SEED_API_KEYS: readonly SeedApiKey[] = [
   {
     label: 'Seed: default Organization',
-    key: `${API_KEY_PREFIX}seed_default_000000000000000000000000`,
+    key: `${API_KEY_PREFIXES[SEED_MODE]}seed_default_000000000000000000000000`,
     organization: 'primary',
     revoked: false,
   },
   {
     label: 'Seed: default Organization (old, revoked)',
-    key: `${API_KEY_PREFIX}seed_default_old_0000000000000000000000`,
+    key: `${API_KEY_PREFIXES[SEED_MODE]}seed_default_old_0000000000000000000000`,
     organization: 'primary',
     revoked: true,
   },
   {
     label: 'Seed: Acme Retail',
-    key: `${API_KEY_PREFIX}seed_acme_00000000000000000000000000`,
+    key: `${API_KEY_PREFIXES[SEED_MODE]}seed_acme_00000000000000000000000000`,
     organization: 'acme',
     revoked: false,
   },
@@ -239,7 +253,7 @@ export interface SeedPublishableKey {
 export const SEED_PUBLISHABLE_KEYS: readonly SeedPublishableKey[] = [
   {
     label: 'Seed: local host page',
-    key: `${PUBLISHABLE_KEY_PREFIX}seed_default_000000000000000000000000`,
+    key: `${PUBLISHABLE_KEY_PREFIXES[SEED_MODE]}seed_default_000000000000000000000000`,
     organization: 'primary',
     allowedOrigins: ['http://localhost:5173'],
   },
@@ -258,6 +272,7 @@ async function seedPublishableKeys(tx: Tx, now: number): Promise<void> {
     await tx.publishableKey.create({
       data: {
         id: id(`publishable-key:${k.label}`),
+        mode: SEED_MODE,
         organizationId: ORGANIZATIONS[k.organization].id,
         label: k.label,
         key: k.key,
@@ -292,7 +307,14 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     );
   }
   const now = (options.now ?? new Date()).getTime();
-  const rows = buildRows(now, bulk);
+  const checkoutAppUrl =
+    resolveCheckoutAppUrl({
+      NODE_ENV: options.nodeEnv as Env['NODE_ENV'],
+      CHECKOUT_APP_ORIGINS: process.env.CHECKOUT_APP_ORIGINS || undefined,
+    }) ?? DEFAULT_CHECKOUT_APP_ORIGIN;
+  const simulatorUrl = (attemptKey: string) =>
+    `${checkoutAppUrl}/test-gateway/${attemptKey}`;
+  const rows = buildRows(now, bulk, simulatorUrl);
   const passwordHash = await new Argon2PasswordHasher().hash(SEED_PASSWORD);
   let pricingPlans = 0;
   let pricingTables: SeededPricingTable[] = [];
@@ -343,9 +365,10 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
           await tx.apiKey.create({
             data: {
               id: id(`api-key:${k.label}`),
+              mode: SEED_MODE,
               organizationId: ORGANIZATIONS[k.organization].id,
               label: k.label,
-              prefix: k.key.slice(0, API_KEY_PREFIX.length + 8),
+              prefix: k.key.slice(0, API_KEY_PREFIXES[SEED_MODE].length + 8),
               keyHash: hashApiKey(k.key),
               revokedAt: k.revoked ? new Date(now - DAY) : null,
             },
@@ -357,6 +380,22 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
         const cipher = AesCredentialCipher.fromConfig(
           process.env.GATEWAY_CREDENTIAL_KEYS || DEVELOPMENT_CREDENTIAL_KEYS,
         );
+        const connectionId = (c: (typeof SEED_GATEWAY_CONNECTIONS)[number]) =>
+          id(`gateway-connection:${c.organization}:${c.gatewayId}`);
+        // Seeds before Test Mode made these Live (with Stripe test keys, which
+        // Live now refuses); their ids are reused in Test.
+        await tx.gatewayConnection.deleteMany({
+          where: {
+            id: {
+              in: [
+                ...SEED_GATEWAY_CONNECTIONS.map(connectionId),
+                id('gateway-connection:acme:fake'),
+              ],
+            },
+            mode: 'LIVE',
+          },
+        });
+        await connectTestGateways(tx, cipher);
         for (const connection of SEED_GATEWAY_CONNECTIONS) {
           const sealed =
             connection.gatewayId === 'stripe'
@@ -370,6 +409,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
               : null;
           const data = {
             organizationId: ORGANIZATIONS[connection.organization].id,
+            mode: SEED_MODE,
             gatewayId: connection.gatewayId,
             credentialsCiphertext: sealed?.ciphertext ?? null,
             credentialsKeyId: sealed?.keyId ?? null,
@@ -377,18 +417,14 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
           };
           await tx.gatewayConnection.upsert({
             where: {
-              organizationId_gatewayId: {
+              organizationId_mode_gatewayId: {
                 organizationId: data.organizationId,
+                mode: data.mode,
                 gatewayId: data.gatewayId,
               },
             },
             update: data,
-            create: {
-              id: id(
-                `gateway-connection:${connection.organization}:${connection.gatewayId}`,
-              ),
-              ...data,
-            },
+            create: { id: connectionId(connection), ...data },
           });
         }
         await seedWebhookEndpoint(tx, cipher);
@@ -435,6 +471,9 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
         await insertChunked(rows.attempts, (data) =>
           tx.paymentTransaction.createMany({ data }),
         );
+        await insertChunked(rows.testGatewayLedger, (data) =>
+          tx.testGatewayAttempt.createMany({ data }),
+        );
         await insertChunked(rows.transitions, (data) =>
           tx.statusTransition.createMany({ data }),
         );
@@ -454,6 +493,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
           ),
           webhookEndpointId: id('webhook-endpoint:primary'),
           operator: seedEditor('operator-primary'),
+          simulatorUrl,
         });
       },
       { timeout: 120_000, maxWait: 30_000 },
@@ -493,6 +533,7 @@ async function seedWebhookEndpoint(
   const sealed = cipher.encrypt(SEED_WEBHOOK_ENDPOINT.secret);
   const admin = SEED_USERS.find((u) => u.key === 'admin-primary')!;
   const data = {
+    mode: SEED_MODE,
     organizationId: ORGANIZATIONS[SEED_WEBHOOK_ENDPOINT.organization].id,
     url: SEED_WEBHOOK_ENDPOINT.url,
     eventKinds: [...PAYMENT_EVENT_KINDS],
@@ -514,6 +555,81 @@ async function seedWebhookEndpoint(
     update: data,
     create: { id: endpointId, ...data },
   });
+}
+
+/**
+ * Every Organization has an enabled Test Gateway Connection in Test Mode
+ * (ADR 0012), as `ProvisionTestGateway` gives a new one. The migration
+ * already made one for the default Organization; a connection that has its
+ * secret keeps it, so Callbacks signed before a re-run still verify.
+ */
+async function connectTestGateways(
+  tx: Tx,
+  cipher: AesCredentialCipher,
+): Promise<void> {
+  for (const [key, organization] of Object.entries(ORGANIZATIONS)) {
+    const where = {
+      organizationId_mode_gatewayId: {
+        organizationId: organization.id,
+        mode: SEED_MODE,
+        gatewayId: TEST_GATEWAY_ID,
+      },
+    };
+    const existing = await tx.gatewayConnection.findUnique({ where });
+    // The Test Gateway's generated secret (its factory's `generateCredentials`).
+    const sealed = existing?.credentialsCiphertext
+      ? null
+      : cipher.encrypt(
+          JSON.stringify({ secret: randomBytes(32).toString('base64url') }),
+        );
+    const credentials = sealed
+      ? { credentialsCiphertext: sealed.ciphertext, credentialsKeyId: sealed.keyId }
+      : {};
+    await tx.gatewayConnection.upsert({
+      where,
+      update: { enabled: true, ...credentials },
+      create: {
+        id: id(`gateway-connection:${key}:${TEST_GATEWAY_ID}`),
+        organizationId: organization.id,
+        mode: SEED_MODE,
+        gatewayId: TEST_GATEWAY_ID,
+        enabled: true,
+        ...credentials,
+      },
+    });
+  }
+}
+
+/**
+ * What the Test Gateway recorded for a seeded attempt that reached it, so
+ * re-queries, Refunds and the simulator page answer as if a tester had
+ * chosen the outcome.
+ */
+function testGatewayEntry(
+  organizationId: string,
+  attemptId: string,
+  status: string,
+  amount: string,
+  review?: { reason: string; providerReportedAmount?: string },
+): Prisma.TestGatewayAttemptCreateManyInput | null {
+  if (status === 'CREATED') return null;
+  const paid =
+    status === 'SUCCEEDED' ||
+    (status === 'REQUIRES_REVIEW' &&
+      review?.reason !== 'AMBIGUOUS_PROVIDER_STATUS');
+  const ledgerStatus = paid
+    ? 'SUCCEEDED'
+    : status === 'PENDING' || status === 'REQUIRES_REVIEW'
+      ? 'PENDING'
+      : 'FAILED';
+  return {
+    attemptKey: attemptId,
+    organizationId,
+    mode: SEED_MODE,
+    amount,
+    status: ledgerStatus,
+    paidAmount: paid ? (review?.providerReportedAmount ?? amount) : null,
+  };
 }
 
 type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
@@ -551,6 +667,11 @@ async function deleteSeedRows(tx: Tx): Promise<void> {
     DELETE FROM core_outbox_events WHERE payment_id IN (
       SELECT id FROM core_payments WHERE starts_with(merchant_order_id, ${SEED_PREFIX}))`;
   await tx.$executeRaw`
+    DELETE FROM core_test_gateway_attempts WHERE attempt_key IN (
+      SELECT t.id FROM core_payment_transactions t
+        JOIN core_payments p ON p.id = t.payment_id
+        WHERE starts_with(p.merchant_order_id, ${SEED_PREFIX}))`;
+  await tx.$executeRaw`
     DELETE FROM core_payment_transactions WHERE payment_id IN (
       SELECT id FROM core_payments WHERE starts_with(merchant_order_id, ${SEED_PREFIX}))`;
   await tx.$executeRaw`
@@ -573,6 +694,7 @@ async function insertChunked<T>(
 interface Rows {
   payments: Prisma.PaymentCreateManyInput[];
   attempts: Prisma.PaymentTransactionCreateManyInput[];
+  testGatewayLedger: Prisma.TestGatewayAttemptCreateManyInput[];
   transitions: Prisma.StatusTransitionCreateManyInput[];
   callbacks: Prisma.WebhookInboxCreateManyInput[];
   events: Prisma.OutboxEventCreateManyInput[];
@@ -586,10 +708,14 @@ function at(now: number, createdAt: number, when: When): Date {
   );
 }
 
-function buildRows(now: number, bulk: number): Rows {
+/** The Test Gateway's simulator page for an attempt. */
+type SimulatorUrl = (attemptKey: string) => string;
+
+function buildRows(now: number, bulk: number, simulatorUrl: SimulatorUrl): Rows {
   const rows: Rows = {
     payments: [],
     attempts: [],
+    testGatewayLedger: [],
     transitions: [],
     callbacks: [],
     events: [],
@@ -600,7 +726,15 @@ function buildRows(now: number, bulk: number): Rows {
   const organizationOf = new Map<string, string>();
 
   for (const spec of paymentSpecs()) {
-    addPayment(rows, now, spec, createdAtOf, attemptIds, organizationOf);
+    addPayment(
+      rows,
+      now,
+      spec,
+      createdAtOf,
+      attemptIds,
+      organizationOf,
+      simulatorUrl,
+    );
   }
 
   for (const [n, spec] of callbackSpecs().entries()) {
@@ -620,6 +754,7 @@ function buildRows(now: number, bulk: number): Rows {
     const receivedAt = new Date(now - spec.receivedAgoH * HOUR);
     rows.callbacks.push({
       id: id(`callback:${spec.key}`),
+      mode: SEED_MODE,
       organizationId:
         (spec.attempt && organizationOf.get(spec.attempt)) ||
         ORGANIZATIONS.primary.id,
@@ -648,6 +783,7 @@ function buildRows(now: number, bulk: number): Rows {
     const createdAt = at(now, created, spec.when);
     rows.events.push({
       id: id(`event:${spec.key}`),
+      mode: SEED_MODE,
       organizationId: organizationOf.get(spec.payment)!,
       eventType: spec.type,
       paymentId: id(`payment:${spec.payment}`),
@@ -674,6 +810,7 @@ function addPayment(
   createdAtOf: Map<string, number>,
   attemptIds: Map<string, string>,
   organizationOf: Map<string, string>,
+  simulatorUrl: SimulatorUrl,
 ): void {
   const paymentId = id(`payment:${spec.key}`);
   const organizationId = ORGANIZATIONS[spec.organization ?? 'primary'].id;
@@ -687,6 +824,7 @@ function addPayment(
 
   rows.transitions.push({
     id: id(`transition:${spec.key}:create`),
+    mode: SEED_MODE,
     organizationId,
     entityType: 'PAYMENT' as const,
     entityId: paymentId,
@@ -702,6 +840,7 @@ function addPayment(
     touch(when);
     rows.transitions.push({
       id: id(`transition:${spec.key}:p${n}`),
+      mode: SEED_MODE,
       organizationId,
       entityType: 'PAYMENT' as const,
       entityId: paymentId,
@@ -727,6 +866,7 @@ function addPayment(
       attemptUpdated = Math.max(attemptUpdated, when.getTime());
       rows.transitions.push({
         id: id(`transition:${spec.key}:${a.key}:${n}`),
+        mode: SEED_MODE,
         organizationId,
         entityType: 'PAYMENT_TRANSACTION',
         entityId: attemptId,
@@ -740,19 +880,25 @@ function addPayment(
     }
     touch(new Date(attemptUpdated));
     const hasProviderRef = a.status !== 'CREATED' && a.status !== 'FAILED';
+    const atTestGateway = a.gateway === TEST_GATEWAY_ID;
+    const nextAction =
+      atTestGateway && a.nextAction?.type === 'REDIRECT' && !a.nextAction.url
+        ? { ...a.nextAction, url: simulatorUrl(attemptId) }
+        : a.nextAction;
     rows.attempts.push({
       id: attemptId,
+      mode: SEED_MODE,
       organizationId,
       paymentId,
       gatewayId: a.gateway,
       status: a.status,
       providerRef: hasProviderRef
-        ? `${a.gateway === 'stripe' ? 'pi' : 'fk'}_SEED_${spec.key}_${a.key}`
+        ? `${atTestGateway ? 'tg' : 'pi'}_SEED_${spec.key}_${a.key}`
         : null,
       providerMetadata: a.review?.providerReportedAmount
         ? { providerReportedAmount: a.review.providerReportedAmount }
         : undefined,
-      nextAction: a.nextAction as Prisma.InputJsonObject | undefined,
+      nextAction: nextAction as Prisma.InputJsonObject | undefined,
       reviewReason: a.review?.reason ?? null,
       reviewOpenedAt: a.review
         ? new Date(now - a.review.openedAgoH * HOUR)
@@ -761,10 +907,21 @@ function addPayment(
       createdAt: attemptCreated,
       updatedAt: new Date(attemptUpdated),
     });
+    const entry = atTestGateway
+      ? testGatewayEntry(
+          organizationId,
+          attemptId,
+          a.status,
+          spec.amount,
+          a.review,
+        )
+      : null;
+    if (entry) rows.testGatewayLedger.push(entry);
   }
 
   rows.payments.push({
     id: paymentId,
+    mode: SEED_MODE,
     organizationId,
     merchantOrderId: `${SEED_PREFIX}${spec.reference ?? spec.key}`,
     amount: spec.amount,
@@ -787,10 +944,11 @@ function addBulkPayment(rows: Rows, now: number, n: number): void {
   const status = (
     ['PENDING', 'SUCCEEDED', 'SUCCEEDED', 'CANCELLED', 'EXPIRED'] as const
   )[kind]!;
-  const gateway = n % 2 === 0 ? 'stripe' : 'fake';
+  const gateway = n % 2 === 0 ? 'stripe' : TEST_GATEWAY_ID;
   const finished = createdAt + 20 * MINUTE;
   rows.payments.push({
     id: paymentId,
+    mode: SEED_MODE,
     organizationId,
     merchantOrderId: `${SEED_PREFIX}${key}`,
     amount: String(10_000 * (1 + (n % 50))),
@@ -807,6 +965,7 @@ function addBulkPayment(rows: Rows, now: number, n: number): void {
   };
   rows.transitions.push({
     ...base,
+    mode: SEED_MODE,
     organizationId,
     id: id(`transition:${key}:create`),
     entityId: paymentId,
@@ -824,6 +983,7 @@ function addBulkPayment(rows: Rows, now: number, n: number): void {
   }[status];
   rows.transitions.push({
     ...base,
+    mode: SEED_MODE,
     organizationId,
     id: id(`transition:${key}:status`),
     entityId: paymentId,
@@ -835,13 +995,20 @@ function addBulkPayment(rows: Rows, now: number, n: number): void {
   const attemptId = id(`attempt:${key}:a1`);
   rows.attempts.push({
     id: attemptId,
+    mode: SEED_MODE,
     organizationId,
     paymentId,
     gatewayId: gateway,
     status,
-    providerRef: `${gateway === 'stripe' ? 'pi' : 'fk'}_SEED_${key}`,
+    providerRef: `${gateway === 'stripe' ? 'pi' : 'tg'}_SEED_${key}`,
     refundRequired: false,
     createdAt: new Date(createdAt + MINUTE),
     updatedAt: new Date(finished),
   });
+  const amount = String(10_000 * (1 + (n % 50)));
+  const entry =
+    gateway === TEST_GATEWAY_ID
+      ? testGatewayEntry(organizationId, attemptId, status, amount)
+      : null;
+  if (entry) rows.testGatewayLedger.push(entry);
 }

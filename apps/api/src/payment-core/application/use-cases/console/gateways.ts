@@ -1,10 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ReadScope } from '../../../domain/value-objects/organization-scope.js';
+import {
+  publicModeOf,
+  type ReadScope,
+} from '../../../domain/value-objects/organization-scope.js';
 import type { GatewayMode } from '../../../port/payment-gateway.port.js';
 import { GatewayManager } from '../../gateway-manager.js';
 import {
   GatewaysReadRepository,
   type CallbackStatus,
+  type GatewayConnectionRef,
 } from '../../../domain/repositories/console-read/gateways-read.repository.js';
 
 /** Public origin of the API (`PUBLIC_BASE_URL`, no trailing slash). */
@@ -45,8 +49,10 @@ export class GatewaysOverview {
 
   async list(scope: ReadScope): Promise<GatewaySummary[]> {
     const ids = await this.knownIds(scope);
-    const connections = await this.repo.connectionIds(scope);
-    return [...ids].sort().map((id) => this.summary(id, connections.get(id)));
+    const connections = await this.repo.connections(scope);
+    return [...ids]
+      .sort()
+      .map((id) => this.summary(scope, id, connections.get(id)));
   }
 
   /** Undefined when the id is neither registered nor holds data. */
@@ -61,9 +67,9 @@ export class GatewaysOverview {
       id,
       new Date(now.getTime() - DAY_MS),
     );
-    const connections = await this.repo.connectionIds(scope);
+    const connections = await this.repo.connections(scope);
     return {
-      ...this.summary(id, connections.get(id)),
+      ...this.summary(scope, id, connections.get(id)),
       callbackCounts: health.counts,
       lastCallbackAt: health.lastCallbackAt?.toISOString() ?? null,
       // Gateway errors are not persisted yet.
@@ -78,41 +84,49 @@ export class GatewaysOverview {
     ]);
   }
 
-  /** A gateway whose credentials come only from Gateway Connections has no default instance. */
-  private modeOf(id: string): GatewayMode {
-    try {
-      return this.manager.resolve(id).mode ?? 'test';
-    } catch {
-      return 'test';
-    }
+  /**
+   * The Mode being looked at (ADR 0011). A view spanning Organizations has
+   * none of its own: it shows the Mode of the one connection it names, else
+   * Live.
+   */
+  private modeOf(
+    scope: ReadScope,
+    connections: readonly GatewayConnectionRef[],
+  ): GatewayMode {
+    if (scope.kind === 'organization') return publicModeOf(scope.mode);
+    return connections.length === 1
+      ? publicModeOf(connections[0]!.mode)
+      : 'live';
   }
 
   /**
-   * The Callback URL names the Gateway Connection. Where the view spans
-   * Organizations (or none is connected) there is no single connection, so it
-   * shows the URL without one.
+   * The Callback URL names the Gateway Connection, and so its Organization
+   * and Mode (ADR 0012). Where the view spans Organizations (or none is
+   * connected) there is no single connection, so it shows the URL without
+   * one.
    */
   private callbackUrl(
     id: string,
-    connectionIds: readonly string[] = [],
+    connections: readonly GatewayConnectionRef[],
   ): string {
     const base = `${this.baseUrl}/api/webhooks/${encodeURIComponent(id)}`;
-    return connectionIds.length === 1
-      ? `${base}/${encodeURIComponent(connectionIds[0]!)}`
+    return connections.length === 1
+      ? `${base}/${encodeURIComponent(connections[0]!.id)}`
       : base;
   }
 
   private summary(
+    scope: ReadScope,
     id: string,
-    connectionIds?: readonly string[],
+    connections: readonly GatewayConnectionRef[] = [],
   ): GatewaySummary {
     const registered = this.manager.deploymentGatewayIds().includes(id);
     return {
       id,
       registered,
       configured: registered,
-      mode: registered ? this.modeOf(id) : 'test',
-      callbackUrl: this.callbackUrl(id, connectionIds),
+      mode: this.modeOf(scope, connections),
+      callbackUrl: this.callbackUrl(id, connections),
     };
   }
 }

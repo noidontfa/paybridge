@@ -13,7 +13,7 @@ import type {
   WebhookInboxRepository,
 } from '../../domain/repositories/repositories.js';
 import type { DbContext } from './db.js';
-import { scopeWhere } from './scope.js';
+import { scopeData, scopeWhere } from './scope.js';
 
 function toEntry(row: WebhookInboxRow): WebhookInboxEntry {
   return {
@@ -40,7 +40,7 @@ export class PrismaWebhookInboxRepository implements WebhookInboxRepository {
     const { count } = await this.ctx.db.webhookInbox.createMany({
       data: {
         id: callback.id ?? newId(),
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         gatewayId: callback.gatewayId,
         dedupeKey: callback.dedupeKey,
         providerEventId: callback.providerEventId ?? null,
@@ -53,8 +53,8 @@ export class PrismaWebhookInboxRepository implements WebhookInboxRepository {
     });
     const row = await this.ctx.db.webhookInbox.findUniqueOrThrow({
       where: {
-        organizationId_gatewayId_dedupeKey: {
-          organizationId: scope.organizationId,
+        organizationId_mode_gatewayId_dedupeKey: {
+          ...scopeData(scope),
           gatewayId: callback.gatewayId,
           dedupeKey: callback.dedupeKey,
         },

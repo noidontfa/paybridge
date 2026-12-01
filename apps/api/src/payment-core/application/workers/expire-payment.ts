@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '../../domain/services/clock.js';
 import {
   ALL_ORGANIZATIONS,
-  organizationScope,
+  scopeOfRow,
   type OrganizationScope,
 } from '../../domain/value-objects/organization-scope.js';
 import {
@@ -105,7 +105,7 @@ export class ExpirePayment {
       }
       return {
         kind: 'query',
-        scope: organizationScope(payment.organizationId),
+        scope: scopeOfRow(payment),
         attempts: open,
       };
     });
@@ -135,16 +135,13 @@ export class ExpirePayment {
       try {
         await this.limiter.acquire();
         const result = await (
-          await this.plugins.forExisting(
-            attempt.organizationId,
-            attempt.gatewayId,
-          )
+          await this.plugins.forExisting(scopeOfRow(attempt), attempt.gatewayId)
         ).query({
           attemptKey: attempt.id,
           providerMetadata: attempt.providerMetadata ?? {},
         });
         await this.runner.repositories.gatewayRawResponses.record(
-          organizationScope(attempt.organizationId),
+          scopeOfRow(attempt),
           {
             attemptId: attempt.id,
             operation: 'query',
@@ -239,7 +236,7 @@ async function expirePayment(
       `Payment ${payment.id} cannot expire from ${payment.status}`,
     );
   }
-  const scope = organizationScope(payment.organizationId);
+  const scope = scopeOfRow(payment);
   const expired = await repos.payments.update(scope, payment.id, {
     status: 'EXPIRED',
   });

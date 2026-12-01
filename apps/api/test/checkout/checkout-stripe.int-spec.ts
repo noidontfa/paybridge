@@ -20,7 +20,7 @@ import {
   createPublishableKey,
   SHOP_ORIGIN,
 } from '../setup/checkout.js';
-import { defaultScope } from '../setup/organizations.js';
+import { testScope } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 
@@ -76,9 +76,10 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetDatabase(prisma);
   await prisma.publishableKey.deleteMany();
-  ({ key } = await createPublishableKey(prisma));
+  // Stripe test keys belong to a Test Gateway Connection (ADR 0012).
+  ({ key } = await createPublishableKey(prisma, undefined, undefined, 'TEST'));
   // The Organization's own Stripe account (ADR 0007).
-  await moduleRef.get(ManageGatewayConnections).create(defaultScope, {
+  await moduleRef.get(ManageGatewayConnections).create(testScope, {
     gatewayId: 'stripe',
     credentials: CREDENTIALS,
   });
@@ -90,6 +91,7 @@ const call = (req: request.Test) =>
 
 async function stripeAttempt() {
   const planId = await createPricingPlan(prisma, undefined, {
+    mode: 'TEST',
     amount: '150000',
     allowedGatewayIds: ['stripe'],
   });
@@ -133,17 +135,14 @@ async function stripeEvent(
     secret: CREDENTIALS.webhookSecret,
   });
   const runner = moduleRef.get(TransactionRunner, { strict: false });
-  const { entry } = await runner.repositories.webhookInbox.record(
-    defaultScope,
-    {
-      gatewayId: 'stripe',
-      dedupeKey: newId(),
-      attemptKey,
-      rawBody: new TextEncoder().encode(body),
-      headers: { 'stripe-signature': header },
-      query: {},
-    },
-  );
+  const { entry } = await runner.repositories.webhookInbox.record(testScope, {
+    gatewayId: 'stripe',
+    dedupeKey: newId(),
+    attemptKey,
+    rawBody: new TextEncoder().encode(body),
+    headers: { 'stripe-signature': header },
+    query: {},
+  });
   expect(await moduleRef.get(ProcessWebhook).execute(entry.id)).toBe(
     'processed',
   );
@@ -181,7 +180,11 @@ describe('a Stripe attempt in the checkout', () => {
     const declined = await status(paymentId);
     expect(declined.body).toMatchObject({
       status: 'PENDING',
-      attempt: { id: attempt.id, status: 'PENDING', nextAction: attempt.nextAction },
+      attempt: {
+        id: attempt.id,
+        status: 'PENDING',
+        nextAction: attempt.nextAction,
+      },
     });
 
     await stripeEvent(attempt.id, 'payment_intent.succeeded', {

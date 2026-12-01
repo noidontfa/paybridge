@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 import { InvalidPricingTableError } from '../errors.js';
 import type { Actor } from './pricing-plan.js';
 
@@ -29,6 +30,8 @@ export interface PricingTableTerms {
 export interface PricingTable extends PricingTableTerms {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly updatedBy: Actor;
   readonly createdAt: Date;
   readonly updatedAt: Date;

@@ -28,6 +28,11 @@ import type {
   WebhookInboxEntry,
 } from '../records.js';
 import type { ReviewReason } from '../statuses.js';
+import type {
+  TestGatewayEntry,
+  TestGatewayOpening,
+  TestGatewayOutcomeRecord,
+} from '../../port/index.js';
 
 /**
  * A write broke a unique constraint: someone else inserted the same row
@@ -323,6 +328,32 @@ export interface StatusTransitionRepository {
  * hands a transaction-bound set to its callback. There is no Refund
  * repository in Phase 1. Add new repositories here.
  */
+/**
+ * The Test Gateway's records of the attempts started at it (ADR 0012). Core
+ * owns them; the plugin reaches them through the `TestGatewayLedger` port.
+ */
+export interface TestGatewayAttemptRepository {
+  /** The Organization and Mode of an attempt at the Test Gateway, or null. */
+  findAttemptScope(
+    scope: ReadScope,
+    attemptKey: string,
+  ): Promise<OrganizationScope | null>;
+  /**
+   * Starts the record of an attempt; an attempt already started keeps its
+   * record, which is returned. An outcome recorded first gets its Amount.
+   */
+  open(
+    scope: OrganizationScope,
+    opening: TestGatewayOpening,
+  ): Promise<TestGatewayEntry>;
+  find(scope: ReadScope, attemptKey: string): Promise<TestGatewayEntry | null>;
+  /** Records the outcome, replacing an earlier one. */
+  record(
+    scope: OrganizationScope,
+    outcome: TestGatewayOutcomeRecord,
+  ): Promise<void>;
+}
+
 export interface Repositories {
   readonly payments: PaymentRepository;
   readonly outbox: OutboxRepository;
@@ -331,4 +362,5 @@ export interface Repositories {
   readonly gatewayConnections: GatewayConnectionRepository;
   readonly gatewayRawResponses: GatewayRawResponseRepository;
   readonly statusTransitions: StatusTransitionRepository;
+  readonly testGatewayAttempts: TestGatewayAttemptRepository;
 }

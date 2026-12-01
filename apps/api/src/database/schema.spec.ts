@@ -66,6 +66,7 @@ describe('schema ownership', () => {
       'core_payments',
       'core_refunds',
       'core_status_transitions',
+      'core_test_gateway_attempts',
       'core_webhook_inbox',
       'iam_api_keys',
       'iam_invitations',

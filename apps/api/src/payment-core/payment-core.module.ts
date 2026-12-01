@@ -34,6 +34,13 @@ import { DomainErrorInterceptor } from './infrastructure/http/domain-error.inter
 import { PaymentsController } from './infrastructure/http/payments.controller.js';
 import { ReviewResolutionController } from './infrastructure/http/review-resolution.controller.js';
 import { WebhooksController } from './infrastructure/http/webhooks.controller.js';
+import { TestAttemptsController } from './infrastructure/http/test-attempts.controller.js';
+import { TestGatewayController } from './infrastructure/http/test-gateway.controller.js';
+import { ProvisionTestGateway } from './application/use-cases/provision-test-gateway.js';
+import {
+  SettleTestGatewayAttempt,
+  ShowTestGatewayAttempt,
+} from './application/use-cases/test-gateway.js';
 import { TransactionRunner } from './domain/repositories/transaction-runner.js';
 import { PrismaTransactionRunner } from './infrastructure/prisma/transaction-runner.js';
 import { QueueModule } from './infrastructure/queue/queue.module.js';
@@ -75,6 +82,8 @@ import {
     GatewayConnectionsController,
     PaymentsController,
     ReviewResolutionController,
+    TestAttemptsController,
+    TestGatewayController,
     WebhooksController,
   ],
   providers: [
@@ -117,6 +126,7 @@ import {
     PaymentService,
     ProcessWebhook,
     ProviderQueryRateLimiter,
+    ProvisionTestGateway,
     RetentionCleanup,
     RetentionProcessor,
     ReencryptGatewayCredentials,
@@ -127,6 +137,8 @@ import {
     ReviewRequerySweep,
     ReviewRequerySweepProcessor,
     ReviewRequerySweepScheduler,
+    SettleTestGatewayAttempt,
+    ShowTestGatewayAttempt,
     StartAttempt,
     WebhookInboxProcessor,
     WebhookInboxSweep,
@@ -140,8 +152,11 @@ import {
     CredentialCipher,
     PaymentService,
     ImportEnvStripeAccount,
+    ProvisionTestGateway,
     QueueModule,
     ReencryptGatewayCredentials,
+    SettleTestGatewayAttempt,
+    ShowTestGatewayAttempt,
     TransactionRunner,
   ],
 })

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   archivePricingPlan,
+  copyPricingPlanToLive,
   createPricingPlan,
   deletePricingPlan,
   getPricingPlan,
@@ -48,6 +49,11 @@ export function useArchivePricingPlan() {
 
 export function useRestorePricingPlan() {
   return useInvalidating((id: string) => restorePricingPlan(id));
+}
+
+/** Writes to Live only, so no Test cache changes. */
+export function useCopyPricingPlanToLive() {
+  return useMutation({ mutationFn: (id: string) => copyPricingPlanToLive(id) });
 }
 
 export function useDeletePricingPlan() {

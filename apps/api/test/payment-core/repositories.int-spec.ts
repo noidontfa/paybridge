@@ -88,6 +88,7 @@ describe('StatusTransitionRepository', () => {
       {
         id: expect.any(String),
         organizationId: DEFAULT_ORGANIZATION_ID,
+        mode: 'LIVE',
         entityType: 'PAYMENT',
         entityId: payment.id,
         fromStatus: 'PENDING',
@@ -173,6 +174,7 @@ describe('OutboxRepository', () => {
         {
           id: event.id,
           organizationId: DEFAULT_ORGANIZATION_ID,
+          mode: 'LIVE',
           eventType: 'PaymentCancelled',
           paymentId: payment.id,
           payload: { paymentId: payment.id, status: 'CANCELLED' },
@@ -272,6 +274,7 @@ describe('IdempotencyKeyRepository', () => {
 
     expect(await repos.idempotencyKeys.find(defaultScope, 'idem-1')).toEqual({
       organizationId: DEFAULT_ORGANIZATION_ID,
+      mode: 'LIVE',
       key: 'idem-1',
       requestHash: 'sha256:abc',
       responseStatus: 201,

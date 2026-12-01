@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
+import { CopyToLive } from './application/use-cases/copy-to-live.js';
 import { ManagePricingPlans } from './application/use-cases/pricing-plans.js';
+import { LiveGateways } from './domain/services/live-gateways.js';
+import { CoreLiveGateways } from './infrastructure/references/core-live-gateways.js';
 import { TransactionRunner } from './domain/repositories/transaction-runner.js';
 import { CheckoutSettings } from './domain/services/checkout-settings.js';
 import { CheckoutClock, SystemCheckoutClock } from './domain/services/clock.js';
@@ -51,8 +54,10 @@ import { CheckoutPricingTablesController } from './infrastructure/http/checkout-
     },
     { provide: PricingPlanPayments, useClass: CorePricingPlanPayments },
     { provide: PricingTablesOfPlan, useClass: PricingTablesIncludingPlan },
+    { provide: LiveGateways, useClass: CoreLiveGateways },
     ManagePricingPlans,
     ManagePricingTables,
+    CopyToLive,
     ShowPricingTable,
     ...checkoutPaymentsProviders,
   ],

@@ -4,9 +4,10 @@ import {
   keysetCursor,
   type Page,
 } from '../../../payment-core/port/console-lists.js';
-import type {
-  OrganizationScope,
-  ReadScope,
+import {
+  scopeData,
+  type OrganizationScope,
+  type ReadScope,
 } from '../../../payment-core/port/organization-scope.js';
 import {
   TEST_EVENT_KIND,
@@ -203,7 +204,7 @@ function testDelivery(
 ): WebhookDelivery {
   return {
     id: newWebhookId(),
-    organizationId: scope.organizationId,
+    ...scopeData(scope),
     endpointId: endpoint.id,
     eventId: newWebhookId(),
     eventKind: TEST_EVENT_KIND,

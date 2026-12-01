@@ -104,6 +104,15 @@ const ids = async (query = '') =>
   (await list(query)).items.map((c) => c.providerEventId);
 
 describe('seeded data', () => {
+  // The seed's data is in Test Mode: look at it as the Console does there.
+  let live: ConsoleApp;
+  beforeEach(() => {
+    live = api;
+    api = api.inMode('TEST');
+  });
+  afterEach(() => {
+    api = live;
+  });
   it('lists the six seeded Callbacks, every status, and the no-event-id and unknown-attempt cases', async () => {
     await runSeed({
       databaseUrl: testDatabaseUrl(),

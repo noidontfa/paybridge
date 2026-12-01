@@ -247,6 +247,23 @@ export class GatewayConnectionUsedError extends DomainError {
   }
 }
 
+/**
+ * The PaymentGateway does not run in this Mode (ADR 0012): a gateway without a
+ * sandbox is Live only, the Test Gateway is Test only.
+ */
+export class GatewayModeNotSupportedError extends InvalidInputError {
+  readonly code = 'GATEWAY_MODE_NOT_SUPPORTED';
+
+  constructor(
+    readonly gatewayId: string,
+    readonly mode: string,
+  ) {
+    super(
+      `Gateway ${JSON.stringify(gatewayId)} cannot be connected in ${mode === 'TEST' ? 'Test' : 'Live'} Mode`,
+    );
+  }
+}
+
 /** The credentials do not fit the gateway (missing, malformed or not allowed). */
 export class InvalidGatewayCredentialsError extends InvalidInputError {
   readonly code = 'INVALID_GATEWAY_CREDENTIALS';
@@ -262,5 +279,52 @@ export class InvalidGatewayCredentialsError extends InvalidInputError {
 
   override get details() {
     return { problems: this.problems };
+  }
+}
+
+// --- Test Gateway (ADR 0012) --------------------------------------------------
+
+/** No Test Mode attempt at the Test Gateway has this Attempt Key. */
+export class TestAttemptNotFoundError extends DomainError {
+  readonly code = 'TEST_ATTEMPT_NOT_FOUND';
+
+  constructor(readonly attemptKey: string) {
+    super(`No Test Gateway attempt ${attemptKey}`);
+  }
+}
+
+/**
+ * Settling a Test Gateway attempt through the API needs a Test API Key: a
+ * Live one never touches Test data (ADR 0011).
+ */
+export class TestApiKeyRequiredError extends DomainError {
+  readonly code = 'TEST_API_KEY_REQUIRED';
+
+  constructor() {
+    super('Use a Test API Key to settle a Test Gateway attempt');
+  }
+}
+
+/**
+ * The outcome cannot be chosen in the attempt's state: "paid late" needs a
+ * closed attempt, every other outcome an open one.
+ */
+export class TestOutcomeNotAllowedError extends DomainError {
+  readonly code = 'TEST_OUTCOME_NOT_ALLOWED';
+
+  constructor(
+    readonly attemptKey: string,
+    readonly outcome: string,
+    readonly status: string,
+  ) {
+    super(
+      outcome === 'PAID_LATE'
+        ? `Attempt ${attemptKey} is still open (${status}): "paid late" is for a closed attempt`
+        : `Attempt ${attemptKey} is ${status}: only "paid late" can be chosen for a closed attempt`,
+    );
+  }
+
+  override get details() {
+    return { status: this.status };
   }
 }

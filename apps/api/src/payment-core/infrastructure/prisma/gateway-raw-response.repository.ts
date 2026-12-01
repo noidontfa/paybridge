@@ -9,7 +9,7 @@ import type {
 } from '../../domain/value-objects/organization-scope.js';
 import type { GatewayRawResponseRepository } from '../../domain/repositories/repositories.js';
 import type { DbContext } from './db.js';
-import { scopeWhere } from './scope.js';
+import { requireParentInScope, scopeData, scopeWhere } from './scope.js';
 
 /** Raw provider payloads, stored for audit and never interpreted. */
 export class PrismaGatewayRawResponseRepository implements GatewayRawResponseRepository {
@@ -19,10 +19,15 @@ export class PrismaGatewayRawResponseRepository implements GatewayRawResponseRep
     scope: OrganizationScope,
     response: NewGatewayRawResponse,
   ): Promise<GatewayRawResponse> {
+    const attempt = await this.ctx.db.paymentTransaction.findFirst({
+      where: { id: response.attemptId, ...scopeData(scope) },
+      select: { id: true },
+    });
+    requireParentInScope(attempt, 'raw response', 'PaymentTransaction');
     return this.ctx.db.gatewayRawResponse.create({
       data: {
         id: newId(),
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         attemptId: response.attemptId,
         operation: response.operation,
         payload: (response.payload ?? {}) as object,

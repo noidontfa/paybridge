@@ -103,6 +103,14 @@ export function updatePricingTable(id: string, input: PricingTableInput) {
   return request(one(id), pricingTableSchema, { method: 'POST', body: input });
 }
 
+/**
+ * Copies a Test Pricing Table into Live (Test Mode only), with each of its
+ * Pricing Plans that has no Live copy yet; answers with the new Live Pricing Table.
+ */
+export function copyPricingTableToLive(id: string) {
+  return request(`${one(id)}/copy-to-live`, pricingTableSchema, { method: 'POST', body: {} });
+}
+
 export function deletePricingTable(id: string) {
   return request(one(id), z.object({ deleted: z.boolean() }), { method: 'DELETE' });
 }

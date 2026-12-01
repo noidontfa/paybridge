@@ -17,7 +17,8 @@ const prisma = createTestPrismaClient();
 let api: ConsoleApp;
 
 beforeAll(async () => {
-  api = await createConsoleApp();
+  // The seed's data is in Test Mode: look at it as the Console does there.
+  api = (await createConsoleApp()).inMode('TEST');
 });
 afterAll(async () => {
   await api.app.close();
@@ -59,7 +60,7 @@ describe('GET /internal/payments/:id', () => {
     expect(switched.status).toBe('SUCCEEDED');
     expect(switched.attempts.map((a) => [a.gatewayId, a.status])).toEqual([
       ['stripe', 'CANCELLED'],
-      ['fake', 'SUCCEEDED'],
+      ['test', 'SUCCEEDED'],
     ]);
     const cancel = switched.attempts[0].transitions.at(-1)!;
     expect(cancel).toMatchObject({

@@ -1,4 +1,7 @@
-import { ALL_ORGANIZATIONS } from '../../domain/value-objects/organization-scope.js';
+import {
+  ALL_ORGANIZATIONS,
+  type Mode,
+} from '../../domain/value-objects/organization-scope.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   Inject,
@@ -28,6 +31,11 @@ export interface OutboxJobData {
   readonly outboxEventId: string;
   /** The Organization the event belongs to, so consumers stay scoped. */
   readonly organizationId: string;
+  /**
+   * The event's Mode (ADR 0011), so consumers stay in it. Absent on jobs
+   * queued before Modes existed, which are all Live.
+   */
+  readonly mode?: Mode;
   readonly eventType: OutboxEventType;
   readonly paymentId: string;
   readonly payload: unknown;
@@ -209,6 +217,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
     const data: OutboxJobData = {
       outboxEventId: row.id,
       organizationId: row.organizationId,
+      mode: row.mode,
       eventType: row.eventType,
       paymentId: row.paymentId,
       payload: row.payload,

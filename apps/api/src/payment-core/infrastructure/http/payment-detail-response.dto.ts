@@ -1,4 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  MODES,
+  publicModeOf,
+  type PublicMode,
+} from '../../port/organization-scope.js';
 import type { Payment } from '../../domain/entities/payment.js';
 import type { PaymentTransaction } from '../../domain/entities/payment-transaction.js';
 import {
@@ -58,6 +63,13 @@ export class PaymentDetailResponseDto {
   @ApiProperty({ example: 'order-2026-0001' })
   upstreamReference: string;
 
+  @ApiProperty({
+    enum: MODES.map(publicModeOf),
+    description:
+      'The Mode the Payment belongs to: "test" for a Test API Key, "live" otherwise',
+  })
+  mode: PublicMode;
+
   @ApiProperty({ example: '150000' })
   amount: string;
 
@@ -104,6 +116,7 @@ export function toPaymentDetailResponse(
   return {
     id: payment.id,
     upstreamReference: payment.merchantOrderId,
+    mode: publicModeOf(payment.mode),
     amount: payment.amount,
     currency: payment.currency,
     status: payment.status,

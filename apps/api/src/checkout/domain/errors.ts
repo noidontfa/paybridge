@@ -54,6 +54,11 @@ export const UNAVAILABLE_REASONS = [
   'NO_GATEWAY_AVAILABLE',
   /** Unknown, deleted or foreign Pricing Table. */
   'PRICING_TABLE_NOT_FOUND',
+  /**
+   * The Pricing Table exists in the Publishable Key's Organization, but in
+   * the other Mode (ADR 0011): unavailable like a deleted one.
+   */
+  'PRICING_TABLE_MODE_MISMATCH',
   /** Missing, unknown or revoked Publishable Key (identity's guard). */
   'INVALID_PUBLISHABLE_KEY',
   /** The host page's origin is not one of the key's allowed origins. */
@@ -115,6 +120,30 @@ export class PricingTableNotFoundError extends CheckoutError {
 
   constructor(id: string) {
     super(`Pricing Table ${id} not found`);
+  }
+}
+
+/** "Copy to Live" copies a Test Pricing Plan or Pricing Table; nothing is copied Live → Test. */
+export class CopyToLiveNeedsTestModeError extends CheckoutError {
+  readonly code = 'COPY_TO_LIVE_NEEDS_TEST_MODE';
+
+  constructor() {
+    super('Only a Test Pricing Plan or Pricing Table can be copied to Live');
+  }
+}
+
+/**
+ * "Copy to Live" never widens the PaymentGateways a Pricing Plan allows: a
+ * plan whose allowed gateways all run in Test only (the Test Gateway) would
+ * become a Live plan allowing none, which means every gateway.
+ */
+export class CopyToLiveNoLiveGatewaysError extends CheckoutError {
+  readonly code = 'COPY_TO_LIVE_NO_LIVE_GATEWAYS';
+
+  constructor(readonly pricingPlanId: string) {
+    super(
+      `Pricing Plan ${pricingPlanId} allows only PaymentGateways that cannot run in Live; allow a Live PaymentGateway before copying it to Live`,
+    );
   }
 }
 

@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ALL_ORGANIZATIONS,
-  organizationScope,
+  type Mode,
+  type OrganizationScope,
 } from '../../../common/organization-scope.js';
 import {
   CheckoutOrganizationSuspendedError,
@@ -35,7 +36,7 @@ export class CreatePublishableKey {
   ) {}
 
   execute(
-    organizationId: string,
+    scope: OrganizationScope,
     input: {
       readonly label: string;
       readonly allowedOrigins: readonly string[];
@@ -46,19 +47,17 @@ export class CreatePublishableKey {
     const allowedOrigins = normaliseAllowedOrigins(
       input.allowedOrigins,
       this.rules,
+      scope.mode,
     );
-    return this.runner.repositories.publishableKeys.create(
-      organizationScope(organizationId),
-      {
-        id: newIdentityId(),
-        organizationId,
-        label,
-        key: generatePublishableKey(),
-        allowedOrigins,
-        createdBy: by,
-        createdAt: this.clock.now(),
-      },
-    );
+    return this.runner.repositories.publishableKeys.create(scope, {
+      id: newIdentityId(),
+      organizationId: scope.organizationId,
+      label,
+      key: generatePublishableKey(scope.mode),
+      allowedOrigins,
+      createdBy: by,
+      createdAt: this.clock.now(),
+    });
   }
 }
 
@@ -68,10 +67,8 @@ export class ListPublishableKeys {
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
   ) {}
 
-  execute(organizationId: string): Promise<PublishableKey[]> {
-    return this.runner.repositories.publishableKeys.list(
-      organizationScope(organizationId),
-    );
+  execute(scope: OrganizationScope): Promise<PublishableKey[]> {
+    return this.runner.repositories.publishableKeys.list(scope);
   }
 }
 
@@ -85,13 +82,16 @@ export class SetPublishableKeyOrigins {
   ) {}
 
   async execute(
-    organizationId: string,
+    scope: OrganizationScope,
     id: string,
     allowedOrigins: readonly string[],
     by: Actor,
   ): Promise<PublishableKey> {
-    const origins = normaliseAllowedOrigins(allowedOrigins, this.rules);
-    const scope = organizationScope(organizationId);
+    const origins = normaliseAllowedOrigins(
+      allowedOrigins,
+      this.rules,
+      scope.mode,
+    );
     return this.runner.run(async (repos) => {
       const found = await repos.publishableKeys.findById(scope, id);
       if (!found) throw new PublishableKeyNotFoundError(id);
@@ -115,8 +115,11 @@ export class RevokePublishableKey {
     @Inject(IdentityClock) private readonly clock: IdentityClock,
   ) {}
 
-  async execute(organizationId: string, id: string, by: Actor): Promise<void> {
-    const scope = organizationScope(organizationId);
+  async execute(
+    scope: OrganizationScope,
+    id: string,
+    by: Actor,
+  ): Promise<void> {
     await this.runner.run(async (repos) => {
       const found = await repos.publishableKeys.findById(scope, id);
       if (!found) throw new PublishableKeyNotFoundError(id);
@@ -128,6 +131,8 @@ export class RevokePublishableKey {
 /** What a checkout request is allowed to act for. */
 export interface CheckoutCaller {
   readonly organizationId: string;
+  /** The Publishable Key's Mode: the checkout runs in it (ADR 0011). */
+  readonly mode: Mode;
   readonly publishableKeyId: string;
   readonly allowedOrigins: readonly string[];
   /**
@@ -184,6 +189,7 @@ export class AuthenticatePublishableKey {
     }
     return {
       organizationId: stored.organizationId,
+      mode: stored.mode,
       publishableKeyId: stored.id,
       allowedOrigins: stored.allowedOrigins,
       origin: new URL(origin!).origin,

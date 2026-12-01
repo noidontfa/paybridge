@@ -11,7 +11,7 @@ import {
 import { newId } from '../../domain/ids.js';
 import {
   ALL_ORGANIZATIONS,
-  organizationScope,
+  scopeOfRow,
   type OrganizationScope,
 } from '../../domain/value-objects/organization-scope.js';
 import type { Payment } from '../../domain/entities/payment.js';
@@ -196,11 +196,7 @@ export class StartAttempt {
       ...(data.description !== undefined && { description: data.description }),
     };
     const outcome = await this.initiate(
-      await this.resolveGateway(
-        organizationScope(payment.organizationId),
-        attempt.gatewayId,
-        false,
-      ),
+      await this.resolveGateway(scopeOfRow(payment), attempt.gatewayId, false),
       payment,
       attempt,
       input,
@@ -211,7 +207,7 @@ export class StartAttempt {
       return 'query-scheduled';
     }
     await this.recordOutcome(
-      organizationScope(payment.organizationId),
+      scopeOfRow(payment),
       payment.id,
       attempt.id,
       outcome,
@@ -293,8 +289,8 @@ export class StartAttempt {
     }
     try {
       return isNewAttempt
-        ? await this.plugins.forStart(scope.organizationId, gatewayId)
-        : await this.plugins.forExisting(scope.organizationId, gatewayId);
+        ? await this.plugins.forStart(scope, gatewayId)
+        : await this.plugins.forExisting(scope, gatewayId);
     } catch (error) {
       if (error instanceof UnknownGatewayError) {
         throw new UnknownGatewayIdError(gatewayId);
@@ -453,7 +449,7 @@ async function recordAccepted(
   result: InitiateResult,
   current: boolean,
 ): Promise<void> {
-  const scope = organizationScope(attempt.organizationId);
+  const scope = scopeOfRow(attempt);
   await repos.gatewayRawResponses.record(scope, {
     attemptId: attempt.id,
     operation: 'initiate',

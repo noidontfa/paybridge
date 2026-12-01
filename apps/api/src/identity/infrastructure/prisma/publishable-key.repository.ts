@@ -1,7 +1,9 @@
 import { roleOf } from '../../../common/principal/actor.js';
-import type {
-  OrganizationScope,
-  ReadScope,
+import {
+  scopeData,
+  scopeWhere,
+  type OrganizationScope,
+  type ReadScope,
 } from '../../../common/organization-scope.js';
 import type { PublishableKey as PublishableKeyRow } from '../../../generated/prisma/client.js';
 import type {
@@ -23,6 +25,7 @@ function toEntity(row: PublishableKeyRow): PublishableKey {
   return {
     id: row.id,
     organizationId: row.organizationId,
+    mode: row.mode,
     label: row.label,
     key: row.key,
     allowedOrigins: row.allowedOrigins,
@@ -62,7 +65,7 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
     const row = await this.ctx.db.publishableKey.create({
       data: {
         id: key.id,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         label: key.label,
         key: key.key,
         allowedOrigins: [...key.allowedOrigins],
@@ -86,9 +89,7 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
     const row = await this.ctx.db.publishableKey.findFirst({
       where: {
         key,
-        ...(scope.kind === 'organization'
-          ? { organizationId: scope.organizationId }
-          : {}),
+        ...scopeWhere(scope),
       },
     });
     return row ? toEntity(row) : null;
@@ -99,14 +100,14 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
     id: string,
   ): Promise<PublishableKey | null> {
     const row = await this.ctx.db.publishableKey.findFirst({
-      where: { id, organizationId: scope.organizationId },
+      where: { id, ...scopeData(scope) },
     });
     return row ? toEntity(row) : null;
   }
 
   async list(scope: OrganizationScope): Promise<PublishableKey[]> {
     const rows = await this.ctx.db.publishableKey.findMany({
-      where: { organizationId: scope.organizationId },
+      where: { ...scopeData(scope) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(toEntity);
@@ -119,7 +120,7 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
     by: Actor,
     at: Date,
   ): Promise<PublishableKey> {
-    const where = { id, organizationId: scope.organizationId };
+    const where = { id, ...scopeData(scope) };
     await this.ctx.db.publishableKey.updateMany({
       where,
       data: { allowedOrigins: [...allowedOrigins], ...updatedBy(by, at) },
@@ -135,7 +136,7 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
     at: Date,
   ): Promise<void> {
     await this.ctx.db.publishableKey.updateMany({
-      where: { id, organizationId: scope.organizationId, revokedAt: null },
+      where: { id, ...scopeData(scope), revokedAt: null },
       data: { revokedAt: at, ...updatedBy(by, at) },
     });
   }

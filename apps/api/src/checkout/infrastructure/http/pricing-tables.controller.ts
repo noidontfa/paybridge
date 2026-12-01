@@ -20,6 +20,7 @@ import { actorLabel } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
+import { CopyToLive } from '../../application/use-cases/copy-to-live.js';
 import { ManagePricingTables } from '../../application/use-cases/pricing-tables.js';
 import type { Actor } from '../../domain/entities/pricing-plan.js';
 import {
@@ -76,6 +77,7 @@ const view = (table: PricingTable) => ({
 export class PricingTablesController {
   constructor(
     @Inject(ManagePricingTables) private readonly tables: ManagePricingTables,
+    @Inject(CopyToLive) private readonly copy: CopyToLive,
   ) {}
 
   @Get()
@@ -118,6 +120,20 @@ export class PricingTablesController {
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
     return view(await this.tables.update(scope, id, body, editor));
+  }
+
+  @Post(':id/copy-to-live')
+  @RequireSensitivePermission('pricing:manage')
+  @ApiOperation({
+    summary:
+      'Copy a Test Pricing Table into Live, with its Pricing Plans that have no Live copy yet',
+  })
+  async copyToLive(
+    @CurrentScope() scope: OrganizationScope,
+    @CurrentActor() editor: Actor,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return view(await this.copy.table(scope, id, editor));
   }
 
   @Delete(':id')

@@ -31,6 +31,9 @@ async function main(): Promise<void> {
   console.log(
     `Seeded ${result.users} Users (password: ${SEED_PASSWORD}) and ${result.payments} Payments in ${result.organizations} Organizations, ${result.attempts} PaymentTransactions, ${result.transitions} status transitions, ${result.callbacks} Callbacks and ${result.events} Payment Events.`,
   );
+  console.log(
+    'Everything except Users and Organizations is in Test Mode: switch the Console to Test to see it.',
+  );
   console.log(`Seeded ${result.pricingPlans} Pricing Plans.`);
   console.log(
     `Seeded ${result.checkoutActivity.payments} checkout Payments and ${result.checkoutActivity.deliveries} Webhook deliveries.`,
@@ -39,14 +42,14 @@ async function main(): Promise<void> {
     console.log(`Pricing Table (${t.name}, ${t.plans} Pricing Plans): ${t.id}`);
   }
   for (const k of result.apiKeys) {
-    console.log(`API Key (${k.label}${k.revoked ? ', revoked' : ''}): ${k.key}`);
+    console.log(`Test API Key (${k.label}${k.revoked ? ', revoked' : ''}): ${k.key}`);
   }
   console.log(
-    `Webhook Endpoint: ${result.webhookEndpoint.url} (signing secret ${result.webhookEndpoint.secret}); receive with \`pnpm webhooks:receive\`.`,
+    `Test Webhook Endpoint: ${result.webhookEndpoint.url} (signing secret ${result.webhookEndpoint.secret}); receive with \`pnpm webhooks:receive\`.`,
   );
   for (const k of result.publishableKeys) {
     console.log(
-      `Publishable Key (${k.label}, ${k.allowedOrigins.join(' ')}): ${k.key}`,
+      `Test Publishable Key (${k.label}, ${k.allowedOrigins.join(' ')}): ${k.key}`,
     );
   }
 }

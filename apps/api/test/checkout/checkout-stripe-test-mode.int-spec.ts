@@ -17,7 +17,7 @@ import {
   createPublishableKey,
   SHOP_ORIGIN,
 } from '../setup/checkout.js';
-import { defaultScope } from '../setup/organizations.js';
+import { testScope } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 
@@ -65,8 +65,14 @@ describe.skipIf(!enabled)('Stripe in the checkout, in Stripe test mode', () => {
     await app.init();
     await resetDatabase(prisma);
     await prisma.publishableKey.deleteMany();
-    ({ key } = await createPublishableKey(prisma));
-    await moduleRef.get(ManageGatewayConnections).create(defaultScope, {
+    // Stripe test keys belong to a Test Gateway Connection (ADR 0012).
+    ({ key } = await createPublishableKey(
+      prisma,
+      undefined,
+      undefined,
+      'TEST',
+    ));
+    await moduleRef.get(ManageGatewayConnections).create(testScope, {
       gatewayId: 'stripe',
       credentials: {
         secretKey: SECRET_KEY,
@@ -87,14 +93,20 @@ describe.skipIf(!enabled)('Stripe in the checkout, in Stripe test mode', () => {
 
   it('declines a card on the attempt, then succeeds on the same attempt', async () => {
     const planId = await createPricingPlan(prisma, undefined, {
+      mode: 'TEST',
       amount: '150000',
       allowedGatewayIds: ['stripe'],
     });
     const payment = await call(request(app.getHttpServer()).post(PAYMENTS))
-      .send({ pricingPlanId: planId, sessionToken: 'session-token-stripe-test-mode' })
+      .send({
+        pricingPlanId: planId,
+        sessionToken: 'session-token-stripe-test-mode',
+      })
       .expect(201);
     const started = await call(
-      request(app.getHttpServer()).post(`${PAYMENTS}/${payment.body.id}/attempts`),
+      request(app.getHttpServer()).post(
+        `${PAYMENTS}/${payment.body.id}/attempts`,
+      ),
     )
       .send({ gatewayId: 'stripe', returnUrl: RETURN_URL })
       .expect(201);
@@ -130,6 +142,9 @@ describe.skipIf(!enabled)('Stripe in the checkout, in Stripe test mode', () => {
     const paid = await call(
       request(app.getHttpServer()).get(`${PAYMENTS}/${payment.body.id}`),
     ).expect(200);
-    expect(paid.body).toMatchObject({ status: 'SUCCEEDED', attempt: { id: attempt.id } });
+    expect(paid.body).toMatchObject({
+      status: 'SUCCEEDED',
+      attempt: { id: attempt.id },
+    });
   }, 60_000);
 });

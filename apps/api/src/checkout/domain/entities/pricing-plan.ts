@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 import type { Actor } from '../../../common/principal/actor.js';
 import {
   DEFAULT_PAYMENT_EXPIRY_MS,
@@ -6,7 +7,10 @@ import {
   MIN_PAYMENT_EXPIRY_MS,
   parseAmount,
 } from '../../../payment-core/port/payment-terms.js';
-import { InvalidPricingPlanError } from '../errors.js';
+import {
+  CopyToLiveNoLiveGatewaysError,
+  InvalidPricingPlanError,
+} from '../errors.js';
 
 /** Pricing Plans are sold in VND only for now. */
 export const PRICING_PLAN_CURRENCY = 'VND';
@@ -56,6 +60,8 @@ export interface PricingPlanTerms {
 export interface PricingPlan extends PricingPlanTerms {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly status: PricingPlanStatus;
   readonly updatedBy: Actor;
   readonly createdAt: Date;
@@ -188,6 +194,38 @@ function expiry(minutes: number | undefined): number {
     );
   }
   return minutes;
+}
+
+/**
+ * The terms a Live copy of a Test Pricing Plan gets: the same, less the
+ * allowed PaymentGateways that cannot run in Live (the Test Gateway). The
+ * copy never allows more than the original: when every allowed gateway is
+ * dropped, the empty list would mean "every gateway", so it is refused.
+ */
+export function liveCopyTerms(
+  plan: PricingPlanTerms & { readonly id: string },
+  runsInLive: (gatewayId: string) => boolean,
+): PricingPlanTerms {
+  const allowedGatewayIds = plan.allowedGatewayIds.filter((id) =>
+    runsInLive(id),
+  );
+  if (plan.allowedGatewayIds.length > 0 && allowedGatewayIds.length === 0) {
+    throw new CopyToLiveNoLiveGatewaysError(plan.id);
+  }
+  return {
+    name: plan.name,
+    description: plan.description,
+    features: plan.features.map((f) => ({
+      text: f.text,
+      included: f.included,
+    })),
+    amount: plan.amount,
+    currency: plan.currency,
+    allowedGatewayIds,
+    successUrl: plan.successUrl,
+    cancelUrl: plan.cancelUrl,
+    expiryMinutes: plan.expiryMinutes,
+  };
 }
 
 /**

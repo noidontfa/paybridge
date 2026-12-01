@@ -1,5 +1,8 @@
+import {
+  scopeOfRow,
+  type Mode,
+} from '../../../payment-core/port/organization-scope.js';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { organizationScope } from '../../../payment-core/port/organization-scope.js';
 import { eventKindOf } from '../../domain/entities/event-kinds.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
 import {
@@ -11,6 +14,8 @@ import {
 export interface PaymentEventMessage {
   readonly eventId: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly eventType: string;
   readonly paymentId: string | null;
   readonly createdAt: Date;
@@ -42,7 +47,7 @@ export class FanOutPaymentEvent {
       );
       return { deliveries: 0 };
     }
-    const scope = organizationScope(event.organizationId);
+    const scope = scopeOfRow(event);
     const repos = this.runner.repositories;
     const endpoints = await repos.endpoints.listSubscribed(scope, kind);
     await repos.deliveries.createMissing(

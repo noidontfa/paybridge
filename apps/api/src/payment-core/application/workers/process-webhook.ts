@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Clock } from '../../domain/services/clock.js';
 import {
   ALL_ORGANIZATIONS,
-  organizationScope,
+  scopeOfRow,
 } from '../../domain/value-objects/organization-scope.js';
 import type { WebhookInboxEntry } from '../../domain/records.js';
 import { ConnectionPlugins } from '../connection-plugins.js';
@@ -75,7 +75,7 @@ export class ProcessWebhook {
       this.clock.now(),
     );
     if (!entry) return 'skipped';
-    const scope = organizationScope(entry.organizationId);
+    const scope = scopeOfRow(entry);
 
     let applied: AppliedProviderOutcome;
     try {
@@ -103,7 +103,7 @@ export class ProcessWebhook {
   private async parse(entry: WebhookInboxEntry): Promise<CallbackResult> {
     // The Organization's own connection, enabled or not.
     const plugin = await this.plugins.forExisting(
-      entry.organizationId,
+      scopeOfRow(entry),
       entry.gatewayId,
     );
     return plugin.parseCallback({
@@ -118,7 +118,7 @@ export class ProcessWebhook {
     callback: HandledCallback,
   ): Promise<AppliedProviderOutcome> {
     const attemptKey = callback.attemptKey;
-    const scope = organizationScope(entry.organizationId);
+    const scope = scopeOfRow(entry);
     return this.runner.run(async (repos) => {
       const paymentId = UUID.test(attemptKey)
         ? await repos.payments.findPaymentIdByAttemptId(scope, attemptKey)

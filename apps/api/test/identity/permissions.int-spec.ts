@@ -304,7 +304,7 @@ describe('Super Admin scope', () => {
 
   it('reads one chosen Organization or all Organizations', async () => {
     await seedReview(defaultScope);
-    await seedReview(organizationScope(other));
+    await seedReview(organizationScope(other, 'LIVE'));
 
     const one = await withOrg(
       superAdmin.get('/internal/reviews'),
@@ -332,7 +332,9 @@ describe('Super Admin scope', () => {
   });
 
   it('refuses a write that does not choose exactly one Organization', async () => {
-    const { paymentId, attemptId } = await seedReview(organizationScope(other));
+    const { paymentId, attemptId } = await seedReview(
+      organizationScope(other, 'LIVE'),
+    );
     const url = `/internal/payments/${paymentId}/review-resolution`;
     await superAdmin.post(url).send(resolveBody(attemptId)).expect(403);
     const all = await withOrg(superAdmin.post(url), 'all')
@@ -343,7 +345,9 @@ describe('Super Admin scope', () => {
   });
 
   it('resolves a Review in any Organization, labelled as the platform', async () => {
-    const { paymentId, attemptId } = await seedReview(organizationScope(other));
+    const { paymentId, attemptId } = await seedReview(
+      organizationScope(other, 'LIVE'),
+    );
     await withOrg(
       superAdmin.post(`/internal/payments/${paymentId}/review-resolution`),
       other,
@@ -368,7 +372,9 @@ describe('Super Admin scope', () => {
   });
 
   it('still acts in a suspended Organization', async () => {
-    const { paymentId, attemptId } = await seedReview(organizationScope(other));
+    const { paymentId, attemptId } = await seedReview(
+      organizationScope(other, 'LIVE'),
+    );
     await prisma.organization.update({
       where: { id: other },
       data: { status: 'SUSPENDED' },
@@ -382,7 +388,7 @@ describe('Super Admin scope', () => {
   });
 
   it('never lets a non-Super Admin choose another Organization', async () => {
-    await seedReview(organizationScope(other));
+    await seedReview(organizationScope(other, 'LIVE'));
     const operator = await signedInHttp(app, prisma);
     const one = await withOrg(operator.get('/internal/reviews'), other).expect(
       200,
@@ -398,7 +404,7 @@ describe('Super Admin scope', () => {
     'keeps a %s in their own Organization whatever header they send',
     async (role) => {
       const own = await seedReview(defaultScope);
-      const foreign = await seedReview(organizationScope(other));
+      const foreign = await seedReview(organizationScope(other, 'LIVE'));
       const user = await signedInHttp(app, prisma, { role });
       for (const header of [other, 'all', 'not-an-id']) {
         const read = await withOrg(

@@ -14,6 +14,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { breadcrumbFor } from '@/components/layout/navigation';
+import { ModeToggle } from '@/features/mode/components/mode-toggle';
 
 /** `current` names the item a detail page shows (an id), added after the section crumb. */
 export function PageHeader({ title, description, current }: { title: string; description?: string; current?: string }) {
@@ -44,6 +45,9 @@ export function PageHeader({ title, description, current }: { title: string; des
             })}
           </BreadcrumbList>
         </Breadcrumb>
+        <div className="ml-auto">
+          <ModeToggle />
+        </div>
       </header>
       <div className="px-4 pb-4">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>

@@ -6,7 +6,7 @@ import type {
 } from '../../domain/value-objects/organization-scope.js';
 import type { OutboxRepository } from '../../domain/repositories/repositories.js';
 import type { DbContext } from './db.js';
-import { scopeWhere } from './scope.js';
+import { requireParentInScope, scopeData, scopeWhere } from './scope.js';
 
 /**
  * Transactional outbox of Payment-level events. Write it with the runner's
@@ -20,10 +20,15 @@ export class PrismaOutboxRepository implements OutboxRepository {
     scope: OrganizationScope,
     event: NewOutboxEvent,
   ): Promise<OutboxEvent> {
+    const payment = await this.ctx.db.payment.findFirst({
+      where: { id: event.paymentId, ...scopeData(scope) },
+      select: { id: true },
+    });
+    requireParentInScope(payment, 'Payment Event', 'Payment');
     return this.ctx.db.outboxEvent.create({
       data: {
         id: event.id ?? newId(),
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         eventType: event.eventType,
         paymentId: event.paymentId,
         payload: (event.payload ?? {}) as object,

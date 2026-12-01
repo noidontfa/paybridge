@@ -18,12 +18,14 @@ import { useCan } from '@/features/auth/hooks/use-operator';
 import { useGatewayOptions } from '@/features/gateways/hooks/queries';
 import {
   useArchivePricingPlan,
+  useCopyPricingPlanToLive,
   useCreatePricingPlan,
   useDeletePricingPlan,
   usePricingPlan,
   useRestorePricingPlan,
   useUpdatePricingPlan,
 } from '@/features/pricing-plans/hooks/queries';
+import { CopyToLive } from './copy-to-live';
 import { editorLabel, PRICING_MANAGE } from './pricing-plans-screen';
 
 const textareaClass =
@@ -363,6 +365,7 @@ export function PricingPlanEditorScreen({ id }: { id: string }) {
   const canManage = useCan(PRICING_MANAGE);
   const { data, error, isPending, refetch } = usePricingPlan(id);
   const update = useUpdatePricingPlan();
+  const copy = useCopyPricingPlanToLive();
 
   if (isPending && !error) {
     return <Skeleton role="status" aria-label="Loading Pricing Plan" className="mx-4 h-64 rounded-xl" />;
@@ -398,6 +401,16 @@ export function PricingPlanEditorScreen({ id }: { id: string }) {
         error={update.error}
         onSubmit={(input) => update.mutate({ id, input })}
       />
+      {canManage && (
+        <CopyToLive
+          what="Pricing Plan"
+          note="PaymentGateways that cannot run in Live, like the Test Gateway, are left out."
+          pending={copy.isPending}
+          copied={copy.isSuccess}
+          error={copy.error}
+          onCopy={() => copy.mutate(id)}
+        />
+      )}
       {canManage && <Lifecycle plan={data} />}
     </div>
   );

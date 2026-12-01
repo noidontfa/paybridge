@@ -5,7 +5,7 @@ import type {
 } from '../domain/entities/payment-transaction.js';
 import { canTransitionAttempt } from '../domain/rules/attempt-transitions.js';
 import type { AttemptStatus } from '../domain/statuses.js';
-import { organizationScope } from '../domain/value-objects/organization-scope.js';
+import { scopeOfRow } from '../domain/value-objects/organization-scope.js';
 import type { Repositories } from '../domain/repositories/repositories.js';
 
 /** What caused an attempt transition, written to the status-transition trail. */
@@ -44,7 +44,7 @@ export async function recordAttemptTransition(
   if (!canTransitionAttempt(attempt.status, to)) {
     throw new InvalidAttemptTransitionError(attempt.id, attempt.status, to);
   }
-  const scope = organizationScope(attempt.organizationId);
+  const scope = scopeOfRow(attempt);
   const updated = await repos.payments.updateAttempt(scope, attempt.id, {
     ...changes,
     status: to,

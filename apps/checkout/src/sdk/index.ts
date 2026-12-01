@@ -9,6 +9,7 @@ import { languageOf, type Language } from '../shared/i18n.js';
 import { renderCards, renderUnavailable, shadowStyles } from './cards.js';
 import { openCheckoutModal } from './modal.js';
 import { readSnippet, type Snippet } from './snippet.js';
+import { LOG_PREFIX, unavailableMessage } from './unavailable.js';
 
 // PayBridge Embedded Checkout SDK, loaded by the snippet:
 //   <script src="https://<checkout app>/v1/paybridge.js" data-key="pb_pk_…" data-table="…"></script>
@@ -28,7 +29,6 @@ import { readSnippet, type Snippet } from './snippet.js';
 declare const __PAYBRIDGE_CONFIG__: { checkoutUrl: string; apiUrl: string; version: string };
 
 const CONFIG = __PAYBRIDGE_CONFIG__;
-const LOG_PREFIX = '[PayBridge]';
 
 type Outcome = 'success' | 'cancel' | 'error';
 
@@ -63,7 +63,7 @@ function emitter(mount: HTMLElement, snippet: Snippet) {
 }
 
 function unavailable(reason: string): void {
-  console.warn(`${LOG_PREFIX} Payment is not available right now. Reason: ${reason}`);
+  console.warn(unavailableMessage(reason));
 }
 
 /** This page, without its fragment: where the return page may bring the Customer back. */

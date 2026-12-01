@@ -1,3 +1,4 @@
+import type { Mode } from '../../../common/organization-scope.js';
 import type { Actor } from '../../../common/principal/actor.js';
 /**
  * Who made a change to a credential: kept on the row so the Console can show
@@ -14,6 +15,8 @@ export type { Actor };
 export interface PublishableKey {
   readonly id: string;
   readonly organizationId: string;
+  /** Live or Test (ADR 0011); the same as the Organization scope it was written in. */
+  readonly mode: Mode;
   readonly label: string;
   readonly key: string;
   /** Normalised origins (`https://shop.example.com:8443`), at least one. */
@@ -140,13 +143,16 @@ export function parseOrigin(value: string): URL | null {
 
 /**
  * Validates and normalises a key's allowed origins: at least one, each an
- * origin, HTTPS except on a local host, and local hosts only when
- * `allowLocalhost` (outside production). Duplicates collapse, order is kept.
+ * origin, HTTPS except on a local host, and local hosts only for a Test key
+ * or when `allowLocalhost` (outside production). Duplicates collapse, order
+ * is kept.
  */
 export function normaliseAllowedOrigins(
   values: readonly string[],
   rules: { readonly allowLocalhost: boolean },
+  mode: Mode = 'LIVE',
 ): string[] {
+  const allowLocalhost = rules.allowLocalhost || mode === 'TEST';
   if (values.length === 0) {
     throw new InvalidAllowedOriginsError(
       'A Publishable Key needs at least one allowed origin',
@@ -161,7 +167,7 @@ export function normaliseAllowedOrigins(
       );
     }
     const local = isLocalHost(url.hostname);
-    if (local && !rules.allowLocalhost) {
+    if (local && !allowLocalhost) {
       throw new InvalidAllowedOriginsError(
         `"${value}" is a local origin, which is allowed only outside production`,
       );
@@ -179,12 +185,26 @@ export function normaliseAllowedOrigins(
   return origins;
 }
 
-/** Whether a request's `Origin` header is one of the key's allowed origins. */
+/**
+ * Whether a request's `Origin` header is one of the key's allowed origins. A
+ * Test key is also accepted from `http://localhost` and `http://127.0.0.1` on
+ * any port, in every environment, so a developer can try it on their own
+ * machine without listing each port (ADR 0011).
+ */
 export function isOriginAllowed(
-  key: Pick<PublishableKey, 'allowedOrigins'>,
+  key: Pick<PublishableKey, 'allowedOrigins' | 'mode'>,
   origin: string | undefined,
 ): boolean {
   if (!origin) return false;
   const url = parseOrigin(origin);
-  return url !== null && key.allowedOrigins.includes(url.origin);
+  if (url === null) return false;
+  if (key.mode === 'TEST' && isDeveloperMachine(url)) return true;
+  return key.allowedOrigins.includes(url.origin);
+}
+
+function isDeveloperMachine(url: URL): boolean {
+  return (
+    url.protocol === 'http:' &&
+    (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+  );
 }

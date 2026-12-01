@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DEFAULT_ORGANIZATION_ID } from '../../../identity/port/index.js';
-import { newId } from '../../domain/ids.js';
+import {
+  GatewayConnectionExistsError,
+  InvalidGatewayCredentialsError,
+} from '../../domain/errors.js';
 import { organizationScope } from '../../domain/value-objects/organization-scope.js';
-import { CredentialCipher } from '../../domain/services/credential-cipher.js';
-import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
+import { ManageGatewayConnections } from './manage-gateway-connections.js';
 
 export interface EnvStripeAccount {
   readonly secretKey: string;
@@ -11,40 +13,48 @@ export interface EnvStripeAccount {
   readonly publishableKey: string;
 }
 
-export type ImportEnvStripeResult = 'created' | 'exists' | 'not-configured';
+/**
+ * `invalid`: the account does not pass the Live Stripe credential schema
+ * (a `sk_test_`/`rk_test_` key belongs to a Test Gateway Connection).
+ */
+export type ImportEnvStripeResult =
+  'created' | 'exists' | 'not-configured' | 'invalid';
 
 /**
  * One-off migration step: copies the env-configured Stripe account into the
- * default Organization's Stripe Gateway Connection, encrypted. Never replaces
- * an existing connection.
+ * default Organization's Live Stripe Gateway Connection, encrypted (the env
+ * account predates Modes, so it is Live). It goes through the same checks as
+ * a connection an Organization Admin makes, so Stripe test keys are refused.
+ * Never replaces an existing connection.
  */
 @Injectable()
 export class ImportEnvStripeAccount {
   constructor(
-    @Inject(TransactionRunner) private readonly runner: TransactionRunner,
-    @Inject(CredentialCipher) private readonly cipher: CredentialCipher,
+    @Inject(ManageGatewayConnections)
+    private readonly connections: ManageGatewayConnections,
   ) {}
 
   async execute(
     account: EnvStripeAccount | undefined,
   ): Promise<ImportEnvStripeResult> {
     if (!account) return 'not-configured';
-    const repo = this.runner.repositories.gatewayConnections;
-    const scope = organizationScope(DEFAULT_ORGANIZATION_ID);
-    if (await repo.findByGateway(scope, 'stripe')) return 'exists';
-    const sealed = this.cipher.encrypt(
-      JSON.stringify({
-        secretKey: account.secretKey,
-        webhookSecret: account.webhookSecret,
-        publishableKey: account.publishableKey,
-      }),
-    );
-    await repo.create(scope, {
-      id: newId(),
-      gatewayId: 'stripe',
-      credentialsCiphertext: sealed.ciphertext,
-      credentialsKeyId: sealed.keyId,
-    });
-    return 'created';
+    try {
+      await this.connections.create(
+        organizationScope(DEFAULT_ORGANIZATION_ID, 'LIVE'),
+        {
+          gatewayId: 'stripe',
+          credentials: {
+            secretKey: account.secretKey,
+            webhookSecret: account.webhookSecret,
+            publishableKey: account.publishableKey,
+          },
+        },
+      );
+      return 'created';
+    } catch (error) {
+      if (error instanceof GatewayConnectionExistsError) return 'exists';
+      if (error instanceof InvalidGatewayCredentialsError) return 'invalid';
+      throw error;
+    }
   }
 }

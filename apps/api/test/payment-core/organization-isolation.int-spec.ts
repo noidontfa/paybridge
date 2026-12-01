@@ -21,6 +21,7 @@ import {
 } from '../setup/organizations.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { createUser } from '../setup/users.js';
+import type { Mode } from '../../src/common/organization-scope.js';
 
 // Ticket 02 (ADR 0006): nothing in one Organization is visible from another.
 // The tests act as Organization A (the default one) or B by changing what the
@@ -32,6 +33,7 @@ const OPENED = new Date('2026-05-01T10:00:00.000Z');
 const prisma = createTestPrismaClient();
 const clock = new FakeClock(new Date(OPENED.getTime() + 73 * HOUR));
 let actingAs = DEFAULT_ORGANIZATION_ID;
+let actingIn: Mode = 'LIVE';
 /** A real Operator per Organization: sensitive writes re-read the User. */
 const operators: Record<string, string> = {};
 let app: INestApplication;
@@ -56,6 +58,7 @@ beforeAll(async () => {
       // Like the real resolver: only operator routes have a User.
       resolve: (req: { path: string }) => ({
         organizationId: actingAs,
+        mode: actingIn,
         user: req.path.startsWith('/internal/')
           ? {
               id: operators[actingAs]!,
@@ -80,6 +83,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   actingAs = DEFAULT_ORGANIZATION_ID;
+  actingIn = 'LIVE';
   await resetDatabase(prisma);
   await ensureOtherOrganization(prisma);
 });
@@ -361,5 +365,67 @@ describe('the Organization scope', () => {
         ),
       ).not.toContain('shared-ref');
     }
+  });
+});
+
+// ADR 0011: the same isolation holds between the two Modes of one
+// Organization. The principal's Mode decides; here the stub sets it.
+describe('in Test Mode, a Live row of the same Organization', () => {
+  const inTest = () => {
+    actingIn = 'TEST';
+  };
+
+  it('is not found, not listed and cannot be changed', async () => {
+    const a = await givenOrganizationAData();
+    inTest();
+
+    await http().get(`/api/payments/${a.paymentId}`).expect(404);
+    await http().get(`/internal/payments/${a.paymentId}`).expect(404);
+    await http().post(`/api/payments/${a.paymentId}/cancel`).expect(404);
+    await http().get(`/internal/callbacks/${a.callbackId}`).expect(404);
+    await http().get(`/internal/payment-events/${a.eventId}`).expect(404);
+    for (const path of [
+      '/internal/payments',
+      '/internal/reviews',
+      '/internal/callbacks',
+      '/internal/payment-events',
+      '/internal/status-transitions',
+    ]) {
+      const res = await http().get(path).expect(200);
+      expect(res.body.items, path).toEqual([]);
+    }
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { id: a.paymentId },
+    });
+    expect(payment.status).toBe('PENDING');
+  });
+
+  it('does not block the same Upstream Reference, and the Test Payment stays out of Live', async () => {
+    await givenOrganizationAData();
+    inTest();
+
+    const created = await http()
+      .post('/api/payments')
+      .send({
+        amount: '5000',
+        currency: 'VND',
+        upstreamReference: 'shared-ref',
+      })
+      .expect(201);
+    const testPayment = await prisma.payment.findUniqueOrThrow({
+      where: { id: created.body.id as string },
+    });
+    expect(testPayment.mode).toBe('TEST');
+    await http().get(`/api/payments/${testPayment.id}`).expect(200);
+
+    actingIn = 'LIVE';
+    await http().get(`/api/payments/${testPayment.id}`).expect(404);
+    expect(
+      (
+        (await http().get('/internal/payments').expect(200)).body.items as {
+          id: string;
+        }[]
+      ).map((p) => p.id),
+    ).not.toContain(testPayment.id);
   });
 });

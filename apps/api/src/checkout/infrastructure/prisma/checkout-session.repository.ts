@@ -1,5 +1,4 @@
 import type { CheckoutSession as CheckoutSessionRow } from '../../../generated/prisma/client.js';
-import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
 import {
   CheckoutSessionRepository,
   type CheckoutReturnContext,
@@ -7,6 +6,11 @@ import {
   type CheckoutSessionKey,
 } from '../../domain/repositories/checkout-session.repository.js';
 import type { DbContext } from './db.js';
+import {
+  requireParentInScope,
+  scopeData,
+  type OrganizationScope,
+} from '../../../payment-core/port/organization-scope.js';
 
 function toSession(row: CheckoutSessionRow): CheckoutSession {
   return {
@@ -37,11 +41,16 @@ export class PrismaCheckoutSessionRepository extends CheckoutSessionRepository {
     scope: OrganizationScope,
     session: CheckoutSession,
   ): Promise<void> {
+    const plan = await this.ctx.db.pricingPlan.findFirst({
+      where: { id: session.pricingPlanId, ...scopeData(scope) },
+      select: { id: true },
+    });
+    requireParentInScope(plan, 'checkout session', 'Pricing Plan');
     const { returnContext, ...columns } = session;
     await this.ctx.db.checkoutSession.create({
       data: {
         ...columns,
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         returnHostPageUrl: returnContext?.hostPageUrl ?? null,
         returnSuccessUrl: returnContext?.successUrl ?? null,
         returnCancelUrl: returnContext?.cancelUrl ?? null,
@@ -55,7 +64,7 @@ export class PrismaCheckoutSessionRepository extends CheckoutSessionRepository {
     context: CheckoutReturnContext,
   ): Promise<void> {
     await this.ctx.db.checkoutSession.updateMany({
-      where: { organizationId: scope.organizationId, paymentId },
+      where: { ...scopeData(scope), paymentId },
       data: {
         returnHostPageUrl: context.hostPageUrl,
         returnSuccessUrl: context.successUrl,
@@ -70,7 +79,7 @@ export class PrismaCheckoutSessionRepository extends CheckoutSessionRepository {
   ): Promise<CheckoutSession | null> {
     const row = await this.ctx.db.checkoutSession.findFirst({
       where: {
-        organizationId: scope.organizationId,
+        ...scopeData(scope),
         sessionTokenHash: key.sessionTokenHash,
         pricingPlanId: key.pricingPlanId,
         customerReference: key.customerReference,
@@ -86,7 +95,7 @@ export class PrismaCheckoutSessionRepository extends CheckoutSessionRepository {
     paymentId: string,
   ): Promise<CheckoutSession | null> {
     const row = await this.ctx.db.checkoutSession.findFirst({
-      where: { organizationId: scope.organizationId, paymentId },
+      where: { ...scopeData(scope), paymentId },
     });
     return row ? toSession(row) : null;
   }

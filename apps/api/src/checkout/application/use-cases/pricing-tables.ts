@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CheckoutPayments } from '../../../payment-core/port/payments.js';
-import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
+import {
+  organizationScope,
+  type OrganizationScope,
+} from '../../../payment-core/port/organization-scope.js';
 import type {
   PricingPlan,
   Actor,
@@ -217,7 +220,13 @@ export class ShowPricingTable {
     const table = UUID.test(id)
       ? await repos.pricingTables.findById(scope, id)
       : null;
-    if (!table) throw new CheckoutUnavailableError('PRICING_TABLE_NOT_FOUND');
+    if (!table) {
+      throw new CheckoutUnavailableError(
+        UUID.test(id) && (await this.inOtherMode(scope, id))
+          ? 'PRICING_TABLE_MODE_MISMATCH'
+          : 'PRICING_TABLE_NOT_FOUND',
+      );
+    }
     const enabled = await this.payments.enabledGatewayIds(scope);
     const cards: PricingTableCard[] = [];
     for (const planId of table.planIds) {
@@ -233,5 +242,20 @@ export class ShowPricingTable {
       buttonText: table.buttonText,
       cards,
     };
+  }
+
+  /** Whether the key's Organization has this Pricing Table in the other Mode. */
+  private async inOtherMode(
+    scope: OrganizationScope,
+    id: string,
+  ): Promise<boolean> {
+    const other = organizationScope(
+      scope.organizationId,
+      scope.mode === 'LIVE' ? 'TEST' : 'LIVE',
+    );
+    return (
+      (await this.runner.repositories.pricingTables.findById(other, id)) !==
+      null
+    );
   }
 }
