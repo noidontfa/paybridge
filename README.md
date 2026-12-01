@@ -28,6 +28,7 @@ apps/
       hooks/                shared React hooks
       mocks/                MSW mock API and seed data
       test/                 unit-test helpers
+  sample-shop/              reference shop on :5175: the snippet + a Webhook receiver (@paybridge/sample-shop)
 packages/
   typescript-config/        shared tsconfig presets
 docker-compose.yml          PostgreSQL 18 + Redis 7 for local development
