@@ -33,6 +33,11 @@ export interface HandlerOptions {
   /** Where the API is, or the BFF prefix (with a wildcard origin) for a screen test. */
   baseUrl: string;
   store: MockStore;
+  /**
+   * Set when `store` is the Test store: where "Copy to Live" writes. Without
+   * it the store is Live, and copying to Live is refused as the API does.
+   */
+  liveStore?: MockStore;
 }
 
 /** The API's error envelope (apps/api AllExceptionsFilter). */
@@ -75,7 +80,7 @@ export interface ModeHandlerOptions {
 export function createModeHandlers({ baseUrl, stores }: ModeHandlerOptions): HttpHandler[] {
   const perMode: Record<Mode, HttpHandler[]> = {
     live: createHandlers({ baseUrl, store: stores.live }),
-    test: createHandlers({ baseUrl, store: stores.test }),
+    test: createHandlers({ baseUrl, store: stores.test, liveStore: stores.live }),
   };
   const base = baseUrl.replace(/\/$/, '');
   return [
@@ -88,7 +93,7 @@ export function createModeHandlers({ baseUrl, stores }: ModeHandlerOptions): Htt
   ];
 }
 
-export function createHandlers({ baseUrl, store }: HandlerOptions): HttpHandler[] {
+export function createHandlers({ baseUrl, store, liveStore }: HandlerOptions): HttpHandler[] {
   const base = baseUrl.replace(/\/$/, '');
   return [
     ...paymentsListHandlers(base, store, (request, message) =>
@@ -115,8 +120,8 @@ export function createHandlers({ baseUrl, store }: HandlerOptions): HttpHandler[
     ),
     ...platformHandlers(base, store, (request, init) => apiError(request, init, store.now)),
     ...apiKeysHandlers(base, store, (request, init) => apiError(request, init, store.now)),
-    ...pricingPlansHandlers(base, store, (request, init) => apiError(request, init, store.now)),
-    ...pricingTablesHandlers(base, store, (request, init) => apiError(request, init, store.now)),
+    ...pricingPlansHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore),
+    ...pricingTablesHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore),
     ...publishableKeysHandlers(base, store, (request, init) => apiError(request, init, store.now)),
     ...usersHandlers(base, store, (request, init) => apiError(request, init, store.now)),
     ...invitationsHandlers(base, store, (request, init) => apiError(request, init, store.now)),

@@ -11,6 +11,45 @@ type ErrorInit = { status: number; error: string; code: string; message: string;
 
 const MOCK_EDITOR: PricingPlan['updatedBy'] = { userId: 'dana', role: 'ORGANIZATION_ADMIN', name: 'Dana Admin', label: null };
 
+/** PayBridge's Test Gateway (Test Mode only): a Live copy leaves it out. */
+const TEST_GATEWAY_ID = 'test';
+
+/** Per Live store, which Live Pricing Plan was copied from which Test one (the API's `copied_from_id`). */
+const liveCopies = new WeakMap<MockStore, Map<string, string>>();
+
+/** A new Live Pricing Plan with a Test one's terms, as "Copy to Live" makes it. */
+export function copyPricingPlanToLive(live: MockStore, plan: PricingPlan): PricingPlan {
+  const now = live.clock().toISOString();
+  const copy: PricingPlan = {
+    ...structuredClone(plan),
+    id: `plan-${live.pricingPlans.length + 1}-${Date.now().toString(36)}`,
+    allowedGatewayIds: plan.allowedGatewayIds.filter((id) => id !== TEST_GATEWAY_ID),
+    status: 'ACTIVE',
+    updatedBy: MOCK_EDITOR,
+    createdAt: now,
+    updatedAt: now,
+  };
+  live.pricingPlans.push(copy);
+  const copies = liveCopies.get(live) ?? new Map<string, string>();
+  copies.set(plan.id, copy.id);
+  liveCopies.set(live, copies);
+  return copy;
+}
+
+/** The Live copy of a Test Pricing Plan that still exists, if any. */
+export function liveCopyOf(live: MockStore, testPlanId: string): PricingPlan | undefined {
+  const id = liveCopies.get(live)?.get(testPlanId);
+  return id === undefined ? undefined : live.pricingPlans.find((p) => p.id === id);
+}
+
+/** The API's answer to "Copy to Live" outside Test Mode. */
+export const COPY_NEEDS_TEST_MODE = {
+  status: 400,
+  error: 'Bad Request',
+  code: 'COPY_TO_LIVE_NEEDS_TEST_MODE',
+  message: 'Only a Test Pricing Plan or Pricing Table can be copied to Live',
+};
+
 /** The seeded Pricing Plans: a few active ones and an archived one. */
 export function seedPricingPlans(store: MockStore): void {
   const at = (daysAgo: number) => new Date(store.now.getTime() - daysAgo * 86_400_000).toISOString();
@@ -94,6 +133,8 @@ export function pricingPlansHandlers(
   base: string,
   store: MockStore,
   error: (request: Request, init: ErrorInit) => Response,
+  /** Set when `store` is the Test store. */
+  live?: MockStore,
 ): HttpHandler[] {
   const path = `${base}/internal/pricing-plans`;
   const notFound = (request: Request) =>
@@ -140,6 +181,12 @@ export function pricingPlansHandlers(
       };
       store.pricingPlans.push(created);
       return HttpResponse.json(created, { status: 201 });
+    }),
+    http.post(`${path}/:id/copy-to-live`, ({ request, params }) => {
+      if (!live) return error(request, COPY_NEEDS_TEST_MODE);
+      const plan = find(params.id);
+      if (!plan) return notFound(request);
+      return HttpResponse.json(copyPricingPlanToLive(live, plan), { status: 201 });
     }),
     http.post(`${path}/:id/archive`, ({ request, params }) => setStatus(request, params.id, 'ARCHIVED')),
     http.post(`${path}/:id/restore`, ({ request, params }) => setStatus(request, params.id, 'ACTIVE')),

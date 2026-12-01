@@ -98,6 +98,11 @@ export function restorePricingPlan(id: string) {
   return request(`${one(id)}/restore`, pricingPlanDetailSchema, { method: 'POST', body: {} });
 }
 
+/** Copies a Test Pricing Plan into Live (Test Mode only); answers with the new Live Pricing Plan. */
+export function copyPricingPlanToLive(id: string) {
+  return request(`${one(id)}/copy-to-live`, pricingPlanSchema, { method: 'POST', body: {} });
+}
+
 export function deletePricingPlan(id: string) {
   return request(one(id), z.object({ deleted: z.boolean() }), { method: 'DELETE' });
 }

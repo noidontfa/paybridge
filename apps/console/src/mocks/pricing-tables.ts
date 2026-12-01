@@ -4,6 +4,7 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { PRICING_TABLE_LIMITS, type PricingTable, type PricingTableInput } from '@/features/pricing-tables/api';
+import { COPY_NEEDS_TEST_MODE, copyPricingPlanToLive, liveCopyOf } from './pricing-plans';
 import type { MockStore } from './store';
 
 type ErrorInit = { status: number; error: string; code: string; message: string; details?: unknown };
@@ -68,6 +69,8 @@ export function pricingTablesHandlers(
   base: string,
   store: MockStore,
   error: (request: Request, init: ErrorInit) => Response,
+  /** Set when `store` is the Test store. */
+  live?: MockStore,
 ): HttpHandler[] {
   const path = `${base}/internal/pricing-tables`;
   const notFound = (request: Request) =>
@@ -113,6 +116,30 @@ export function pricingTablesHandlers(
       };
       store.pricingTables.push(created);
       return HttpResponse.json(created, { status: 201 });
+    }),
+    http.post(`${path}/:id/copy-to-live`, ({ request, params }) => {
+      if (!live) return error(request, COPY_NEEDS_TEST_MODE);
+      const table = find(params.id);
+      if (!table) return notFound(request);
+      const liveIdOf = (planId: string) => {
+        const existing = liveCopyOf(live, planId);
+        if (existing) return existing.id;
+        const plan = store.pricingPlans.find((p) => p.id === planId);
+        return plan ? copyPricingPlanToLive(live, plan).id : planId;
+      };
+      const planIds = table.planIds.map(liveIdOf);
+      const now = live.clock().toISOString();
+      const copy: PricingTable = {
+        ...structuredClone(table),
+        id: `table-${live.pricingTables.length + 1}-${Date.now().toString(36)}`,
+        planIds,
+        recommendedPlanId: table.recommendedPlanId === null ? null : planIds[table.planIds.indexOf(table.recommendedPlanId)]!,
+        updatedBy: MOCK_EDITOR,
+        createdAt: now,
+        updatedAt: now,
+      };
+      live.pricingTables.push(copy);
+      return HttpResponse.json(copy, { status: 201 });
     }),
     http.post(`${path}/:id`, async ({ request, params }) => {
       const table = find(params.id);
