@@ -4,9 +4,9 @@
 
 **Blocked by:** 02, 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The seed's Payments, Reviews, keys, Webhook Endpoints, Pricing Plans and Pricing Tables are created in Test Mode, using the Test Gateway and Stripe test credentials.
-- [ ] The seed prints the Test API Key and Test Publishable Key it created.
-- [ ] Any docs or README steps that use seeded keys are updated.
-- [ ] The seed runs cleanly on an empty database and is covered by its existing test.
+- [x] The seed's Payments, Reviews, keys, Webhook Endpoints, Pricing Plans and Pricing Tables are created in Test Mode, using the Test Gateway and Stripe test credentials.
+- [x] The seed prints the Test API Key and Test Publishable Key it created.
+- [x] Any docs or README steps that use seeded keys are updated.
+- [x] The seed runs cleanly on an empty database and is covered by its existing test.

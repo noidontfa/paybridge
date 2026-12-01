@@ -62,7 +62,7 @@ pnpm dev                # generates the Prisma client, then starts the API with 
 | `pnpm test:int`                    | Vitest integration tests on real PostgreSQL     |
 | `pnpm db:migrate`                  | `prisma migrate dev` (create + apply migration) |
 | `pnpm db:deploy`                   | `prisma migrate deploy` (CI / production)       |
-| `pnpm db:seed`                     | Seed demo data for the Console (`--bulk N`, `--force`; `SEED-` rows only) |
+| `pnpm db:seed`                     | Seed demo data in Test Mode (`--bulk N`, `--force`; `SEED-` rows only) |
 | `pnpm db:studio`                   | Prisma Studio                                   |
 | `pnpm docker:up` / `down` / `logs` | Manage PostgreSQL and Redis                     |
 
@@ -125,6 +125,12 @@ pnpm db:seed                                # 22 Payments, Callbacks, Events (`-
 pnpm --filter @paybridge/api dev            # API on :9999
 pnpm --filter @paybridge/console dev        # Console on :8888
 ```
+
+- **The seed is in Test Mode** (ADR 0011): its Payments, Reviews, keys, Webhook Endpoint, Pricing Plans and Pricing
+  Tables belong to Test, at the Test Gateway and at Stripe with test credentials; Live starts empty. The Console opens
+  in Test for an Organization with no Live Payments; otherwise switch with the Mode toggle. The seed prints its Test
+  API Keys (`pb_test_seed_…`, for `Authorization: Bearer …` on the public API) and its Test Publishable Key
+  (`pb_pk_test_seed_…`).
 
 - **Mock mode** (no backend, in-process MSW data): put `CONSOLE_API_MOCKS=true` in `apps/console/.env.local`
   (git-ignored) and restart the Console. Mock mode is refused in a production build.
