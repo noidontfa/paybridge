@@ -184,4 +184,26 @@ describe('importing the env Stripe account', () => {
       'whsec_env',
     ).expect(200);
   });
+
+  it.each(['sk_test_env', 'rk_test_env'])(
+    'refuses an env account whose key %s is a Stripe test key: it is not a Live account',
+    async (secretKey) => {
+      const importer = moduleRef.get(ImportEnvStripeAccount);
+      expect(
+        await importer.execute({
+          secretKey,
+          webhookSecret: 'whsec_env',
+          publishableKey: 'pk_live_env',
+        }),
+      ).toBe('invalid');
+      expect(
+        await prisma.gatewayConnection.count({
+          where: {
+            organizationId: DEFAULT_ORGANIZATION_ID,
+            gatewayId: 'stripe',
+          },
+        }),
+      ).toBe(0);
+    },
+  );
 });
