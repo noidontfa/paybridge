@@ -1,6 +1,7 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { checkoutApi } from '../shared/api.js';
 import { checkoutPageHtml, returnPageHtml } from './html.js';
+import { handleTestGateway, TEST_GATEWAY_PATH } from './test-gateway.js';
 
 export interface CheckoutServerConfig {
   /** Where this app is reached by browsers, e.g. `https://checkout.paybridge.vn`. */
@@ -70,6 +71,17 @@ export function createCheckoutServer(config: CheckoutServerConfig): Server {
 
   return createServer((req, res) => {
     const url = new URL(req.url ?? '/', publicUrl);
+    // The Test Gateway's simulator page (Test Mode only, ADR 0012).
+    const testAttempt = TEST_GATEWAY_PATH.exec(url.pathname);
+    if (testAttempt && ['GET', 'HEAD', 'POST'].includes(req.method ?? '')) {
+      // An Attempt Key needs no decoding; anything encoded is not one.
+      void handleTestGateway(req, res, testAttempt[1]!, {
+        apiUrl: config.internalApiUrl ?? config.apiUrl,
+      }).catch(() => {
+        if (!res.headersSent) send(res, 500, 'text/plain', 'Internal error');
+      });
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return send(res, 405, 'text/plain', 'Method not allowed');
     }
