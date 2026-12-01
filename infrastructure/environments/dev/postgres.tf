@@ -28,7 +28,7 @@ resource "kubernetes_service_v1" "postgres_service" {
       target_port = 5432
     }
 
-    type = "ClusterIP"
+    type = "LoadBalancer"
   }
 }
 

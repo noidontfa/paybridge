@@ -31,7 +31,7 @@ resource "kubernetes_service_v1" "redis_service" {
       target_port = 6379
     }
 
-    type = "ClusterIP"
+    type = "LoadBalancer"
   }
 }
 

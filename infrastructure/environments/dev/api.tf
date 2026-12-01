@@ -114,7 +114,7 @@ resource "kubernetes_service_v1" "api_service" {
       target_port = var.api_port
     }
 
-    type = "ClusterIP"
+    type = "LoadBalancer"
   }
 
 }

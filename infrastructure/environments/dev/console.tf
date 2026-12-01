@@ -89,5 +89,7 @@ resource "kubernetes_service_v1" "console_service" {
       port        = var.console_port
       target_port = 8888
     }
+
+    type = "LoadBalancer"
   }
 }
