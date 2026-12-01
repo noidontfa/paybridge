@@ -4,7 +4,7 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { PRICING_TABLE_LIMITS, type PricingTable, type PricingTableInput } from '@/features/pricing-tables/api';
-import { COPY_NEEDS_TEST_MODE, copyPricingPlanToLive, liveCopyOf } from './pricing-plans';
+import { COPY_NEEDS_TEST_MODE, copyPricingPlanToLive, copyRefusalFor, liveCopyOf } from './pricing-plans';
 import type { MockStore } from './store';
 
 type ErrorInit = { status: number; error: string; code: string; message: string; details?: unknown };
@@ -121,6 +121,12 @@ export function pricingTablesHandlers(
       if (!live) return error(request, COPY_NEEDS_TEST_MODE);
       const table = find(params.id);
       if (!table) return notFound(request);
+      // The API copies all or nothing.
+      for (const planId of table.planIds) {
+        const plan = store.pricingPlans.find((p) => p.id === planId);
+        const refusal = plan && !liveCopyOf(live, planId) ? copyRefusalFor(plan) : null;
+        if (refusal) return error(request, refusal);
+      }
       const liveIdOf = (planId: string) => {
         const existing = liveCopyOf(live, planId);
         if (existing) return existing.id;

@@ -42,6 +42,22 @@ export function liveCopyOf(live: MockStore, testPlanId: string): PricingPlan | u
   return id === undefined ? undefined : live.pricingPlans.find((p) => p.id === id);
 }
 
+/**
+ * The API's answer when a Pricing Plan allows only the Test Gateway: its Live
+ * copy would allow none, which means every gateway, so it is refused.
+ */
+export function copyRefusalFor(plan: PricingPlan): ErrorInit | null {
+  const kept = plan.allowedGatewayIds.filter((id) => id !== TEST_GATEWAY_ID);
+  if (plan.allowedGatewayIds.length === 0 || kept.length > 0) return null;
+  return {
+    status: 409,
+    error: 'Conflict',
+    code: 'COPY_TO_LIVE_NO_LIVE_GATEWAYS',
+    message: `Pricing Plan ${plan.id} allows only PaymentGateways that cannot run in Live; allow a Live PaymentGateway before copying it to Live`,
+    details: { pricingPlanId: plan.id },
+  };
+}
+
 /** The API's answer to "Copy to Live" outside Test Mode. */
 export const COPY_NEEDS_TEST_MODE = {
   status: 400,
@@ -186,6 +202,8 @@ export function pricingPlansHandlers(
       if (!live) return error(request, COPY_NEEDS_TEST_MODE);
       const plan = find(params.id);
       if (!plan) return notFound(request);
+      const refusal = copyRefusalFor(plan);
+      if (refusal) return error(request, refusal);
       return HttpResponse.json(copyPricingPlanToLive(live, plan), { status: 201 });
     }),
     http.post(`${path}/:id/archive`, ({ request, params }) => setStatus(request, params.id, 'ARCHIVED')),

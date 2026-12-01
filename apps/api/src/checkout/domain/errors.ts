@@ -132,6 +132,21 @@ export class CopyToLiveNeedsTestModeError extends CheckoutError {
   }
 }
 
+/**
+ * "Copy to Live" never widens the PaymentGateways a Pricing Plan allows: a
+ * plan whose allowed gateways all run in Test only (the Test Gateway) would
+ * become a Live plan allowing none, which means every gateway.
+ */
+export class CopyToLiveNoLiveGatewaysError extends CheckoutError {
+  readonly code = 'COPY_TO_LIVE_NO_LIVE_GATEWAYS';
+
+  constructor(readonly pricingPlanId: string) {
+    super(
+      `Pricing Plan ${pricingPlanId} allows only PaymentGateways that cannot run in Live; allow a Live PaymentGateway before copying it to Live`,
+    );
+  }
+}
+
 /** A Pricing Plan shown in Pricing Tables must leave them before it is deleted. */
 export class PricingPlanInPricingTablesError extends CheckoutError {
   readonly code = 'PRICING_PLAN_IN_PRICING_TABLES';

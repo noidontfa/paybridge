@@ -67,6 +67,18 @@ describe('Copy to Live on a Pricing Plan', () => {
     expect(live.pricingPlans[0]!.id).not.toBe('plan-pro');
   });
 
+  it('shows why a Pricing Plan that allows only the Test Gateway cannot be copied', async () => {
+    test.pricingPlans.find((p) => p.id === 'plan-pro')!.allowedGatewayIds = ['test'];
+    const user = userEvent.setup();
+    renderIn('test', admin, <PricingPlanEditorScreen id="plan-pro" />);
+
+    const section = await screen.findByRole('region', { name: 'Copy to Live' });
+    await user.click(within(section).getByRole('button', { name: 'Copy to Live' }));
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent(/allows only PaymentGateways that cannot run in Live/);
+    expect(live.pricingPlans).toEqual([]);
+  });
+
   it('is not offered in Live Mode', async () => {
     renderIn('live', admin, <PricingPlanEditorScreen id="plan-pro" />);
     await screen.findByRole('form', { name: 'Pricing Plan' });
@@ -93,6 +105,19 @@ describe('Copy to Live on a Pricing Table', () => {
     expect(live.pricingPlans.map((p) => p.name).sort()).toEqual(['Basic', 'Legacy Starter', 'Pro']);
     const [table] = live.pricingTables;
     expect(table!.planIds).toEqual(['Basic', 'Pro', 'Legacy Starter'].map((name) => live.pricingPlans.find((p) => p.name === name)!.id));
+  });
+
+  it('copies nothing when one of its Pricing Plans allows only the Test Gateway', async () => {
+    test.pricingPlans.find((p) => p.id === 'plan-pro')!.allowedGatewayIds = ['test'];
+    const user = userEvent.setup();
+    renderIn('test', admin, <PricingTableEditorScreen id="table-home" />);
+
+    const section = await screen.findByRole('region', { name: 'Copy to Live' });
+    await user.click(within(section).getByRole('button', { name: 'Copy to Live' }));
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent(/allows only PaymentGateways that cannot run in Live/);
+    expect(live.pricingTables).toEqual([]);
+    expect(live.pricingPlans).toEqual([]);
   });
 
   it('is not offered in Live Mode', async () => {

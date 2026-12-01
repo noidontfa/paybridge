@@ -150,6 +150,31 @@ describe('copying a Test Pricing Plan to Live', () => {
     expect(test.body.allowedGatewayIds).toEqual(['sandbox', 'fake']);
   });
 
+  it('refuses a Pricing Plan whose allowed PaymentGateways all run in Test only', async () => {
+    // An empty list would allow every gateway: the copy would widen it.
+    const id = await createPlan('test', 'Pro', {
+      allowedGatewayIds: ['sandbox'],
+    });
+
+    const res = await admin
+      .post('test', `${PLANS}/${id}/copy-to-live`)
+      .expect(409);
+    expect(res.body).toMatchObject({
+      code: 'COPY_TO_LIVE_NO_LIVE_GATEWAYS',
+      details: { pricingPlanId: id },
+    });
+    expect(res.body.message).toMatch(/cannot run in Live/);
+    expect((await admin.get('live', PLANS).expect(200)).body.items).toEqual([]);
+  });
+
+  it('copies a Pricing Plan that allows every PaymentGateway as it is', async () => {
+    const id = await createPlan('test', 'Pro', { allowedGatewayIds: [] });
+    const res = await admin
+      .post('test', `${PLANS}/${id}/copy-to-live`)
+      .expect(201);
+    expect(res.body.allowedGatewayIds).toEqual([]);
+  });
+
   it('keeps the copy and the original independent', async () => {
     const id = await createPlan('test', 'Pro');
     const copy = (
@@ -213,7 +238,7 @@ describe('copying a Test Pricing Table to Live', () => {
   it('creates a Live Pricing Table showing Live copies of its Pricing Plans', async () => {
     const basic = await createPlan('test', 'Basic');
     const pro = await createPlan('test', 'Pro', {
-      allowedGatewayIds: ['sandbox'],
+      allowedGatewayIds: ['sandbox', 'fake'],
     });
     const id = await createTable('test', [pro, basic], {
       recommendedPlanId: pro,
@@ -235,8 +260,7 @@ describe('copying a Test Pricing Table to Live', () => {
       byName.get('Basic')!.id,
     ]);
     expect(res.body.recommendedPlanId).toBe(byName.get('Pro')!.id);
-    // Only the Test Gateway was allowed: the Live copy allows every gateway.
-    expect(byName.get('Pro')!.allowedGatewayIds).toEqual([]);
+    expect(byName.get('Pro')!.allowedGatewayIds).toEqual(['fake']);
 
     const tables = await admin.get('live', TABLES).expect(200);
     expect(tables.body.items.map((t: { id: string }) => t.id)).toEqual([
@@ -244,6 +268,26 @@ describe('copying a Test Pricing Table to Live', () => {
     ]);
     const test = await admin.get('test', `${TABLES}/${id}`).expect(200);
     expect(test.body.planIds).toEqual([pro, basic]);
+  });
+
+  it('refuses the whole Pricing Table when one of its Pricing Plans has no Live gateway', async () => {
+    const basic = await createPlan('test', 'Basic');
+    const testOnly = await createPlan('test', 'Sandbox', {
+      allowedGatewayIds: ['sandbox'],
+    });
+    const id = await createTable('test', [basic, testOnly]);
+
+    const res = await admin
+      .post('test', `${TABLES}/${id}/copy-to-live`)
+      .expect(409);
+    expect(res.body).toMatchObject({
+      code: 'COPY_TO_LIVE_NO_LIVE_GATEWAYS',
+      details: { pricingPlanId: testOnly },
+    });
+    expect((await admin.get('live', PLANS).expect(200)).body.items).toEqual([]);
+    expect((await admin.get('live', TABLES).expect(200)).body.items).toEqual(
+      [],
+    );
   });
 
   it('reuses a Pricing Plan that already has a Live copy', async () => {
