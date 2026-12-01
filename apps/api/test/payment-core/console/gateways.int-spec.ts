@@ -205,16 +205,20 @@ describe('gateways without Stripe configured', () => {
     expect(detail.callbackCounts.FAILED).toBe(1);
   });
 
-  it('shows both seeded gateways, each with Callback counts', async () => {
+  it('shows the seeded gateways in Test Mode, each with Callback counts', async () => {
     await runSeed({
       databaseUrl: testDatabaseUrl(),
       nodeEnv: 'test',
       now: new Date(),
     });
-    const list = await api.getValid('/internal/gateways', gatewayListSchema);
-    expect(list.items.map((g) => g.id)).toEqual(['fake', 'stripe']);
-    for (const id of ['fake', 'stripe']) {
-      const detail = await api.getValid(
+    // The seed's data is in Test Mode, at Stripe and the Test Gateway.
+    const testMode = api.inMode('TEST');
+    const list = await testMode.getValid('/internal/gateways', gatewayListSchema);
+    expect(list.items.map((g) => g.id)).toEqual(
+      expect.arrayContaining(['stripe', 'test']),
+    );
+    for (const id of ['stripe', 'test']) {
+      const detail = await testMode.getValid(
         `/internal/gateways/${id}`,
         gatewayDetailSchema,
       );

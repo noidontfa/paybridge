@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
+import { SEED_MODE } from './scenarios.js';
 
 // Seed checkout activity (code review P6): Payments the Embedded Checkout
 // started (with their Pricing Plan, Customer Reference, Customer email and
@@ -33,6 +34,8 @@ export interface SeedCheckoutActivityContext {
   readonly webhookEndpointId: string;
   /** The Operator who resent a delivery by hand. */
   readonly operator: SeedActor;
+  /** The Test Gateway's simulator page for an attempt. */
+  readonly simulatorUrl: (attemptKey: string) => string;
 }
 
 export interface SeededCheckoutActivity {
@@ -71,7 +74,7 @@ interface SeedCheckoutPayment {
   readonly createdAgoMin: number;
   readonly expiryMinutes: number;
   readonly status: 'PENDING' | 'SUCCEEDED' | 'EXPIRED';
-  /** The fake gateway's attempt, if the Customer chose one. */
+  /** The Test Gateway's attempt, if the Customer chose one. */
   readonly attempt: 'SUCCEEDED' | 'PENDING' | null;
   /** The Payment Events, with their delivery to the seeded endpoint. */
   readonly events: readonly { readonly type: EventType; readonly afterMin: number; readonly delivery: SeedDelivery }[];
@@ -202,6 +205,7 @@ export async function seedCheckoutActivity(
     await tx.payment.create({
       data: {
         id: paymentId,
+        mode: SEED_MODE,
         organizationId: ctx.organizationId,
         merchantOrderId: upstreamReference,
         amount: spec.plan.amount,
@@ -219,6 +223,7 @@ export async function seedCheckoutActivity(
     const transitions: Prisma.StatusTransitionCreateManyInput[] = [
       {
         id: id(`transition:${spec.key}:create`),
+        mode: SEED_MODE,
         organizationId: ctx.organizationId,
         entityType: 'PAYMENT',
         entityId: paymentId,
@@ -232,6 +237,7 @@ export async function seedCheckoutActivity(
     if (spec.status !== 'PENDING') {
       transitions.push({
         id: id(`transition:${spec.key}:end`),
+        mode: SEED_MODE,
         organizationId: ctx.organizationId,
         entityType: 'PAYMENT',
         entityId: paymentId,
@@ -247,21 +253,33 @@ export async function seedCheckoutActivity(
       await tx.paymentTransaction.create({
         data: {
           id: attemptId,
+          mode: SEED_MODE,
           organizationId: ctx.organizationId,
           paymentId,
-          gatewayId: 'fake',
+          gatewayId: 'test',
           status: spec.attempt,
-          providerRef: `fk_SEED_${spec.key}_A1`,
+          providerRef: `tg_SEED_${spec.key}_A1`,
           nextAction:
             spec.attempt === 'PENDING'
-              ? { type: 'REDIRECT', url: `https://fake-gateway.test/pay/${attemptId}` }
+              ? { type: 'REDIRECT', url: ctx.simulatorUrl(attemptId) }
               : undefined,
           createdAt: at(1),
           updatedAt: at(spec.attempt === 'SUCCEEDED' ? finishedAt : 1),
         },
       });
+      // What the Test Gateway recorded, so it answers re-queries.
+      await tx.testGatewayAttempt.create({
+        data: {
+          attemptKey: attemptId,
+          amount: spec.plan.amount,
+          returnUrl: null,
+          status: spec.attempt,
+          paidAmount: spec.attempt === 'SUCCEEDED' ? spec.plan.amount : null,
+        },
+      });
       transitions.push({
         id: id(`transition:${spec.key}:A1:start`),
+        mode: SEED_MODE,
         organizationId: ctx.organizationId,
         entityType: 'PAYMENT_TRANSACTION',
         entityId: attemptId,
@@ -273,6 +291,7 @@ export async function seedCheckoutActivity(
       });
       transitions.push({
         id: id(`transition:${spec.key}:A1:accepted`),
+        mode: SEED_MODE,
         organizationId: ctx.organizationId,
         entityType: 'PAYMENT_TRANSACTION',
         entityId: attemptId,
@@ -285,6 +304,7 @@ export async function seedCheckoutActivity(
       if (spec.attempt === 'SUCCEEDED') {
         transitions.push({
           id: id(`transition:${spec.key}:A1:end`),
+          mode: SEED_MODE,
           organizationId: ctx.organizationId,
           entityType: 'PAYMENT_TRANSACTION',
           entityId: attemptId,
@@ -301,6 +321,7 @@ export async function seedCheckoutActivity(
     await tx.checkoutSession.create({
       data: {
         id: id(`checkout-session:${spec.key}`),
+        mode: SEED_MODE,
         organizationId: ctx.organizationId,
         sessionTokenHash: createHash('sha256').update(`seed-session:${spec.key}`).digest('hex'),
         pricingPlanId,
@@ -328,6 +349,7 @@ export async function seedCheckoutActivity(
       await tx.outboxEvent.create({
         data: {
           id: eventId,
+          mode: SEED_MODE,
           organizationId: ctx.organizationId,
           eventType: event.type,
           paymentId,
@@ -341,6 +363,7 @@ export async function seedCheckoutActivity(
       await tx.webhookDelivery.create({
         data: {
           id: deliveryId,
+          mode: SEED_MODE,
           organizationId: ctx.organizationId,
           endpointId: ctx.webhookEndpointId,
           eventId,
@@ -363,6 +386,7 @@ export async function seedCheckoutActivity(
           const succeeded = attempt.httpStatus !== null && attempt.httpStatus < 300;
           return {
             id: id(`webhook-delivery-attempt:${spec.key}:${event.type}:${n}`),
+            mode: SEED_MODE,
             organizationId: ctx.organizationId,
             deliveryId,
             attemptedAt: at(attempt.afterMin),

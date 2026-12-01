@@ -76,6 +76,15 @@ const list = (query = '') =>
   api.getValid(`/internal/payment-events${query}`, paymentEventListSchema);
 
 describe('seeded data', () => {
+  // The seed's data is in Test Mode: look at it as the Console does there.
+  let live: ConsoleApp;
+  beforeEach(() => {
+    live = api;
+    api = api.inMode('TEST');
+  });
+  afterEach(() => {
+    api = live;
+  });
   it('lists the seeded Payment Events (six of API Payments, five of checkout Payments): every type, published and unpublished, each with a payload in its detail', async () => {
     await runSeed({
       databaseUrl: testDatabaseUrl(),

@@ -105,7 +105,11 @@ describe('seeded data', () => {
       nodeEnv: 'test',
       now: new Date(),
     });
-    const page = await list('?limit=100');
+    // The seed's data is in Test Mode; Live shows none of it.
+    expect((await list('?limit=100')).items).toHaveLength(0);
+    const page = await api
+      .inMode('TEST')
+      .getValid('/internal/payments?limit=100', paymentListSchema);
     expect(page.items).toHaveLength(22 + 3); // API and checkout Payments
     expect(page.nextCursor).toBeNull();
     expect(new Set(page.items.map((p) => p.status))).toEqual(
@@ -118,7 +122,7 @@ describe('seeded data', () => {
           p.latestTransaction ? [p.latestTransaction.gatewayId] : [],
         ),
       ),
-    ).toEqual(new Set(['stripe', 'fake']));
+    ).toEqual(new Set(['stripe', 'test']));
   });
 });
 

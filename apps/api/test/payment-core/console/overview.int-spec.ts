@@ -81,6 +81,15 @@ const overview = (range: string) =>
   api.getValid(`/internal/overview?range=${range}`, overviewSchema);
 
 describe('seeded data', () => {
+  // The seed's data is in Test Mode: look at it as the Console does there.
+  let live: ConsoleApp;
+  beforeEach(() => {
+    live = api;
+    api = api.inMode('TEST');
+  });
+  afterEach(() => {
+    api = live;
+  });
   it('returns data for every range', async () => {
     await runSeed({
       databaseUrl: testDatabaseUrl(),

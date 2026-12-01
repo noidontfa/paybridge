@@ -10,7 +10,7 @@ import type { Mode } from '../../common/organization-scope.js';
 export const PUBLISHABLE_KEY_PREFIX = 'pb_pk_';
 
 /** A new key's prefix: its Mode is visible (ADR 0011). */
-const PREFIXES: Readonly<Record<Mode, string>> = {
+export const PUBLISHABLE_KEY_PREFIXES: Readonly<Record<Mode, string>> = {
   LIVE: `${PUBLISHABLE_KEY_PREFIX}live_`,
   TEST: `${PUBLISHABLE_KEY_PREFIX}test_`,
 };
@@ -20,7 +20,7 @@ const PREFIXES: Readonly<Record<Mode, string>> = {
  * Organization's checkout without having seen one of its pages.
  */
 export function generatePublishableKey(mode: Mode): string {
-  return `${PREFIXES[mode]}${randomBytes(24).toString('base64url')}`;
+  return `${PUBLISHABLE_KEY_PREFIXES[mode]}${randomBytes(24).toString('base64url')}`;
 }
 
 /**

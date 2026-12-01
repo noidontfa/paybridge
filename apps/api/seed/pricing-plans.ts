@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../src/generated/prisma/client.js';
+import { SEED_MODE } from './scenarios.js';
 
 // Seed Pricing Plans (embedded-checkout ticket 05): a few in the default
 // Organization, one of them archived, and one in Acme Retail. Ids are fixed,
@@ -66,7 +67,7 @@ export const SEED_PRICING_PLANS: readonly SeedPlan[] = [
       { text: 'Priority support', included: true },
     ],
     amount: '299000',
-    allowedGatewayIds: ['fake'],
+    allowedGatewayIds: ['test', 'fake'],
     successUrl: 'https://shop.example/thanks',
     cancelUrl: 'https://shop.example/pricing',
     expiryMinutes: 60,
@@ -95,7 +96,7 @@ export const SEED_PRICING_PLANS: readonly SeedPlan[] = [
       { text: 'Free delivery', included: false },
     ],
     amount: '500000',
-    allowedGatewayIds: ['fake', 'stripe'],
+    allowedGatewayIds: ['test', 'stripe'],
     successUrl: null,
     cancelUrl: null,
     expiryMinutes: 24 * 60,
@@ -112,6 +113,7 @@ export async function seedPricingPlans(
     const editor = ctx.editors[plan.organization];
     const at = new Date(ctx.now - (SEED_PRICING_PLANS.length - i) * DAY);
     const data = {
+      mode: SEED_MODE,
       organizationId: ctx.organizations[plan.organization],
       name: plan.name,
       description: plan.description,

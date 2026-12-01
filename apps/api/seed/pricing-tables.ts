@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../src/generated/prisma/client.js';
+import { SEED_MODE } from './scenarios.js';
 
 // Seed Pricing Tables (embedded-checkout ticket 08): one table in the default
 // Organization with its three seed Pricing Plans (Basic, Pro recommended, and
@@ -34,6 +35,7 @@ export async function seedPricingTables(
   const recommended = ctx.id('pricing-plan:primary-pro');
   const at = new Date(ctx.now);
   const data = {
+    mode: SEED_MODE,
     organizationId: ctx.organizationId,
     name: 'Home page pricing',
     mainColor: '#4f46e5',
@@ -56,6 +58,7 @@ export async function seedPricingTables(
     data: planIds.map((pricingPlanId, position) => ({
       pricingTableId: tableId,
       pricingPlanId,
+      mode: SEED_MODE,
       organizationId: ctx.organizationId,
       position,
       recommended: pricingPlanId === recommended,
