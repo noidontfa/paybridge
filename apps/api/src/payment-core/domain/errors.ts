@@ -281,3 +281,38 @@ export class InvalidGatewayCredentialsError extends InvalidInputError {
     return { problems: this.problems };
   }
 }
+
+// --- Test Gateway (ADR 0012) --------------------------------------------------
+
+/** No Test Mode attempt at the Test Gateway has this Attempt Key. */
+export class TestAttemptNotFoundError extends DomainError {
+  readonly code = 'TEST_ATTEMPT_NOT_FOUND';
+
+  constructor(readonly attemptKey: string) {
+    super(`No Test Gateway attempt ${attemptKey}`);
+  }
+}
+
+/**
+ * The outcome cannot be chosen in the attempt's state: "paid late" needs a
+ * closed attempt, every other outcome an open one.
+ */
+export class TestOutcomeNotAllowedError extends DomainError {
+  readonly code = 'TEST_OUTCOME_NOT_ALLOWED';
+
+  constructor(
+    readonly attemptKey: string,
+    readonly outcome: string,
+    readonly status: string,
+  ) {
+    super(
+      outcome === 'PAID_LATE'
+        ? `Attempt ${attemptKey} is still open (${status}): "paid late" is for a closed attempt`
+        : `Attempt ${attemptKey} is ${status}: only "paid late" can be chosen for a closed attempt`,
+    );
+  }
+
+  override get details() {
+    return { status: this.status };
+  }
+}

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   EmailTakenError,
   InvitationPendingError,
@@ -13,14 +13,14 @@ import {
 import { normalizeEmail } from '../../domain/entities/user.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
 import { IdentityClock } from '../../domain/services/clock.js';
-import {
-  hashInvitationToken,
-  InvitationMailer,
-} from './manage-invitations.js';
+import { OrganizationProvisioner } from '../../domain/services/organization-provisioner.js';
+import { hashInvitationToken, InvitationMailer } from './manage-invitations.js';
 
 /**
  * A Super Admin creates an Organization together with the Invitation for its
  * first Organization Admin, in one transaction: either both exist or neither.
+ * Then the other modules set up what every Organization starts with (its
+ * Test Gateway Connection, ADR 0012).
  */
 @Injectable()
 export class CreateOrganization {
@@ -28,6 +28,9 @@ export class CreateOrganization {
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
     @Inject(InvitationMailer) private readonly mailer: InvitationMailer,
+    @Optional()
+    @Inject(OrganizationProvisioner)
+    private readonly provisioner?: OrganizationProvisioner,
   ) {}
 
   async execute(
@@ -38,7 +41,8 @@ export class CreateOrganization {
     const now = this.clock.now();
     const token = randomBytes(32).toString('base64url');
     const organization = await this.runner.run(async (repos) => {
-      if (await repos.users.findByEmail(email)) throw new EmailTakenError(email);
+      if (await repos.users.findByEmail(email))
+        throw new EmailTakenError(email);
       if ((await repos.invitations.findPendingByEmail(email, now)).length > 0) {
         throw new InvitationPendingError(email);
       }
@@ -57,6 +61,7 @@ export class CreateOrganization {
       });
       return created;
     });
+    await this.provisioner?.provision(organization.id);
     await this.mailer.send(email, token);
     return organization;
   }

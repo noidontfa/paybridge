@@ -105,7 +105,7 @@ export class GatewayManager {
   resolve(gatewayId: string, key: PluginInstanceKey = {}): PaymentGateway {
     const entry = this.registrations.get(gatewayId);
     if (!entry) throw new UnknownGatewayError(gatewayId, this.gatewayIds());
-    if (entry.factory.credentialsSchema && entry.credentials === undefined) {
+    if (takesCredentials(entry) && entry.credentials === undefined) {
       // A gateway that needs credentials has no default instance unless the
       // deployment configured one (the legacy env account).
       throw new UnknownGatewayError(gatewayId, this.gatewayIds());
@@ -158,6 +158,16 @@ export class GatewayManager {
     return factory.credentialsSchema?.(mode);
   }
 
+  /**
+   * Fresh credentials for a new Gateway Connection, when PayBridge generates
+   * them for this gateway (the Test Gateway); undefined otherwise.
+   */
+  generateCredentials(gatewayId: string): unknown {
+    const factory = this.entry(gatewayId)
+      .factory as GatewayPluginFactory<unknown>;
+    return factory.generateCredentials?.();
+  }
+
   private entry(gatewayId: string): GatewayRegistration {
     const entry = this.registrations.get(gatewayId);
     if (!entry) throw new UnknownGatewayError(gatewayId, this.gatewayIds());
@@ -190,7 +200,7 @@ export class GatewayManager {
     return [...this.registrations.entries()]
       .filter(
         ([, entry]) =>
-          !entry.factory.credentialsSchema || entry.credentials !== undefined,
+          !takesCredentials(entry) || entry.credentials !== undefined,
       )
       .map(([id]) => id);
   }
@@ -202,4 +212,11 @@ export class GatewayManager {
   gatewayIds(): string[] {
     return [...this.registrations.keys()];
   }
+}
+
+/** Whether a gateway's instances need credentials, entered or generated. */
+function takesCredentials(entry: GatewayRegistration): boolean {
+  return Boolean(
+    entry.factory.credentialsSchema || entry.factory.generateCredentials,
+  );
 }

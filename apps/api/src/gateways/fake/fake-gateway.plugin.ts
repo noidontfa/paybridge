@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   InvalidCallbackError,
   NORMALIZED_STATUSES,
@@ -16,6 +15,7 @@ import {
 } from '../../payment-core/port/index.js';
 import type { GatewayPluginFactory } from '../../payment-core/port/index.js';
 import { ALL_GATEWAY_MODES } from '../../payment-core/port/gateway-plugin-factory.js';
+import { signBody, verifyBody } from '../shared/hmac-signature.js';
 
 export const FAKE_GATEWAY_ID = 'fake';
 
@@ -218,15 +218,11 @@ export class FakeGatewayPlugin implements PaymentGateway {
   }
 
   private sign(rawBody: Uint8Array): string {
-    return createHmac('sha256', this.secret).update(rawBody).digest('hex');
+    return signBody(this.secret, rawBody);
   }
 
   private verify(rawBody: Uint8Array, signature: string): boolean {
-    const expected = Buffer.from(this.sign(rawBody));
-    const actual = Buffer.from(signature);
-    return (
-      expected.length === actual.length && timingSafeEqual(expected, actual)
-    );
+    return verifyBody(this.secret, rawBody, signature);
   }
 }
 
