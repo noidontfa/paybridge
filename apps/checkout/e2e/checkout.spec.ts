@@ -35,7 +35,7 @@ async function payByQr(payload: string, amount: string): Promise<void> {
   const attemptKey = payload.replace('fake-qr://pay/', '');
   const body = JSON.stringify({ attemptKey, status: 'SUCCEEDED', amount });
   const signature = createHmac('sha256', SEED.fakeSecret).update(body).digest('hex');
-  const res = await fetch(`${API_URL}/api/webhooks/fake-qr`, {
+  const res = await fetch(`${API_URL}/api/webhooks/fake-qr/${SEED.connections.fakeQr}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-fake-signature': signature },
     body,

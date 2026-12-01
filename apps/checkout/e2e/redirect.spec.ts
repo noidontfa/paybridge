@@ -54,7 +54,7 @@ async function leaveForGateway(
 async function gatewayCallback(attemptKey: string, status: 'SUCCEEDED' | 'FAILED', amount: string | null) {
   const body = JSON.stringify({ attemptKey, status, amount });
   const signature = createHmac('sha256', SEED.fakeSecret).update(body).digest('hex');
-  const res = await fetch(`${API_URL}/api/webhooks/fake`, {
+  const res = await fetch(`${API_URL}/api/webhooks/fake/${SEED.connections.fake}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-fake-signature': signature },
     body,
