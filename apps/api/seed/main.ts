@@ -47,6 +47,9 @@ async function main(): Promise<void> {
   console.log(
     `Test Webhook Endpoint: ${result.webhookEndpoint.url} (signing secret ${result.webhookEndpoint.secret}); receive with \`pnpm webhooks:receive\`.`,
   );
+  console.log(
+    `Sample shop Webhook Endpoint: ${result.shopWebhookEndpoint.url} (signing secret ${result.shopWebhookEndpoint.secret}); received by the sample shop (apps/sample-shop).`,
+  );
   for (const k of result.publishableKeys) {
     console.log(
       `Test Publishable Key (${k.label}, ${k.allowedOrigins.join(' ')}): ${k.key}`,

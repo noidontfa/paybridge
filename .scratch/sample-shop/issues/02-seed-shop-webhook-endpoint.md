@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `SEED_SHOP_WEBHOOK_ENDPOINT` (url `http://localhost:5175/webhooks`, fixed `whsec_pb_…` secret) is exported from `apps/api/seed/seed.ts` next to `SEED_WEBHOOK_ENDPOINT`.
-- [ ] The seed upserts it like `seedWebhookEndpoint` does: Test Mode, all `PAYMENT_EVENT_KINDS`, enabled, sealed secret, stable id, reset on re-run.
-- [ ] The existing `:9998` endpoint is unchanged; both endpoints receive every event.
-- [ ] `seed/main.ts` prints the new endpoint and its secret, mentioning the sample shop.
-- [ ] The seed integration test (`apps/api/test/seed/seed.int-spec.ts`) asserts the endpoint exists with that URL, Mode and event kinds, and that re-seeding keeps one row.
-- [ ] Check other places that count seeded Webhook Endpoints or deliveries (e.g. `seed/checkout-activity.ts`, Console e2e) and keep them passing.
+- [x] `SEED_SHOP_WEBHOOK_ENDPOINT` (url `http://localhost:5175/webhooks`, fixed `whsec_pb_…` secret) is exported from `apps/api/seed/seed.ts` next to `SEED_WEBHOOK_ENDPOINT`.
+- [x] The seed upserts it like `seedWebhookEndpoint` does: Test Mode, all `PAYMENT_EVENT_KINDS`, enabled, sealed secret, stable id, reset on re-run.
+- [x] The existing `:9998` endpoint is unchanged; both endpoints receive every event.
+- [x] `seed/main.ts` prints the new endpoint and its secret, mentioning the sample shop.
+- [x] The seed integration test (`apps/api/test/seed/seed.int-spec.ts`) asserts the endpoint exists with that URL, Mode and event kinds, and that re-seeding keeps one row.
+- [x] Check other places that count seeded Webhook Endpoints or deliveries (e.g. `seed/checkout-activity.ts`, Console e2e) and keep them passing.
