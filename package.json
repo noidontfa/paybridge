@@ -22,6 +22,7 @@
     "db:deploy": "pnpm --filter @paybridge/api db:deploy",
     "db:seed": "pnpm --filter @paybridge/api db:seed",
     "db:studio": "pnpm --filter @paybridge/api db:studio",
+    "webhooks:receive": "pnpm --filter @paybridge/api webhooks:receive",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f"
