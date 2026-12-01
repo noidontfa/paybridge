@@ -54,4 +54,6 @@ export const SEED = {
   },
   /** HMAC secret of the fake gateways' callbacks. */
   fakeSecret: 'fake-secret',
+  /** Signing secret of the seed's Webhook Endpoint (http://localhost:9998/webhooks). */
+  webhookSecret: 'whsec_pb_seed_default_00000000000000000000000000',
 } as const;

@@ -105,6 +105,7 @@ export function formatAmount(amount: string, currency: string, language: Languag
 const GATEWAY_NAMES: Record<string, string> = {
   fake: 'Fake gateway',
   'fake-qr': 'Fake QR',
+  test: 'Test Gateway',
   stripe: 'Card (Stripe)',
   vnpay: 'VNPay',
   zalopay: 'ZaloPay',
