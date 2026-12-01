@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import {
+  MODE_HEADER,
   ORGANIZATION_HEADER,
   type Principal,
 } from '../../../common/principal/principal.js';
@@ -27,10 +28,14 @@ import {
 import { HOST_ORIGIN_HEADER, isCheckoutPath } from './checkout-endpoint.js';
 
 /**
- * The Mode a signed-in User works in. Live until the Console's Mode toggle
- * (ticket 03) sends one.
+ * The Mode a signed-in User works in: the one the Console's Mode toggle sent
+ * in `X-Mode`. A missing or unknown value means Live, never an error, so an
+ * old Console or a typo cannot lock anyone out.
  */
-const USER_MODE = 'LIVE' satisfies Mode;
+function userMode(header: string | string[] | undefined): Mode {
+  const value = typeof header === 'string' ? header.trim().toUpperCase() : '';
+  return value === 'TEST' ? 'TEST' : 'LIVE';
+}
 
 interface RequestLike {
   readonly path?: string;
@@ -95,8 +100,11 @@ export class HttpPrincipalResolver extends PrincipalResolver {
     }
 
     const header = req.headers.authorization;
-    const match = typeof header === 'string' ? /^Bearer (\S+)$/.exec(header) : null;
-    const claims = match ? this.tokens.verify(match[1]!, this.clock.now()) : null;
+    const match =
+      typeof header === 'string' ? /^Bearer (\S+)$/.exec(header) : null;
+    const claims = match
+      ? this.tokens.verify(match[1]!, this.clock.now())
+      : null;
     if (!claims) {
       throw new UnauthorizedException({
         message: 'A valid access token is required',
@@ -108,16 +116,17 @@ export class HttpPrincipalResolver extends PrincipalResolver {
       role: claims.role,
       permissions: claims.permissions,
     };
+    const mode = userMode(req.headers[MODE_HEADER]);
     if (claims.role === 'SUPER_ADMIN') {
       return {
         ...superAdminScope(req.headers[ORGANIZATION_HEADER]),
-        mode: USER_MODE,
+        mode,
         user,
       };
     }
     // Everyone else works in the Organization their token names; a header
-    // naming another one is ignored.
-    return { organizationId: claims.organizationId, mode: USER_MODE, user };
+    // naming another one is ignored. The Mode header is honoured for all.
+    return { organizationId: claims.organizationId, mode, user };
   }
 
   /**

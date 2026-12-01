@@ -26,9 +26,9 @@ let moduleRef: TestingModule;
 const signer = new Stripe('sk_test_signer');
 
 const creds = (n: string) => ({
-  secretKey: `sk_test_${n}`,
+  secretKey: `sk_live_${n}`,
   webhookSecret: `whsec_${n}`,
-  publishableKey: `pk_test_${n}`,
+  publishableKey: `pk_live_${n}`,
 });
 
 beforeAll(async () => {
@@ -74,7 +74,8 @@ function stripeEvent(): string {
     id: `evt_${randomUUID()}`,
     object: 'event',
     type: 'payment_intent.succeeded',
-    livemode: false,
+    // These connections are Live.
+    livemode: true,
     data: {
       object: {
         id: 'pi_1',

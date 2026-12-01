@@ -15,6 +15,7 @@ import {
   type QueryResult,
 } from '../../payment-core/port/index.js';
 import type { GatewayPluginFactory } from '../../payment-core/port/index.js';
+import { ALL_GATEWAY_MODES } from '../../payment-core/port/gateway-plugin-factory.js';
 
 export const FAKE_GATEWAY_ID = 'fake';
 
@@ -261,6 +262,8 @@ export const fakeGatewayFactory: GatewayPluginFactory<
   FakeGatewayOptions | undefined
 > = {
   gatewayId: FAKE_GATEWAY_ID,
+  // A scripted test double: it never reaches a network, in either Mode.
+  modes: ALL_GATEWAY_MODES,
   create: (options) => new FakeGatewayPlugin(options),
 };
 
@@ -272,6 +275,7 @@ export const FAKE_QR_GATEWAY_ID = 'fake-qr';
  */
 export const fakeQrGatewayFactory: GatewayPluginFactory<undefined> = {
   gatewayId: FAKE_QR_GATEWAY_ID,
+  modes: ALL_GATEWAY_MODES,
   create: () =>
     new FakeGatewayPlugin({
       gatewayId: FAKE_QR_GATEWAY_ID,

@@ -7,7 +7,8 @@
  * success with `HttpResponse.json(...)` and failure with `apiError(...)` so
  * every error has the API's envelope.
  */
-import { http, HttpResponse, type HttpHandler } from 'msw';
+import { getResponse, http, HttpResponse, type HttpHandler } from 'msw';
+import { API_DEFAULT_MODE, MODE_HEADER, parseMode, type Mode } from '@/features/mode/utils/mode';
 import { apiKeysHandlers } from './api-keys';
 import { eventsAuditHandlers } from './events-audit';
 import { callbacksHandlers } from './callbacks';
@@ -55,6 +56,36 @@ export function apiError(
     },
     { status: init.status },
   );
+}
+
+/** Records that belong to the Organization or the platform, not to a Mode: always the Live store's. */
+const ORGANIZATION_WIDE_PATHS = ['/internal/users', '/internal/invitations', '/internal/organizations', '/internal/super-admins'];
+
+export interface ModeHandlerOptions {
+  baseUrl: string;
+  /** One store per Mode, as the API keeps one data set per Mode (ADR 0011). */
+  stores: Record<Mode, MockStore>;
+}
+
+/**
+ * The mocked API for mock mode: the same handlers over one store per Mode,
+ * chosen by the BFF's `X-Mode` header like the real API (missing or unknown
+ * means Live).
+ */
+export function createModeHandlers({ baseUrl, stores }: ModeHandlerOptions): HttpHandler[] {
+  const perMode: Record<Mode, HttpHandler[]> = {
+    live: createHandlers({ baseUrl, store: stores.live }),
+    test: createHandlers({ baseUrl, store: stores.test }),
+  };
+  const base = baseUrl.replace(/\/$/, '');
+  return [
+    http.all(`${base}/*`, ({ request }) => {
+      const { pathname } = new URL(request.url);
+      const shared = ORGANIZATION_WIDE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+      const mode = shared ? 'live' : (parseMode(request.headers.get(MODE_HEADER)?.toLowerCase()) ?? API_DEFAULT_MODE);
+      return getResponse(perMode[mode], request);
+    }),
+  ];
 }
 
 export function createHandlers({ baseUrl, store }: HandlerOptions): HttpHandler[] {

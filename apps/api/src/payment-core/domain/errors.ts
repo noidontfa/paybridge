@@ -247,6 +247,23 @@ export class GatewayConnectionUsedError extends DomainError {
   }
 }
 
+/**
+ * The PaymentGateway does not run in this Mode (ADR 0012): a gateway without a
+ * sandbox is Live only, the Test Gateway is Test only.
+ */
+export class GatewayModeNotSupportedError extends InvalidInputError {
+  readonly code = 'GATEWAY_MODE_NOT_SUPPORTED';
+
+  constructor(
+    readonly gatewayId: string,
+    readonly mode: string,
+  ) {
+    super(
+      `Gateway ${JSON.stringify(gatewayId)} cannot be connected in ${mode === 'TEST' ? 'Test' : 'Live'} Mode`,
+    );
+  }
+}
+
 /** The credentials do not fit the gateway (missing, malformed or not allowed). */
 export class InvalidGatewayCredentialsError extends InvalidInputError {
   readonly code = 'INVALID_GATEWAY_CREDENTIALS';

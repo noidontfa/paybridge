@@ -67,6 +67,7 @@ class ReplayStripeGateway extends StripeGatewayPlugin {
   constructor() {
     const http = new ContractHttpClient();
     super({
+      mode: 'test',
       secretKey: 'sk_test_contract',
       publishableKey: 'pk_test_contract',
       webhookSecret: WEBHOOK_SECRET,
