@@ -41,7 +41,29 @@ test('paid: the result page shows the Payment succeeded, the verified Webhook an
   expect(json).not.toContain('pb_test_');
 });
 
-test('declined: no unlock and no payment.succeeded', async ({ page }) => {
+test('paying again for the same Pricing Plan shows the unlock for the second Payment too', async ({ page }) => {
+  // The first test may already have unlocked this plan for demo-user-1: the
+  // grant happens once, but every Payment that succeeded shows it.
+  await payWith(page, 'PAID');
+  await expect(page.getByTestId('unlock')).toHaveText('Plan unlocked for demo-user-1', { timeout: 30_000 });
+
+  const second = await payWith(page, 'PAID');
+  await expect(page.getByTestId('payment-status')).toHaveText('SUCCEEDED');
+  await expect(page.getByTestId('webhook').filter({ hasText: 'payment.succeeded' }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('unlock')).toHaveText('Plan unlocked for demo-user-1');
+  expect(page.url()).toContain(second);
+});
+
+test('declined: no unlock and no payment.succeeded; a forged delivery is listed as refused', async ({ page }) => {
+  // Anyone can post to /webhooks. Without a valid signature, it is refused.
+  const forged = await page.request.post('/webhooks', {
+    headers: { 'paybridge-signature': 't=1,v1=00', 'content-type': 'application/json' },
+    data: JSON.stringify({ id: 'evt_forged', type: 'payment.succeeded', mode: 'test', data: { paymentId: 'x' } }),
+  });
+  expect(forged.status()).toBe(400);
+
   await payWith(page, 'DECLINED');
 
   await expect(page.getByTestId('payment-status')).toHaveText('PENDING');
@@ -51,6 +73,9 @@ test('declined: no unlock and no payment.succeeded', async ({ page }) => {
   });
   await expect(page.getByTestId('webhook').filter({ hasText: 'payment.succeeded' })).toHaveCount(0);
   await expect(page.getByTestId('unlock')).toHaveText('Nothing unlocked');
+  await expect(
+    page.getByTestId('refused').filter({ hasText: 'timestamp outside the five-minute tolerance' }).first(),
+  ).toBeVisible();
 });
 
 test('a missing or unknown paymentId shows a plain message', async ({ page }) => {

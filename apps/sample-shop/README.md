@@ -4,7 +4,7 @@ A small reference shop that integrates the Embedded Checkout, in Test Mode, on `
 
 shop page (the pasted snippet) → pick a Pricing Plan → checkout → pay in the Test Gateway simulator → PayBridge's `/return` page → the shop's `/result` page.
 
-The result page shows the Payment's status as the shop's server read it with its API Key (the source of truth), every Webhook received for the Payment as it arrives, and "Plan unlocked for demo-user-1" only once a verified `payment.succeeded` Webhook arrived.
+The result page shows the Payment's status as the shop's server read it with its API Key (the source of truth), every Webhook received for the Payment as it arrives, "Plan unlocked for demo-user-1" only once a verified `payment.succeeded` Webhook arrived for it, and any deliveries the shop refused. It checks every 2 seconds and stops after 5 minutes (a declined Payment stays open, `PENDING`); reload to check again. ("Unlock" is this sample's word for granting access, not a PayBridge concept.)
 
 TypeScript on plain `node:http`, no framework, so it reads as a copy source.
 
@@ -35,7 +35,7 @@ Neither the redirect nor the callbacks prove anything: anyone can open `/result?
 
 ### 2. Handle Webhooks on your server
 
-- `POST /webhooks` (`src/server.ts`, `src/webhook-inbox.ts`): verifies the `paybridge-signature` header over the raw body (`src/signature.ts`: HMAC-SHA256 of `<t>.<raw body>` with the Webhook Endpoint's signing secret, timestamp within five minutes). A bad signature is answered 400 and nothing in it is trusted. A good one is recorded by event id: deliveries can repeat and arrive in any order, so a repeat is marked duplicate and changes nothing. A verified `payment.succeeded` grants the Pricing Plan to the Customer Reference, once.
+- `POST /webhooks` (`src/server.ts`, `src/webhook-inbox.ts`): verifies the `paybridge-signature` header over the raw body (`src/signature.ts`: HMAC-SHA256 of `<t>.<raw body>` with the Webhook Endpoint's signing secret, timestamp within five minutes). A bad signature, or an event whose `mode` is not `test` (every payload carries its Mode; this shop runs on Test keys), is answered 400, listed under "Refused deliveries" and nothing in it is trusted. A good one is recorded by event id: deliveries can repeat and arrive in any order, so a repeat is marked duplicate and changes nothing. A verified `payment.succeeded` grants the Pricing Plan to the Customer Reference, once; a second Payment for the same plan shows the same grant.
 - `GET /api/result?paymentId=…` (`src/payments-api.ts`): reads the Payment with the API Key (`GET /api/payments/:id`, `Authorization: Bearer pb_test_…`). The API Key stays on the server.
 
 There is no `payment.failed` kind: a declined attempt leaves the Payment open (`PENDING`), and the Customer may try again.
@@ -53,5 +53,5 @@ Storage here is in memory on purpose, to keep the sample short: a restart forget
 
 ## Tests
 
-- `pnpm test`: unit tests of the signature check, the Webhook inbox (duplicates, unlock once and only on a verified `payment.succeeded`) and the configuration.
-- `pnpm --filter @paybridge/checkout build && pnpm test:e2e`: Playwright through the shop, paid and declined, against the real API (its own database `paybridge_e2e_sample_shop`, migrated and seeded; Redis from docker compose; its Webhook worker delivering to the shop on `:5175`) and the built checkout app. Set `PLAYWRIGHT_CHANNEL=chrome` to use the installed Chrome. Port 5175 must be free.
+- `pnpm test`: unit tests of the signature check, the Webhook inbox (duplicates, Mode, unlock once and only on a verified `payment.succeeded`), the routes and the configuration.
+- `pnpm --filter @paybridge/checkout build && pnpm test:e2e`: Playwright through the shop, paid (twice) and declined, plus a forged delivery, against the real API (its own database `paybridge_e2e_sample_shop`, migrated and seeded; Redis from docker compose; its Webhook worker delivering to the shop on `:5175`) and the built checkout app. Set `PLAYWRIGHT_CHANNEL=chrome` to use the installed Chrome. Port 5175 must be free.
