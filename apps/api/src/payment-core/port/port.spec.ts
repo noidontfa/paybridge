@@ -197,8 +197,9 @@ describe('PaymentGateway port', () => {
       'NORMALIZED_STATUSES',
       'OutcomeUnknownError',
       'TEST_GATEWAY_ID',
+      'TestGatewayLedger',
       'isGatewayError',
-      'isSimulatedGateway',
+      'isSettleableGateway',
     ]);
   });
 });

@@ -5,8 +5,11 @@ import {
 } from '../domain/errors.js';
 import type { GatewayConnection } from '../domain/entities/gateway-connection.js';
 import { DEFAULT_ORGANIZATION_ID } from '../../identity/port/index.js';
-import type { OrganizationScope } from '../domain/value-objects/organization-scope.js';
-import { GatewayManager, gatewayModeOf } from './gateway-manager.js';
+import {
+  publicModeOf,
+  type OrganizationScope,
+} from '../domain/value-objects/organization-scope.js';
+import { GatewayManager } from './gateway-manager.js';
 import { CredentialCipher } from '../domain/services/credential-cipher.js';
 import { TransactionRunner } from '../domain/repositories/transaction-runner.js';
 import type { PaymentGateway } from '../port/index.js';
@@ -100,7 +103,7 @@ export class ConnectionPlugins {
         : null;
     return this.gateways.resolveForConnection(connection.gatewayId, {
       id: connection.id,
-      mode: gatewayModeOf(connection.mode),
+      mode: publicModeOf(connection.mode),
       credentialsVersion: connection.credentialsVersion,
       credentials,
     });

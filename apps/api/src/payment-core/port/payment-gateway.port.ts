@@ -40,6 +40,11 @@ export interface PaymentGateway {
 
 export interface GatewayCapabilities {
   readonly supportsCancel: boolean;
+  /**
+   * Whether PayBridge itself decides how an attempt ends (the Test Gateway):
+   * the plugin is then a `SettleableGateway`. Absent means false.
+   */
+  readonly supportsSettle?: boolean;
 }
 
 /** Currencies accepted by the port. Phase 1 is VND only. */

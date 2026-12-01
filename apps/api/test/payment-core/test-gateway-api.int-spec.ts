@@ -10,7 +10,7 @@ import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { RecordingEmailSender } from '../../src/identity/infrastructure/email/recording-email-sender.js';
 import { EmailSender } from '../../src/identity/domain/services/email-sender.js';
 import { newId } from '../../src/payment-core/domain/ids.js';
-import { ProvisionTestGateway } from '../../src/payment-core/application/use-cases/test-gateway.js';
+import { ProvisionTestGateway } from '../../src/payment-core/application/use-cases/provision-test-gateway.js';
 import { OutboxRelay } from '../../src/payment-core/infrastructure/queue/outbox-relay.js';
 import { ManageWebhookEndpoints } from '../../src/webhooks/application/use-cases/webhook-endpoints.js';
 import { PAYMENT_EVENT_KINDS } from '../../src/webhooks/domain/entities/event-kinds.js';

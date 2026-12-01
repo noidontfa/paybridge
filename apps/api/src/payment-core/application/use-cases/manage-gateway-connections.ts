@@ -10,13 +10,14 @@ import {
 import { newId } from '../../domain/ids.js';
 import type { GatewayConnection } from '../../domain/entities/gateway-connection.js';
 import {
+  publicModeOf,
   scopeOfRow,
   type Mode,
   type OrganizationScope,
   type ReadScope,
 } from '../../domain/value-objects/organization-scope.js';
 import { UniqueViolationError } from '../../domain/repositories/repositories.js';
-import { GatewayManager, gatewayModeOf } from '../gateway-manager.js';
+import { GatewayManager } from '../gateway-manager.js';
 import { CredentialCipher } from '../../domain/services/credential-cipher.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
 
@@ -140,7 +141,7 @@ export class ManageGatewayConnections {
     if (!this.gateways.isRegistered(gatewayId)) {
       throw new UnknownGatewayIdError(gatewayId);
     }
-    const mode = gatewayModeOf(scope.mode);
+    const mode = publicModeOf(scope.mode);
     if (!this.gateways.supportsMode(gatewayId, mode)) {
       throw new GatewayModeNotSupportedError(gatewayId, scope.mode);
     }

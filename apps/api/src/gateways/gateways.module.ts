@@ -7,7 +7,11 @@ import {
   resolveStripeConfig,
   type Env,
 } from '../config/env.schema.js';
-import type { GatewayRegistration } from '../payment-core/port/index.js';
+import {
+  TestGatewayLedger,
+  type GatewayRegistration,
+} from '../payment-core/port/index.js';
+import { TestGatewayLedgerModule } from '../payment-core/test-gateway-ledger.module.js';
 import { registration } from '../payment-core/port/gateway-plugin-factory.js';
 import { GATEWAY_PLUGINS } from '../payment-core/port/gateway-plugins.token.js';
 import {
@@ -18,8 +22,6 @@ import {
   StripeGatewayPlugin,
   stripeGatewayFactory,
 } from './stripe/stripe-gateway.plugin.js';
-import { PrismaTestGatewayLedger } from './test/prisma-test-gateway-ledger.js';
-import { TestGatewayLedger } from './test/test-gateway-ledger.js';
 import { testGatewayFactory } from './test/test-gateway.plugin.js';
 
 /**
@@ -43,9 +45,10 @@ export const STRIPE_HTTP_CLIENT = Symbol('STRIPE_HTTP_CLIENT');
  * variant (`fake-qr`) in development only.
  */
 @Module({
+  // Payment Core stores the Test Gateway's records; the plugin gets the port.
+  imports: [TestGatewayLedgerModule],
   providers: [
     { provide: STRIPE_HTTP_CLIENT, useValue: undefined },
-    { provide: TestGatewayLedger, useClass: PrismaTestGatewayLedger },
     {
       provide: GATEWAY_PLUGINS,
       inject: [ConfigService, STRIPE_HTTP_CLIENT, TestGatewayLedger],

@@ -53,7 +53,10 @@ export function databaseClientImporters(
   return sources
     .filter(
       (f) =>
-        MODULES.some((module) => f.path.startsWith(`${module}/`)) &&
+        (MODULES.some((module) => f.path.startsWith(`${module}/`)) ||
+          // Gateway Plugins are stateless adapters: they never read or write
+          // a Core table (table ownership convention, ADR 0010).
+          f.path.startsWith('gateways/')) &&
         !PRISMA_ADAPTER_DIRS.some((dir) => f.path.startsWith(dir)) &&
         importsClient.test(f.text),
     )
@@ -193,6 +196,17 @@ describe('repositories hide the database client', () => {
       'payment-core/application/use-cases/x.ts',
       'payment-core/domain/y.ts',
     ]);
+  });
+
+  it('flags a Gateway Plugin that imports Prisma (plugins never touch Core tables)', () => {
+    expect(
+      databaseClientImporters([
+        {
+          path: 'gateways/some/some-ledger.ts',
+          text: "import { PrismaService } from '../../database/prisma.service.js';",
+        },
+      ]),
+    ).toEqual(['gateways/some/some-ledger.ts']);
   });
 });
 

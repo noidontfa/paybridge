@@ -271,6 +271,8 @@ export async function seedCheckoutActivity(
       await tx.testGatewayAttempt.create({
         data: {
           attemptKey: attemptId,
+          organizationId: ctx.organizationId,
+          mode: SEED_MODE,
           amount: spec.plan.amount,
           returnUrl: null,
           status: spec.attempt,

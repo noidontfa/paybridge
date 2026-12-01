@@ -188,6 +188,9 @@ describe('Organization isolation (static)', () => {
       `${PRISMA_ADAPTER}console-read/payments-read.repository.ts`,
     );
     expect(paths).toContain(
+      `${PRISMA_ADAPTER}test-gateway-attempt.repository.ts`,
+    );
+    expect(paths).toContain(
       'checkout/infrastructure/prisma/pricing-plan.repository.ts',
     );
     expect(paths).toContain(

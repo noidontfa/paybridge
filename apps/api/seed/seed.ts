@@ -606,6 +606,7 @@ async function connectTestGateways(
  * chosen the outcome.
  */
 function testGatewayEntry(
+  organizationId: string,
   attemptId: string,
   status: string,
   amount: string,
@@ -623,6 +624,8 @@ function testGatewayEntry(
       : 'FAILED';
   return {
     attemptKey: attemptId,
+    organizationId,
+    mode: SEED_MODE,
     amount,
     status: ledgerStatus,
     paidAmount: paid ? (review?.providerReportedAmount ?? amount) : null,
@@ -905,7 +908,13 @@ function addPayment(
       updatedAt: new Date(attemptUpdated),
     });
     const entry = atTestGateway
-      ? testGatewayEntry(attemptId, a.status, spec.amount, a.review)
+      ? testGatewayEntry(
+          organizationId,
+          attemptId,
+          a.status,
+          spec.amount,
+          a.review,
+        )
       : null;
     if (entry) rows.testGatewayLedger.push(entry);
   }
@@ -999,7 +1008,7 @@ function addBulkPayment(rows: Rows, now: number, n: number): void {
   const amount = String(10_000 * (1 + (n % 50)));
   const entry =
     gateway === TEST_GATEWAY_ID
-      ? testGatewayEntry(attemptId, status, amount)
+      ? testGatewayEntry(organizationId, attemptId, status, amount)
       : null;
   if (entry) rows.testGatewayLedger.push(entry);
 }

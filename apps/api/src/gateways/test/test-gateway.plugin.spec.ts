@@ -1,9 +1,9 @@
 import {
   GatewayRejectedError,
-  isSimulatedGateway,
+  isSettleableGateway,
   type InitiateInput,
 } from '../../payment-core/port/index.js';
-import { InMemoryTestGatewayLedger } from './test-gateway-ledger.js';
+import { InMemoryTestGatewayLedger } from './in-memory-test-gateway-ledger.js';
 import {
   TestGatewayPlugin,
   testGatewayFactory,
@@ -116,7 +116,7 @@ describe('testGatewayFactory', () => {
 
   it('builds a plugin Core can settle', () => {
     const built = factory.create({ secret: 'x' }, 'test');
-    expect(isSimulatedGateway(built)).toBe(true);
+    expect(isSettleableGateway(built)).toBe(true);
   });
 
   it('verifies only Callbacks signed with its own connection secret', async () => {

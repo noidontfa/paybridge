@@ -36,8 +36,8 @@ import { ReviewResolutionController } from './infrastructure/http/review-resolut
 import { WebhooksController } from './infrastructure/http/webhooks.controller.js';
 import { TestAttemptsController } from './infrastructure/http/test-attempts.controller.js';
 import { TestGatewayController } from './infrastructure/http/test-gateway.controller.js';
+import { ProvisionTestGateway } from './application/use-cases/provision-test-gateway.js';
 import {
-  ProvisionTestGateway,
   SettleTestGatewayAttempt,
   ShowTestGatewayAttempt,
 } from './application/use-cases/test-gateway.js';

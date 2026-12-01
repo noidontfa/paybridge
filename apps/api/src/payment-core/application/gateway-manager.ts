@@ -5,12 +5,6 @@ import type {
   GatewayRegistration,
   PaymentGateway,
 } from '../port/index.js';
-import type { Mode } from '../domain/value-objects/organization-scope.js';
-
-/** The port's name for a Core Mode: `LIVE` → `live`, `TEST` → `test`. */
-export function gatewayModeOf(mode: Mode): GatewayMode {
-  return mode === 'LIVE' ? 'live' : 'test';
-}
 
 /** Identifies one built instance in the Gateway Manager's cache. */
 export interface PluginInstanceKey {

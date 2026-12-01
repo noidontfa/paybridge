@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { OrganizationProvisioner } from '../identity/port/index.js';
-import { ProvisionTestGateway } from './application/use-cases/test-gateway.js';
+import { ProvisionTestGateway } from './application/use-cases/provision-test-gateway.js';
 import { PaymentCoreModule } from './payment-core.module.js';
 
 /**

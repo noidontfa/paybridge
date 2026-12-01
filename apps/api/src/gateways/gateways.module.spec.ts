@@ -9,10 +9,8 @@ import { GatewayManager } from '../payment-core/application/gateway-manager.js';
 import { FakeGatewayPlugin } from './fake/fake-gateway.plugin.js';
 import { GatewaysModule } from './gateways.module.js';
 import { StripeGatewayPlugin } from './stripe/stripe-gateway.plugin.js';
-import {
-  InMemoryTestGatewayLedger,
-  TestGatewayLedger,
-} from './test/test-gateway-ledger.js';
+import { TestGatewayLedger } from '../payment-core/port/index.js';
+import { InMemoryTestGatewayLedger } from './test/in-memory-test-gateway-ledger.js';
 import { TestGatewayPlugin } from './test/test-gateway.plugin.js';
 
 const STRIPE_ENV = {

@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ReadScope } from '../../../domain/value-objects/organization-scope.js';
+import {
+  publicModeOf,
+  type ReadScope,
+} from '../../../domain/value-objects/organization-scope.js';
 import type { GatewayMode } from '../../../port/payment-gateway.port.js';
-import { GatewayManager, gatewayModeOf } from '../../gateway-manager.js';
+import { GatewayManager } from '../../gateway-manager.js';
 import {
   GatewaysReadRepository,
   type CallbackStatus,
@@ -90,9 +93,9 @@ export class GatewaysOverview {
     scope: ReadScope,
     connections: readonly GatewayConnectionRef[],
   ): GatewayMode {
-    if (scope.kind === 'organization') return gatewayModeOf(scope.mode);
+    if (scope.kind === 'organization') return publicModeOf(scope.mode);
     return connections.length === 1
-      ? gatewayModeOf(connections[0]!.mode)
+      ? publicModeOf(connections[0]!.mode)
       : 'live';
   }
 

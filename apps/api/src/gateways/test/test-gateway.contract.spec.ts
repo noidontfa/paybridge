@@ -5,7 +5,7 @@ import {
 } from '../../../test/contract/payment-gateway.contract.js';
 import type { NormalizedStatus } from '../../payment-core/port/index.js';
 import { TestGatewayPlugin } from './test-gateway.plugin.js';
-import { InMemoryTestGatewayLedger } from './test-gateway-ledger.js';
+import { InMemoryTestGatewayLedger } from './in-memory-test-gateway-ledger.js';
 
 const SIMULATOR_URL = 'https://checkout.paybridge.example';
 

@@ -19,15 +19,13 @@ import {
   type NormalizedStatus,
   type QueryInput,
   type QueryResult,
-  type SimulatedGateway,
-  type SimulatedOutcome,
+  type SettleableGateway,
+  type Settlement,
+  type TestGatewayEntry,
+  type TestGatewayLedger,
   type TestGatewayMetadata,
 } from '../../payment-core/port/index.js';
 import { signBody, verifyBody } from '../shared/hmac-signature.js';
-import type {
-  TestGatewayEntry,
-  TestGatewayLedger,
-} from './test-gateway-ledger.js';
 
 const SIGNATURE_HEADER = 'x-test-gateway-signature';
 const SUCCESS_ACK = { httpStatus: 200, body: { ok: true } } as const;
@@ -72,10 +70,13 @@ const callbackBodySchema = z.object({
  * and returns the signed Callback PayBridge then receives through the normal
  * intake. `query` and Refunds answer from the ledger.
  */
-export class TestGatewayPlugin implements SimulatedGateway {
+export class TestGatewayPlugin implements SettleableGateway {
   readonly gatewayId = TEST_GATEWAY_ID;
   readonly mode = 'test' as const;
-  readonly capabilities: GatewayCapabilities = { supportsCancel: true };
+  readonly capabilities: GatewayCapabilities = {
+    supportsCancel: true,
+    supportsSettle: true,
+  };
   readonly callbackHeaders = ['content-type', SIGNATURE_HEADER] as const;
 
   private readonly secret: string;
@@ -162,16 +163,16 @@ export class TestGatewayPlugin implements SimulatedGateway {
     };
   }
 
-  async settle(outcome: SimulatedOutcome): Promise<CallbackInput> {
+  async settle(settlement: Settlement): Promise<CallbackInput> {
     await this.ledger.record({
-      attemptKey: outcome.attemptKey,
-      status: outcome.status,
-      paidAmount: outcome.amount,
+      attemptKey: settlement.attemptKey,
+      status: settlement.status,
+      paidAmount: settlement.amount,
     });
     const body: TestGatewayCallbackBody = {
-      attemptKey: outcome.attemptKey,
-      status: outcome.status,
-      amount: outcome.amount,
+      attemptKey: settlement.attemptKey,
+      status: settlement.status,
+      amount: settlement.amount,
       eventId: randomUUID(),
     };
     const rawBody = new TextEncoder().encode(JSON.stringify(body));
