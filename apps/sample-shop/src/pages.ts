@@ -3,8 +3,8 @@ import type { ShopConfig } from './config.js';
 // Server-rendered HTML. Nothing here may contain the API Key or the Webhook
 // signing secret: everything in a page is readable by anyone.
 
-/** The pretend shopper. A real shop uses its own signed-in user's id. */
-export const SHOPPER = 'demo-user-1';
+/** The pretend Customer's Customer Reference. A real shop uses its own signed-in user's id. */
+export const CUSTOMER_REFERENCE = 'demo-user-1';
 
 const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -31,7 +31,7 @@ function layout(title: string, body: string, script = ''): string {
 ${script}
 </head>
 <body>
-<header><h1><a href="/">Sample shop</a></h1><p>Signed in as ${escape(SHOPPER)}</p></header>
+<header><h1><a href="/">Sample shop</a></h1><p>Signed in as ${escape(CUSTOMER_REFERENCE)}</p></header>
 ${body}
 </body>
 </html>`;
@@ -44,7 +44,7 @@ export function shopPage(config: ShopConfig): string {
     ['src', `${config.checkoutUrl}/v1/paybridge.js`],
     ['data-key', config.publishableKey],
     ['data-table', config.pricingTableId],
-    ['data-customer-ref', SHOPPER],
+    ['data-customer-ref', CUSTOMER_REFERENCE],
     ['data-success-url', resultUrl],
     ['data-cancel-url', resultUrl],
     ['data-on-success', 'onPaid'],
@@ -94,11 +94,15 @@ export function noPaymentPage(): string {
 export function resultPage(paymentId: string): string {
   const script = `<script>
   const PAYMENT_ID = ${JSON.stringify(paymentId).replace(/</g, '\\u003c')};
-  const FINAL = ['SUCCEEDED', 'CANCELLED', 'EXPIRED'];
   // The Webhook that announces each final status. It can arrive after the
   // status is already final (deliveries are asynchronous and may be retried),
   // so polling goes on until it is here, or for a minute at most.
   const FINAL_KIND = { SUCCEEDED: 'payment.succeeded', CANCELLED: 'payment.cancelled', EXPIRED: 'payment.expired' };
+  const FINAL = Object.keys(FINAL_KIND);
+  // A Payment can stay open for a long time (a declined attempt leaves it
+  // PENDING until it expires), so the page stops checking after a while.
+  const GIVE_UP_AFTER_MS = 5 * 60 * 1000;
+  const startedAt = Date.now();
   let finalSince = null;
 
   function cell(text) { const td = document.createElement('td'); td.textContent = text; return td; }
@@ -122,6 +126,14 @@ export function resultPage(paymentId: string): string {
     unlock.textContent = result.unlock ? 'Plan unlocked for ' + result.unlock.customerReference : 'Nothing unlocked';
     unlock.className = result.unlock ? 'unlocked' : 'muted';
     document.getElementById('unlock-plan').textContent = result.unlock ? '(' + result.unlock.pricingPlanName + ')' : '';
+    const refused = document.getElementById('refused');
+    refused.replaceChildren(...result.refused.map((r) => {
+      const tr = document.createElement('tr');
+      tr.dataset.testid = 'refused';
+      tr.append(cell(new Date(r.receivedAt).toLocaleTimeString()), cell(r.reason));
+      return tr;
+    }));
+    document.getElementById('no-refused').hidden = result.refused.length > 0;
   }
 
   function done(result) {
@@ -141,6 +153,11 @@ export function resultPage(paymentId: string): string {
         if (done(result)) { document.getElementById('polling').hidden = true; return; }
       }
     } catch (e) { /* try again on the next tick */ }
+    if (Date.now() - startedAt > GIVE_UP_AFTER_MS) {
+      document.getElementById('polling').textContent =
+        'Stopped checking after 5 minutes. Reload the page to check again.';
+      return;
+    }
     setTimeout(poll, 2000);
   }
   document.addEventListener('DOMContentLoaded', poll);
@@ -163,6 +180,13 @@ export function resultPage(paymentId: string): string {
   <tbody id="webhooks"></tbody>
 </table>
 <p id="no-webhooks" class="muted">None yet.</p>
+<h3>Refused deliveries</h3>
+<p class="muted">Deliveries to this shop whose signature or Mode did not check out, for any Payment. Nothing in them is trusted, so they are not tied to this one.</p>
+<table>
+  <thead><tr><th>Received</th><th>Why refused</th></tr></thead>
+  <tbody id="refused"></tbody>
+</table>
+<p id="no-refused" class="muted">None.</p>
 <p id="polling" class="muted">Checking again every 2 seconds…</p>
 <p><a href="/">Back to the shop</a></p>`,
     script,

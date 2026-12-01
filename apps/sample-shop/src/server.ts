@@ -46,7 +46,10 @@ export function createShopServer(deps: ShopDeps): Server {
       const payment = await paymentOf(url);
       if (!payment) return send(res, 404, 'application/json', JSON.stringify({ error: 'No such Payment' }));
       const { webhooks, unlock } = deps.inbox.forPayment(payment.id);
-      return send(res, 200, 'application/json', JSON.stringify({ payment, webhooks, unlock }));
+      // Refused deliveries belong to no Payment: nothing in them is trusted,
+      // not even the Payment id they name.
+      const refused = deps.inbox.refused();
+      return send(res, 200, 'application/json', JSON.stringify({ payment, webhooks, unlock, refused }));
     }
     send(res, 404, 'text/plain', 'Not found');
   }

@@ -1,16 +1,10 @@
-import { createHmac } from 'node:crypto';
 import { verifySignature } from './signature.js';
-
-// Signatures built by hand from the documented scheme:
-// `paybridge-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`.
+import { signatureHeader as sign } from './test-support/sign.js';
 
 const SECRET = 'whsec_pb_test_secret';
 const BODY = '{"id":"evt_1","type":"payment.succeeded"}';
 const NOW = new Date('2026-12-01T10:00:00Z');
 const T = NOW.getTime() / 1000;
-
-const sign = (secret: string, t: number, body: string) =>
-  `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 
 describe('verifySignature', () => {
   it('accepts a signature made with the secret over the raw body', () => {

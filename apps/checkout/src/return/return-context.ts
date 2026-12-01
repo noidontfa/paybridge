@@ -115,6 +115,16 @@ export interface PlanReturnUrls {
   readonly cancelUrl: string | null;
 }
 
+/** What `forwardTarget` decides from. */
+export interface ForwardInput {
+  readonly outcome: ReturnOutcome;
+  readonly targets: ReturnTargets;
+  readonly plan: PlanReturnUrls;
+  /** The Publishable Key's allowed origins. */
+  readonly allowedOrigins: readonly string[];
+  readonly paymentId: string;
+}
+
 /**
  * Where the Customer goes after the outcome: the snippet's URL, else the
  * Pricing Plan's, else the host page they started from. URLs that came
@@ -124,26 +134,26 @@ export interface PlanReturnUrls {
  * Payment to read (with its API Key: the id itself proves nothing).
  * Null while processing, or when there is nowhere safe to go.
  */
-export function forwardTarget(
-  outcome: ReturnOutcome,
-  context: ReturnTargets,
-  plan: PlanReturnUrls,
-  allowedOrigins: readonly string[],
-  paymentId: string,
-): string | null {
+export function forwardTarget({
+  outcome,
+  targets,
+  plan,
+  allowedOrigins,
+  paymentId,
+}: ForwardInput): string | null {
   if (outcome === 'processing') return null;
   const allowed = (url: string | null | undefined): url is string =>
     isWebUrl(url) && allowedOrigins.includes(new URL(url).origin);
   const [snippetUrl, planUrl] =
     outcome === 'succeeded'
-      ? [context.successUrl, plan.successUrl]
-      : [context.cancelUrl, plan.cancelUrl];
+      ? [targets.successUrl, plan.successUrl]
+      : [targets.cancelUrl, plan.cancelUrl];
   const target = allowed(snippetUrl)
     ? snippetUrl
     : isWebUrl(planUrl)
       ? planUrl
-      : allowed(context.hostPageUrl)
-        ? context.hostPageUrl
+      : allowed(targets.hostPageUrl)
+        ? targets.hostPageUrl
         : null;
   return target && withPaymentId(target, paymentId);
 }
