@@ -34,6 +34,7 @@ import { DomainErrorInterceptor } from './infrastructure/http/domain-error.inter
 import { PaymentsController } from './infrastructure/http/payments.controller.js';
 import { ReviewResolutionController } from './infrastructure/http/review-resolution.controller.js';
 import { WebhooksController } from './infrastructure/http/webhooks.controller.js';
+import { TestAttemptsController } from './infrastructure/http/test-attempts.controller.js';
 import { TestGatewayController } from './infrastructure/http/test-gateway.controller.js';
 import {
   ProvisionTestGateway,
@@ -81,6 +82,7 @@ import {
     GatewayConnectionsController,
     PaymentsController,
     ReviewResolutionController,
+    TestAttemptsController,
     TestGatewayController,
     WebhooksController,
   ],

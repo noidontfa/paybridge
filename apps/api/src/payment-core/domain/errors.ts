@@ -294,6 +294,18 @@ export class TestAttemptNotFoundError extends DomainError {
 }
 
 /**
+ * Settling a Test Gateway attempt through the API needs a Test API Key: a
+ * Live one never touches Test data (ADR 0011).
+ */
+export class TestApiKeyRequiredError extends DomainError {
+  readonly code = 'TEST_API_KEY_REQUIRED';
+
+  constructor() {
+    super('Use a Test API Key to settle a Test Gateway attempt');
+  }
+}
+
+/**
  * The outcome cannot be chosen in the attempt's state: "paid late" needs a
  * closed attempt, every other outcome an open one.
  */
