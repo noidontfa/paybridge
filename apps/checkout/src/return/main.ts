@@ -139,6 +139,7 @@ class ReturnPage {
       returnTargetsOf(this.link, payment.returnContext),
       payment.returnUrls,
       allowedOrigins,
+      this.link.paymentId,
     );
     show(
       h(

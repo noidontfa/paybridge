@@ -135,44 +135,69 @@ describe('where the Customer is sent', () => {
   const plan = { successUrl: 'https://plan.example/thanks', cancelUrl: 'https://plan.example/pricing' };
   const none = { successUrl: null, cancelUrl: null };
   const allowed = [SHOP];
+  const id = link.paymentId;
+  const forward = (
+    outcome: Parameters<typeof forwardTarget>[0],
+    targets: ReturnTargets,
+    planUrls: Parameters<typeof forwardTarget>[2],
+  ) => forwardTarget(outcome, targets, planUrls, allowed, id);
 
-  it('prefers the snippet\'s success URL after a success', () => {
-    expect(forwardTarget('succeeded', context, plan, allowed)).toBe(`${SHOP}/thanks`);
+  it("prefers the snippet's success URL after a success, telling it which Payment", () => {
+    expect(forward('succeeded', context, plan)).toBe(`${SHOP}/thanks?paymentId=${id}`);
   });
 
   it.each(['cancelled', 'expired', 'notCompleted'] as const)(
-    'prefers the snippet\'s cancel URL when %s',
+    "prefers the snippet's cancel URL when %s, telling it which Payment",
     (outcome) => {
-      expect(forwardTarget(outcome, context, plan, allowed)).toBe(`${SHOP}/sorry`);
+      expect(forward(outcome, context, plan)).toBe(`${SHOP}/sorry?paymentId=${id}`);
     },
   );
 
-  it('uses the Pricing Plan\'s URLs when the snippet sets none', () => {
+  it("uses the Pricing Plan's URLs when the snippet sets none", () => {
     const bare = { ...context, successUrl: null, cancelUrl: null };
 
-    expect(forwardTarget('succeeded', bare, plan, allowed)).toBe('https://plan.example/thanks');
-    expect(forwardTarget('cancelled', bare, plan, allowed)).toBe('https://plan.example/pricing');
+    expect(forward('succeeded', bare, plan)).toBe(`https://plan.example/thanks?paymentId=${id}`);
+    expect(forward('cancelled', bare, plan)).toBe(`https://plan.example/pricing?paymentId=${id}`);
   });
 
-  it('falls back to the host page the Customer started from', () => {
+  it('falls back to the host page the Customer started from, keeping its query', () => {
     const bare = { ...context, successUrl: null, cancelUrl: null };
 
-    expect(forwardTarget('succeeded', bare, none, allowed)).toBe(`${SHOP}/pricing?plan=pro`);
-    expect(forwardTarget('expired', bare, none, allowed)).toBe(`${SHOP}/pricing?plan=pro`);
+    expect(forward('succeeded', bare, none)).toBe(`${SHOP}/pricing?plan=pro&paymentId=${id}`);
+    expect(forward('expired', bare, none)).toBe(`${SHOP}/pricing?plan=pro&paymentId=${id}`);
   });
 
-  it('ignores snippet URLs and a host page outside the key\'s allowed origins', () => {
+  it("keeps a target's own query parameters and fragment", () => {
+    const withQuery = { ...context, successUrl: `${SHOP}/thanks?ref=abc&lang=vi#top` };
+    const planWithQuery = { ...plan, cancelUrl: 'https://plan.example/pricing?from=checkout' };
+    const bare = { ...context, cancelUrl: null };
+
+    expect(forward('succeeded', withQuery, plan)).toBe(
+      `${SHOP}/thanks?ref=abc&lang=vi&paymentId=${id}#top`,
+    );
+    expect(forward('cancelled', bare, planWithQuery)).toBe(
+      `https://plan.example/pricing?from=checkout&paymentId=${id}`,
+    );
+  });
+
+  it('replaces a paymentId the target already carries', () => {
+    const stale = { ...context, successUrl: `${SHOP}/thanks?paymentId=someone-else` };
+
+    expect(forward('succeeded', stale, plan)).toBe(`${SHOP}/thanks?paymentId=${id}`);
+  });
+
+  it("ignores snippet URLs and a host page outside the key's allowed origins", () => {
     const forged = {
       ...context,
       successUrl: 'https://evil.example/phish',
       hostPageUrl: 'https://evil.example/',
     };
 
-    expect(forwardTarget('succeeded', forged, plan, allowed)).toBe('https://plan.example/thanks');
-    expect(forwardTarget('succeeded', forged, none, allowed)).toBeNull();
+    expect(forward('succeeded', forged, plan)).toBe(`https://plan.example/thanks?paymentId=${id}`);
+    expect(forward('succeeded', forged, none)).toBeNull();
   });
 
   it('sends nobody anywhere while the Payment is still processing', () => {
-    expect(forwardTarget('processing', context, plan, allowed)).toBeNull();
+    expect(forward('processing', context, plan)).toBeNull();
   });
 });
