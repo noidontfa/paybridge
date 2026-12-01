@@ -34,9 +34,9 @@ export interface Principal {
   readonly organizationId: string | null;
   /**
    * Live or Test (ADR 0011): every Organization-scoped call runs in it. Set by
-   * the identity module from the credential (Live for every principal until
-   * Test keys and the Console Mode toggle exist), never from a request body
-   * or query parameter.
+   * the identity module from the credential (an API or Publishable Key's own
+   * Mode, or for a User the Console's `X-Mode` header), never from a request
+   * body or query parameter.
    */
   readonly mode: Mode;
   /** A Super Admin reading across every Organization. Reads only. */
@@ -52,3 +52,10 @@ export const PRINCIPAL_REQUEST_KEY = 'principal';
 
 /** The header a Super Admin's chosen Organization (or `all`) travels in. */
 export const ORGANIZATION_HEADER = 'x-organization-id';
+
+/**
+ * The Mode a User chose with the Console's Mode toggle (`live` or `test`, any
+ * letter case). Honoured for every User, because a Mode is not a privilege;
+ * missing or anything else means Live.
+ */
+export const MODE_HEADER = 'x-mode';

@@ -18,4 +18,13 @@ describe('page header', () => {
     expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent('Exceptions');
     expect(screen.getByRole('heading', { level: 1, name: 'Exceptions' })).toBeInTheDocument();
   });
+
+  it('carries the Mode toggle on every page', () => {
+    render(
+      <SidebarProvider>
+        <PageHeader title="Exceptions" />
+      </SidebarProvider>,
+    );
+    expect(screen.getByRole('banner')).toContainElement(screen.getByRole('switch', { name: 'Test mode' }));
+  });
 });
