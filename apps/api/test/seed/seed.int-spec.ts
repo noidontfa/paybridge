@@ -656,6 +656,8 @@ describe('seed Publishable Keys', () => {
       (k) => k.organization === 'primary',
     )!;
     expect(primary.allowedOrigins).toContain('http://localhost:5173');
+    // The sample shop (apps/sample-shop) frames the checkout from :5175.
+    expect(primary.allowedOrigins).toContain('http://localhost:5175');
   });
 });
 
@@ -766,7 +768,7 @@ describe('seed command line', () => {
       /^Test API Key \(Seed: default Organization\): pb_test_seed_default_\w+$/m,
     );
     expect(result.stdout).toMatch(
-      /^Test Publishable Key \(Seed: local host page, http:\/\/localhost:5173\): pb_pk_test_seed_default_\w+$/m,
+      /^Test Publishable Key \(Seed: local host page, http:\/\/localhost:5173 http:\/\/localhost:5175\): pb_pk_test_seed_default_\w+$/m,
     );
   });
 });

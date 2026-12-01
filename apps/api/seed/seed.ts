@@ -268,7 +268,10 @@ export const SEED_PUBLISHABLE_KEYS: readonly SeedPublishableKey[] = [
     label: 'Seed: local host page',
     key: `${PUBLISHABLE_KEY_PREFIXES[SEED_MODE]}seed_default_000000000000000000000000`,
     organization: 'primary',
-    allowedOrigins: ['http://localhost:5173'],
+    // :5175 is the sample shop (apps/sample-shop). A Test key's API calls
+    // are accepted from any localhost port, but the checkout page may be
+    // framed only by the origins listed here.
+    allowedOrigins: ['http://localhost:5173', 'http://localhost:5175'],
   },
 ];
 
