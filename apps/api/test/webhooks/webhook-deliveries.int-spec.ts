@@ -11,6 +11,8 @@ import { Test } from '@nestjs/testing';
 import { v7 } from 'uuid';
 import type { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
+import type { Mode } from '../../src/common/organization-scope.js';
+import { MODE_HEADER } from '../../src/common/principal/principal.js';
 import type { UserRole } from '../../src/identity/domain/entities/user.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { apiErrorBodySchema } from '../contract/console/schemas.js';
@@ -114,10 +116,12 @@ async function getValid<S extends z.ZodType>(
 async function registerEndpoint(
   organizationId = DEFAULT_ORGANIZATION_ID,
   path = '/hook',
+  mode: Mode = 'LIVE',
 ): Promise<{ id: string; url: string; secret: string }> {
   const admin = await as('ORGANIZATION_ADMIN', organizationId);
   const res = await admin
     .post('/internal/webhook-endpoints')
+    .set(MODE_HEADER, mode.toLowerCase())
     .send({ url: `${receiverUrl}${path}`, eventKinds: ['payment.succeeded'] })
     .expect(201);
   return res.body as { id: string; url: string; secret: string };
@@ -139,6 +143,7 @@ interface AttemptFixture {
 async function storeDelivery(fixture: {
   endpointId: string;
   organizationId?: string;
+  mode?: Mode;
   createdAt: string;
   eventKind?: string;
   paymentId?: string | null;
@@ -146,6 +151,7 @@ async function storeDelivery(fixture: {
   attempts?: AttemptFixture[];
 }): Promise<{ id: string; eventId: string }> {
   const organizationId = fixture.organizationId ?? DEFAULT_ORGANIZATION_ID;
+  const mode = fixture.mode ?? 'LIVE';
   const id = v7();
   const eventId = v7();
   const paymentId = fixture.paymentId === undefined ? v7() : fixture.paymentId;
@@ -154,6 +160,7 @@ async function storeDelivery(fixture: {
     data: {
       id,
       organizationId,
+      mode,
       endpointId: fixture.endpointId,
       eventId,
       eventKind: fixture.eventKind ?? 'payment.succeeded',
@@ -170,6 +177,7 @@ async function storeDelivery(fixture: {
       data: {
         id: v7(),
         organizationId,
+        mode,
         deliveryId: id,
         attemptedAt: new Date(attempt.at),
         succeeded: attempt.succeeded,
@@ -555,6 +563,55 @@ describe('resending a delivery', () => {
       .post(`${LIST}/${v7()}/resend`)
       .send({});
     expect(expectError(res, 404).code).toBe('WEBHOOK_DELIVERY_NOT_FOUND');
+  });
+});
+
+describe('resending a delivery across Modes (ADR 0011)', () => {
+  async function failedDelivery(mode: Mode) {
+    const endpoint = await registerEndpoint(
+      DEFAULT_ORGANIZATION_ID,
+      `/hook-${mode}`,
+      mode,
+    );
+    return storeDelivery({
+      endpointId: endpoint.id,
+      mode,
+      createdAt: '2026-11-20T10:00:00.000Z',
+      status: 'FAILED',
+      attempts: [
+        { at: '2026-11-20T10:00:01.000Z', succeeded: false, httpStatus: 500 },
+      ],
+    });
+  }
+  const resendIn = (
+    http: SignedInHttp,
+    mode: 'live' | 'test',
+    id: string,
+  ) =>
+    http.post(`${LIST}/${id}/resend`).set(MODE_HEADER, mode).send({});
+
+  it('a User looking at Live cannot resend a Test delivery', async () => {
+    const delivery = await failedDelivery('TEST');
+    const operator = await as('OPERATOR');
+
+    expectError(await resendIn(operator, 'live', delivery.id), 404);
+    expect(received).toEqual([]);
+    expect(await prisma.webhookDeliveryAttempt.count()).toBe(1);
+
+    expect((await resendIn(operator, 'test', delivery.id)).status).toBe(200);
+    expect(received.map((r) => r.path)).toEqual(['/hook-TEST']);
+  });
+
+  it('a User looking at Test cannot resend a Live delivery', async () => {
+    const delivery = await failedDelivery('LIVE');
+    const operator = await as('OPERATOR');
+
+    expectError(await resendIn(operator, 'test', delivery.id), 404);
+    expect(received).toEqual([]);
+    expect(await prisma.webhookDeliveryAttempt.count()).toBe(1);
+
+    expect((await resendIn(operator, 'live', delivery.id)).status).toBe(200);
+    expect(received.map((r) => r.path)).toEqual(['/hook-LIVE']);
   });
 });
 
