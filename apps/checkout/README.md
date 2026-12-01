@@ -69,3 +69,5 @@ Try it after `pnpm db:seed`: serve a page containing the snippet above with the 
 ## Return page
 
 Redirect gateways send the Customer back to `/return` (`src/return/`). The checkout page builds that URL (`returnPageUrl()`) with the Payment id, the Publishable Key, the host page the Customer started from, the Pricing Table's language and the snippet's success and cancel URLs. The page reads the Payment's status from the API (never from the gateway's query parameters), asks Payment Core once to query the gateway, polls while the Payment is processing, and then forwards: the snippet's URL, else the Pricing Plan's, else the host page. Browser-supplied URLs count only on the key's allowed origins.
+
+The URL it forwards to gets a `paymentId=<id>` query parameter (any query parameters and fragment it already has are kept), so the Organization's page knows which Payment the Customer is coming back from. The id is not proof of payment: anyone can type it into a URL. The receiving server must read the Payment with its API Key (`GET /api/payments/:id`) and grant access only on the signed `payment.succeeded` Webhook.
