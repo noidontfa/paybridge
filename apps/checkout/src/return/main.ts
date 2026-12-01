@@ -134,13 +134,13 @@ class ReturnPage {
     allowedOrigins: readonly string[],
   ): void {
     const [title, body] = TITLES[outcome](this.t);
-    const target = forwardTarget(
+    const target = forwardTarget({
       outcome,
-      returnTargetsOf(this.link, payment.returnContext),
-      payment.returnUrls,
+      targets: returnTargetsOf(this.link, payment.returnContext),
+      plan: payment.returnUrls,
       allowedOrigins,
-      this.link.paymentId,
-    );
+      paymentId: this.link.paymentId,
+    });
     show(
       h(
         'section',

@@ -5,7 +5,9 @@ import {
   readReturnLink,
   returnPageUrl,
   returnTargetsOf,
+  type PlanReturnUrls,
   type ReturnLink,
+  type ReturnOutcome,
   type ReturnTargets,
 } from './return-context.js';
 
@@ -134,13 +136,9 @@ describe('the outcome shown', () => {
 describe('where the Customer is sent', () => {
   const plan = { successUrl: 'https://plan.example/thanks', cancelUrl: 'https://plan.example/pricing' };
   const none = { successUrl: null, cancelUrl: null };
-  const allowed = [SHOP];
   const id = link.paymentId;
-  const forward = (
-    outcome: Parameters<typeof forwardTarget>[0],
-    targets: ReturnTargets,
-    planUrls: Parameters<typeof forwardTarget>[2],
-  ) => forwardTarget(outcome, targets, planUrls, allowed, id);
+  const forward = (outcome: ReturnOutcome, targets: ReturnTargets, planUrls: PlanReturnUrls) =>
+    forwardTarget({ outcome, targets, plan: planUrls, allowedOrigins: [SHOP], paymentId: id });
 
   it("prefers the snippet's success URL after a success, telling it which Payment", () => {
     expect(forward('succeeded', context, plan)).toBe(`${SHOP}/thanks?paymentId=${id}`);
