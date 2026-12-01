@@ -144,6 +144,16 @@ export class ManageGatewayConnections {
     if (!this.gateways.supportsMode(gatewayId, mode)) {
       throw new GatewayModeNotSupportedError(gatewayId, scope.mode);
     }
+    const generated = this.gateways.generateCredentials(gatewayId);
+    if (generated !== undefined) {
+      // PayBridge generates these credentials itself (the Test Gateway).
+      if (credentials !== undefined && credentials !== null) {
+        throw new InvalidGatewayCredentialsError(gatewayId, [
+          'this gateway takes no credentials: PayBridge generates them',
+        ]);
+      }
+      return this.cipher.encrypt(JSON.stringify(generated));
+    }
     const schema = this.gateways.credentialsSchema(gatewayId, mode);
     if (!schema) {
       if (credentials !== undefined && credentials !== null) {

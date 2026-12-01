@@ -10,3 +10,4 @@ export {
   CurrentCheckout,
 } from '../infrastructure/http/checkout-endpoint.js';
 export type { CheckoutCaller } from '../application/use-cases/publishable-keys.js';
+export { OrganizationProvisioner } from '../domain/services/organization-provisioner.js';

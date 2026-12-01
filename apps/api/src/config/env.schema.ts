@@ -183,8 +183,9 @@ const envObject = z.object({
   /**
    * Origins the checkout app (`apps/checkout`) is served from, comma
    * separated. Its iframe page calls the checkout endpoints from there on
-   * behalf of the host page it names. Unset => `http://localhost:3200`
-   * outside production, none in production.
+   * behalf of the host page it names. The first one is also where the Test
+   * Gateway sends Customers to its simulator page. Unset =>
+   * `http://localhost:3200` outside production, none in production.
    */
   CHECKOUT_APP_ORIGINS: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -269,6 +270,17 @@ export function resolveCheckoutAppOrigins(
     .map((value) => value.trim())
     .filter(Boolean)
     .map((value) => new URL(value).origin);
+}
+
+/**
+ * Where browsers are sent to the checkout app's own pages (the Test Gateway's
+ * simulator page): the first of `CHECKOUT_APP_ORIGINS`, or undefined when
+ * there is none.
+ */
+export function resolveCheckoutAppUrl(
+  env: Pick<Env, 'NODE_ENV' | 'CHECKOUT_APP_ORIGINS'>,
+): string | undefined {
+  return resolveCheckoutAppOrigins(env)[0];
 }
 
 /** Where `pnpm --filter @paybridge/checkout dev` serves the checkout app. */

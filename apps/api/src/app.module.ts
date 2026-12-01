@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { AppLoggerModule } from './logger/app-logger.module.js';
 import { GatewayManagerModule } from './payment-core/gateway-manager.module.js';
+import { OrganizationProvisioningModule } from './payment-core/organization-provisioning.module.js';
 import { PaymentCoreModule } from './payment-core/payment-core.module.js';
 import { WebhooksModule } from './webhooks/webhooks.module.js';
 
@@ -21,6 +22,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     GatewayManagerModule.forRoot({ imports: [GatewaysModule] }),
     IdentityModule,
     PaymentCoreModule,
+    OrganizationProvisioningModule,
     CheckoutModule,
     WebhooksModule,
   ],

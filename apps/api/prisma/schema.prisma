@@ -552,6 +552,25 @@ model GatewayConnection {
   @@map("core_gateway_connections")
 }
 
+/// The Test Gateway's own records (ADR 0012), its stand-in for a provider's
+/// database: each attempt started at it and the outcome a tester chose, which
+/// re-queries answer from. Owned by the Test Gateway plugin, not by Core, so
+/// it has no Organization: Attempt Keys are unique everywhere. Amounts are the
+/// plugin's decimal strings.
+model TestGatewayAttempt {
+  attemptKey String   @id @map("attempt_key") @db.Uuid
+  /// The Amount asked for; null when an outcome arrived for an unknown attempt.
+  amount     String?
+  returnUrl  String?  @map("return_url")
+  /// A NormalizedStatus: PENDING until a tester chooses.
+  status     String   @default("PENDING")
+  paidAmount String?  @map("paid_amount")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("core_test_gateway_attempts")
+}
+
 // ---------------------------------------------------------------------------
 // Checkout (chk_): Pricing Plans
 // ---------------------------------------------------------------------------

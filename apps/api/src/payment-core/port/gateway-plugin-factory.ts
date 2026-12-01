@@ -40,6 +40,13 @@ export interface GatewayPluginFactory<C = never> {
   readonly credentialsSchema?: (
     mode: GatewayMode,
   ) => GatewayCredentialsSchema<C>;
+  /**
+   * Present for a gateway whose credentials PayBridge generates itself (the
+   * Test Gateway's per-connection secret): Core stores them, encrypted, when
+   * the Gateway Connection is created, and refuses credentials from anyone
+   * else.
+   */
+  readonly generateCredentials?: () => C;
   create(credentials: C, mode: GatewayMode): PaymentGateway;
 }
 

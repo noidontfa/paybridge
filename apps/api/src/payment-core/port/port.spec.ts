@@ -196,7 +196,9 @@ describe('PaymentGateway port', () => {
       'InvalidCallbackError',
       'NORMALIZED_STATUSES',
       'OutcomeUnknownError',
+      'TEST_GATEWAY_ID',
       'isGatewayError',
+      'isSimulatedGateway',
     ]);
   });
 });

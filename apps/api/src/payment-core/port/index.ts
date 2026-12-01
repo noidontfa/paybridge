@@ -7,3 +7,4 @@ export type * from './gateway-plugin-factory.js';
 export type * from './next-action.js';
 export * from './normalized-outcome.js';
 export type * from './payment-gateway.port.js';
+export * from './test-gateway.js';
