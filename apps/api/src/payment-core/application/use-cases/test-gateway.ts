@@ -8,6 +8,7 @@ import { OrganizationProvisioner } from '../../../identity/port/index.js';
 import { validate as isUuid } from 'uuid';
 import {
   GatewayConnectionExistsError,
+  TestApiKeyRequiredError,
   TestAttemptNotFoundError,
   TestOutcomeNotAllowedError,
 } from '../../domain/errors.js';
@@ -140,6 +141,10 @@ export class ShowTestGatewayAttempt {
  *
  * "Paid late" is accepted only for a closed attempt (it is how a tester
  * produces a Late Success); every other outcome only for an open one.
+ *
+ * The simulator page passes no scope (its link is the credential); the API
+ * (ticket 07) passes its API Key's scope, which must be a Test one and finds
+ * only that Organization's attempts.
  */
 @Injectable()
 export class SettleTestGatewayAttempt {
@@ -153,6 +158,7 @@ export class SettleTestGatewayAttempt {
     input: SettleTestAttemptInput,
     scope?: OrganizationScope,
   ): Promise<SettledTestAttempt> {
+    if (scope && scope.mode !== 'TEST') throw new TestApiKeyRequiredError();
     const { payment, attempt } = await findTestAttempt(
       this.runner,
       input.attemptKey,
