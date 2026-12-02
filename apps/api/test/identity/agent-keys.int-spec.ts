@@ -195,6 +195,7 @@ describe('the Agent key Permission list', () => {
       'pricing:manage',
       'pricing:view',
       'publishable-keys:manage',
+      'test-gateway:view',
       'webhook-deliveries:view',
       'webhook-endpoints:manage',
     ]);

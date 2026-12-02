@@ -81,6 +81,39 @@
           }
         ]
       }
+    },
+    {
+      "files": ["src/setup-status/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/payment-core/**",
+                  "!**/payment-core/port",
+                  "!**/payment-core/port/**",
+                  "**/identity/**",
+                  "!**/identity/port",
+                  "!**/identity/port/index.js",
+                  "**/checkout/**",
+                  "!**/checkout/port",
+                  "!**/checkout/port/index.js",
+                  "**/webhooks/**",
+                  "!**/webhooks/port",
+                  "!**/webhooks/port/index.js",
+                  "**/gateways",
+                  "**/gateways/**",
+                  "**/database/**",
+                  "**/generated/**"
+                ],
+                "message": "The setup status owns no data: it reads the other modules only through their public ports (ADR 0010)."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "env": {

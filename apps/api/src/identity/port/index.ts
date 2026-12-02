@@ -17,5 +17,8 @@ export {
 } from '../infrastructure/http/agent-endpoint.js';
 export { OrganizationProvisioner } from '../domain/services/organization-provisioner.js';
 export { IdentityModule } from '../identity.module.js';
-export { GetActivePublishableKey } from '../application/use-cases/publishable-keys.js';
+export {
+  GetActivePublishableKey,
+  ListPublishableKeys,
+} from '../application/use-cases/publishable-keys.js';
 export { PUBLISHABLE_KEY_ERROR_RULES } from '../infrastructure/http/publishable-key-errors.js';

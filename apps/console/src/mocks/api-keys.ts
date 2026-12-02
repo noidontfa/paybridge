@@ -11,6 +11,7 @@ const AGENT_KEY_PERMISSIONS = [
   'webhook-endpoints:manage',
   'payments:view',
   'webhook-deliveries:view',
+  'test-gateway:view',
 ];
 const MOCK_CREATOR = { userId: 'mock-user', role: 'ORGANIZATION_ADMIN', name: 'Mock Admin', label: 'Mock Admin' };
 const AGENT_KEY_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;

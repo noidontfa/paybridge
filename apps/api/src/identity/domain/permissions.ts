@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   'publishable-keys:manage',
   'webhook-deliveries:view',
   'webhook-deliveries:resend',
+  'test-gateway:view',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -57,6 +58,8 @@ export const AGENT_KEY_PERMISSIONS = [
   'webhook-endpoints:manage',
   'payments:view',
   'webhook-deliveries:view',
+  // Read-only: the status of the Test Gateway Connection. No Role holds it.
+  'test-gateway:view',
 ] as const satisfies readonly Permission[];
 export type AgentPermission = (typeof AGENT_KEY_PERMISSIONS)[number];
 

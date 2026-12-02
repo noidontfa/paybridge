@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { agentListPlansSample, agentSnippetSample, apiBase, createPaymentSamples, swaggerUrl, verifyFunctionSource } from './api-guide';
+import { agentListPlansSample, agentSetupStatusSample, agentSnippetSample, apiBase, createPaymentSamples, swaggerUrl, verifyFunctionSource } from './api-guide';
 
 describe('the public API URL', () => {
   it('links Swagger from its own configured URL, without assuming a path', () => {
@@ -40,6 +40,13 @@ describe('the Agent key sample', () => {
     expect(sample).toContain(
       'curl "http://localhost:9999/api/agent/pricing-tables/$PRICING_TABLE_ID/snippet?publishableKeyId=$PUBLISHABLE_KEY_ID"',
     );
+    expect(sample).toContain('-H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"');
+  });
+
+  it('asks for the setup status with the Agent key', () => {
+    const sample = agentSetupStatusSample('http://localhost:9999');
+
+    expect(sample).toContain('curl http://localhost:9999/api/agent/setup-status');
     expect(sample).toContain('-H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"');
   });
 

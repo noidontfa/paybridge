@@ -12,6 +12,7 @@ import { AppLoggerModule } from './logger/app-logger.module.js';
 import { GatewayManagerModule } from './payment-core/gateway-manager.module.js';
 import { OrganizationProvisioningModule } from './payment-core/organization-provisioning.module.js';
 import { PaymentCoreModule } from './payment-core/payment-core.module.js';
+import { SetupStatusModule } from './setup-status/setup-status.module.js';
 import { WebhooksModule } from './webhooks/webhooks.module.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     OrganizationProvisioningModule,
     CheckoutModule,
     WebhooksModule,
+    SetupStatusModule,
     // Last: its catch-all must come after every module's agent routes.
     AgentRefusalModule,
   ],

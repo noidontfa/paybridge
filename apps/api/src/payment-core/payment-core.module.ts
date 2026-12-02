@@ -37,6 +37,7 @@ import { WebhooksController } from './infrastructure/http/webhooks.controller.js
 import { TestAttemptsController } from './infrastructure/http/test-attempts.controller.js';
 import { TestGatewayController } from './infrastructure/http/test-gateway.controller.js';
 import { ProvisionTestGateway } from './application/use-cases/provision-test-gateway.js';
+import { ReadTestGatewayStatus } from './application/use-cases/read-test-gateway-status.js';
 import {
   SettleTestGatewayAttempt,
   ShowTestGatewayAttempt,
@@ -127,6 +128,7 @@ import {
     ProcessWebhook,
     ProviderQueryRateLimiter,
     ProvisionTestGateway,
+    ReadTestGatewayStatus,
     RetentionCleanup,
     RetentionProcessor,
     ReencryptGatewayCredentials,
@@ -154,6 +156,7 @@ import {
     ImportEnvStripeAccount,
     ProvisionTestGateway,
     QueueModule,
+    ReadTestGatewayStatus,
     ReencryptGatewayCredentials,
     SettleTestGatewayAttempt,
     ShowTestGatewayAttempt,

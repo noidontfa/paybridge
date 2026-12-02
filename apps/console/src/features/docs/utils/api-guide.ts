@@ -95,6 +95,13 @@ export function agentListPlansSample(apiUrl: string | undefined = PUBLIC_API_URL
   -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
 }
 
+/** What is set up in Test Mode and what is missing, as an agent asks for it: `GET /api/agent/setup-status`. */
+export function agentSetupStatusSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
+  const base = apiBase(apiUrl);
+  return `curl ${base}/api/agent/setup-status \\
+  -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
+}
+
 /** The Embedded Checkout snippet an agent asks for: `GET /api/agent/pricing-tables/:id/snippet`. */
 export function agentSnippetSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
   const base = apiBase(apiUrl);
