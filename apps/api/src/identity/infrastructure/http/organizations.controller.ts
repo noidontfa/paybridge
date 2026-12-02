@@ -28,7 +28,12 @@ import {
   CreateOrganization,
   SetOrganizationSuspension,
 } from '../../application/use-cases/manage-organizations.js';
-import { EmailTakenError, InvitationPendingError } from '../../domain/errors.js';
+import { CountApiKeys } from '../../application/use-cases/api-keys.js';
+import { NO_API_KEYS } from '../../domain/entities/api-key.js';
+import {
+  EmailTakenError,
+  InvitationPendingError,
+} from '../../domain/errors.js';
 import {
   OrganizationNotFoundError,
   type Organization,
@@ -40,11 +45,15 @@ const createSchema = z.object({
   adminEmail: z.string().trim().min(3).max(320).includes('@'),
 });
 
-const present = ({ id, name, status, createdAt }: Organization) => ({
+const present = (
+  { id, name, status, createdAt }: Organization,
+  keys = NO_API_KEYS,
+) => ({
   id,
   name,
   status,
   createdAt: createdAt.toISOString(),
+  apiKeys: { payments: keys.PAYMENTS, agent: keys.AGENT },
 });
 
 function rethrow(error: unknown): never {
@@ -55,7 +64,10 @@ function rethrow(error: unknown): never {
     });
   }
   if (error instanceof EmailTakenError) {
-    throw new ConflictException({ message: error.message, code: 'EMAIL_TAKEN' });
+    throw new ConflictException({
+      message: error.message,
+      code: 'EMAIL_TAKEN',
+    });
   }
   if (error instanceof InvitationPendingError) {
     throw new ConflictException({
@@ -76,17 +88,23 @@ export class OrganizationsController {
     @Inject(CreateOrganization) private readonly create: CreateOrganization,
     @Inject(SetOrganizationSuspension)
     private readonly suspension: SetOrganizationSuspension,
+    @Inject(CountApiKeys) private readonly countKeys: CountApiKeys,
   ) {}
 
   @Get()
   @RequirePermission('organizations:manage')
   @ApiOperation({ summary: 'List Organizations (Super Admin)' })
   @ApiOkResponse({
-    description: '`{ items: [{ id, name, status, createdAt }] }`',
+    description:
+      '`{ items: [{ id, name, status, createdAt, apiKeys: { payments, agent } }] }`; ' +
+      '`apiKeys` counts the keys neither revoked nor expired, in both Modes',
   })
   async list() {
-    const items = await this.organizations.list();
-    return { items: items.map(present) };
+    const [items, keys] = await Promise.all([
+      this.organizations.list(),
+      this.countKeys.execute(),
+    ]);
+    return { items: items.map((item) => present(item, keys.get(item.id))) };
   }
 
   @Post()
@@ -114,9 +132,7 @@ export class OrganizationsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequireSensitivePermission('organizations:manage')
   @ApiOperation({ summary: 'Suspend an Organization (sensitive write)' })
-  async suspend(
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ): Promise<void> {
+  async suspend(@Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     try {
       await this.suspension.suspend(id);
     } catch (error) {

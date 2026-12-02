@@ -126,9 +126,12 @@ describe('listing API Keys', () => {
     expect(res.body.items[0]).toEqual({
       id: second.id,
       label: 'second',
+      kind: 'PAYMENTS',
       prefix: second.prefix,
+      createdBy: expect.objectContaining({ userId: http.user.id }),
       createdAt: expect.any(String),
       lastUsedAt: null,
+      expiresAt: null,
       revokedAt: null,
     });
   });

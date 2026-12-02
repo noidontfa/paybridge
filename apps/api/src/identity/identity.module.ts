@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import {
   AuthenticateApiKey,
+  CountApiKeys,
   CreateApiKey,
   ListApiKeys,
   RevokeApiKey,
@@ -54,7 +55,10 @@ import {
 } from './application/use-cases/manage-organizations.js';
 import { ManageSuperAdmins } from './application/use-cases/manage-super-admins.js';
 import { AccessGuard } from './infrastructure/http/access.guard.js';
-import { AuthController, JwksController } from './infrastructure/http/auth.controller.js';
+import {
+  AuthController,
+  JwksController,
+} from './infrastructure/http/auth.controller.js';
 import { HttpPrincipalResolver } from './infrastructure/http/http-principal.resolver.js';
 import { OrganizationsController } from './infrastructure/http/organizations.controller.js';
 import { PrincipalGuard } from './infrastructure/http/principal.guard.js';
@@ -123,6 +127,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     ListApiKeys,
     RevokeApiKey,
     AuthenticateApiKey,
+    CountApiKeys,
     {
       provide: PublishableKeyRules,
       inject: [ConfigService],
