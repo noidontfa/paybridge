@@ -1,5 +1,6 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
 import { isMode, type Mode } from '../../src/common/organization-scope.js';
+import { DEFAULT_ORGANIZATION_ID } from '../../src/identity/domain/entities/organization.js';
 
 /** PostgreSQL SQLSTATE for "deadlock detected". */
 const DEADLOCK_DETECTED = '40P01';
@@ -45,6 +46,30 @@ function isDeadlock(error: unknown): boolean {
     meta?.code === DEADLOCK_DETECTED ||
     error.message.includes(DEADLOCK_DETECTED)
   );
+}
+
+/**
+ * `resetDatabase`, and identity back to what the migrations leave: no `iam_*`
+ * rows but the default Organization. For a test that judges the whole database,
+ * so that what earlier files left behind cannot change its answer.
+ */
+export async function resetToFreshInstall(prisma: PrismaClient): Promise<void> {
+  await resetDatabase(prisma);
+  const tables = await prisma.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables
+    WHERE schemaname = 'public' AND tablename LIKE 'iam\\_%'
+      AND tablename <> 'iam_organizations'`;
+  const list = tables.map((t) => `"public"."${t.tablename}"`).join(', ');
+  await prisma.$executeRawUnsafe(`TRUNCATE ${list} CASCADE`);
+  const others = { not: DEFAULT_ORGANIZATION_ID };
+  await prisma.gatewayConnection.deleteMany({
+    where: { organizationId: others },
+  });
+  await prisma.organization.deleteMany({ where: { id: others } });
+  await prisma.organization.update({
+    where: { id: DEFAULT_ORGANIZATION_ID },
+    data: { status: 'ACTIVE' },
+  });
 }
 
 /** Gateways the test suites register (`fake`, and `alpha`/`beta` doubles). */
