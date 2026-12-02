@@ -36,6 +36,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.',
     content: 'overview',
   },
+  {
+    slug: 'quickstart',
+    title: 'Quickstart',
+    group: 'Start here',
+    description: 'From an empty Organization to a paid Payment in Test Mode with Embedded Checkout and the Test Gateway.',
+    content: 'quickstart',
+  },
 ];
 
 export function docsHref(slug: string): string {

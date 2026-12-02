@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "docs:screenshots": "playwright test -c playwright.docs.config.ts",
+    "docs:screenshots:test-gateway": "node docs-screenshots/test-gateway-real-run.ts",
     "test:e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "devDependencies": {

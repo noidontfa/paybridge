@@ -17,6 +17,7 @@
  * what they need themselves in `setup`.
  */
 import type { Locator, Page } from '@playwright/test';
+import { quickstartShots } from './quickstart-shots';
 
 export interface Shot {
   name: string;
@@ -45,4 +46,6 @@ export const SHOTS: readonly Shot[] = [
   // Generic screens, enough to prove the pipeline; later tickets append theirs.
   { name: 'payments-list', route: '/payments' },
   { name: 'gateways', route: '/gateways' },
+  // Quickstart (docs-screenshots/quickstart-shots.ts)
+  ...quickstartShots,
 ];

@@ -1,0 +1,124 @@
+import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
+
+In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
+
+Nothing here needs gateway credentials, and no money moves.
+
+<Callout type="note">
+The fastest way to see the whole flow is the sample shop, a small host page that the repository ships in `apps/sample-shop`. After `pnpm docker:up`, `pnpm db:seed` and `pnpm dev`, open `http://localhost:5175`. The seed has already created its Test Publishable Key, Pricing Table and Webhook Endpoint. Its [README](https://github.com/noidontfa/paybridge/blob/main/apps/sample-shop/README.md) explains the code. The steps below build the same pieces in the Console for your own page, and the pictures of the shop and of the Test Gateway page come from one real run of it.
+</Callout>
+
+## 1. Prepare the Console
+
+<Step title="Switch to Test Mode">
+Use the **Test mode** switch in the top bar. A banner says "Test data" while it is on. Everything you create next belongs to Test Mode only: Test Mode and Live Mode never share data.
+
+<Screenshot src="/docs/quickstart-test-mode.png" alt="The Payments screen in Test Mode, with the Test mode switch on and an empty list" caption="Test Mode is on: the banner is visible and Test Mode starts with no Payments." />
+</Step>
+
+<Step title="Check the Test Gateway connection">
+Open **Settings, Gateway Connections** (`/settings/gateway-connections`). In Test Mode the built-in Test Gateway is connected by default and listed as `test`, so there is nothing to enter. It is the simulator you will pay with. The other cards in the picture are the seed's fake and Stripe connections, which you can ignore.
+
+<Screenshot src="/docs/quickstart-gateway-connections.png" alt="The Gateway Connections screen in Test Mode" caption="Gateway Connections in Test Mode: the Test Gateway is the card named test." />
+</Step>
+
+## 2. Build what you sell
+
+<Step title="Create a Pricing Plan">
+Open **Checkout, Pricing Plans** (`/pricing-plans`) and choose **New Pricing Plan**. Give it a name, a description, an Amount in VND (whole dong, for example 99000) and the features to list on the card, then choose **Create Pricing Plan**. The Pricing Plan is one-off, not a subscription. Create a second one if you want to show a choice.
+
+<Screenshot src="/docs/quickstart-pricing-plan.png" alt="The new Pricing Plan form filled in" caption="A new Pricing Plan: name, description, Amount and features." />
+</Step>
+
+<Step title="Build a Pricing Table with a recommended Pricing Plan">
+Open **Checkout, Pricing Tables** (`/pricing-tables`) and choose **New Pricing Table**. Tick one to three Pricing Plans, order the cards, pick the **Recommended** one, adjust the colour, theme, language and button text, and check the live preview. Then choose **Create Pricing Table**.
+
+<Screenshot src="/docs/quickstart-pricing-table.png" alt="The new Pricing Table form with two Pricing Plans ticked and Pro recommended" caption="A Pricing Table with two Pricing Plans, one recommended." />
+</Step>
+
+<Step title="Create a Test Publishable Key with allowed origins">
+Open **Settings, Publishable Keys** (`/settings/publishable-keys`). Enter a label and the origin of the page that will host the checkout, for example `http://localhost:5175`, one origin per line (scheme, host and port, no path). Then choose **Create Publishable Key**. A Publishable Key is public, so it may sit in your page, and it works only in the Mode where you created it.
+
+<Callout type="warning">
+Allowed origins are needed in Test Mode too. The checkout can only be framed by the origins you list, so a checkout that pops up as an empty frame with a broken-page icon means the host page's origin is missing from the key. Add it and reload.
+</Callout>
+
+<Screenshot src="/docs/quickstart-publishable-key.png" alt="The Publishable Keys screen with a new key listed with its allowed origin" caption="A Test Publishable Key with its allowed origin. The key shown is a placeholder." />
+</Step>
+
+## 3. Put the checkout on your page
+
+<Step title="Copy the snippet">
+Open your Pricing Table again. Under **Embed**, pick the Publishable Key and choose **Copy snippet**. Paste it into your page where the Pricing Table should appear. The Console generates exactly this shape, with your own key and Pricing Table id:
+
+<Snippet
+  label="snippet"
+  code={buildSnippet({ publishableKey: 'pb_pk_test_YOUR_KEY', pricingTableId: 'YOUR_PRICING_TABLE_ID' })}
+/>
+
+<Screenshot src="/docs/quickstart-snippet.png" alt="The Embed section of a Pricing Table with the generated snippet" caption="The Embed section of a Pricing Table." />
+
+`data-key` and `data-table` are all you need. You may add these attributes to the script tag:
+
+| Attribute | What it does |
+| --- | --- |
+| `data-customer-ref` | Your own id for the Customer, such as their account id. It comes back in the Webhooks so you know whom to serve. It is sent from the browser, so it proves nothing by itself. |
+| `data-ask-email` | Set to `true` to ask the Customer for their email in the checkout. |
+| `data-success-url` | Where to send the Customer after paying. PayBridge adds `?paymentId=` to it. |
+| `data-cancel-url` | Where to send the Customer if they cancel. PayBridge adds `?paymentId=` to it too. |
+| `data-on-success`, `data-on-cancel`, `data-on-error` | Names of functions on your page. Gateways that pay inside the checkout (for example QR) call them instead of redirecting. |
+
+<Callout type="warning">
+Neither the success and cancel URLs nor the callbacks prove that a Payment succeeded: anyone can open `/result?paymentId=...` or call a function. They only tell your page which Payment to show. Grant access only after a verified `payment.succeeded` Webhook, or after reading the Payment with your server's API Key.
+</Callout>
+</Step>
+
+## 4. Pay in Test Mode
+
+<Step title="Choose the Test Gateway in the checkout">
+Open your page and choose a Pricing Plan (in the sample shop, **Buy now**). The checkout opens in a frame and lists the payment methods. Choose **Test Gateway**.
+
+<Screenshot src="/docs/quickstart-checkout-frame.png" alt="The sample shop with the checkout open and Test Gateway among the payment methods" caption="The checkout in the sample shop. If this frame is empty, the page's origin is missing from the Publishable Key." />
+</Step>
+
+<Step title="Choose how the Test Gateway ends the payment">
+The Test Gateway page opens. It is served by the checkout app, not by the Console, and says "Test data: no money moves". It shows the Amount and one button for each outcome:
+
+<Screenshot src="/docs/test-gateway-page.png" alt="The Test Gateway page with the outcome buttons Paid, Declined, Left pending and Paid a different Amount" caption="The Test Gateway page. Choose how this payment ends." />
+
+| Outcome | What it means for the Payment |
+| --- | --- |
+| **Paid** | The Customer paid the full Amount. The Payment becomes `SUCCEEDED` and a `payment.succeeded` Webhook follows. |
+| **Declined** | The gateway declined it. The Payment stays open (`PENDING`) and the Customer may try again. There is no failure Webhook. |
+| **Left pending** | The gateway has no answer yet. The Payment stays open. |
+| **Paid a different Amount** | The Customer paid another Amount, which you type in. It opens an amount-mismatch Review, shown in the Console as an Exception. |
+| **Paid late** | Offered only on an attempt that has already closed. A success arriving after the Payment closed opens a Review too. |
+
+Choose **Paid** for this Quickstart. PayBridge's return page sends the Customer to your success URL with `?paymentId=` added.
+</Step>
+
+## 5. See the result
+
+<Step title="Find the Payment in the Console">
+Open **Payments** (`/payments`), still in Test Mode. The new Payment is listed with its status `SUCCEEDED`. Open it to see its PaymentTransactions (the attempts) and the Payment Events.
+
+<Screenshot src="/docs/payments-list.png" alt="The Payments list with sample data" caption="The Payments list. This picture uses the Console's sample Live data, so yours will show only the Test Payments you made." />
+</Step>
+
+<Step title="Add a Webhook Endpoint and see a delivery">
+Open **Settings, Webhook Endpoints** (`/settings/webhook-endpoints`). Enter the URL of your server (the sample shop listens on `http://localhost:5175/webhooks`), choose the Payment Events you want (at least `payment.succeeded`) and choose **Add endpoint**. The signing secret is shown once: copy it now and keep it on your server.
+
+<Screenshot src="/docs/quickstart-webhook-endpoint.png" alt="The Webhook Endpoints screen showing the new signing secret once" caption="A new Webhook Endpoint with its signing secret. The secret shown is a placeholder." />
+
+Pay again, then open **Webhook deliveries** (`/webhooks/deliveries`). Each Webhook PayBridge sent is listed with its Payment Event and whether your server received it.
+
+<Screenshot src="/docs/quickstart-webhook-deliveries.png" alt="The Webhook deliveries list with sample data" caption="Webhook deliveries, with sample data." />
+
+Your server verifies the `paybridge-signature` header before it trusts a Webhook: it is `t=<unix seconds>,v1=<hex>`, where the hex is an HMAC-SHA256 of `<t>.<raw body>` with the signing secret, and the timestamp must be within five minutes. Every payload carries its Mode. Webhooks may arrive more than once and in any order, so record each event id and ignore repeats. The sample shop's result page shows both Webhooks of a Payment, `payment.created` and `payment.succeeded`, each verified, and unlocks the plan only on the verified `payment.succeeded`:
+
+<Screenshot src="/docs/sample-shop-result.png" alt="The sample shop's result page showing the Payment SUCCEEDED, two verified Webhooks and the plan unlocked" caption="The sample shop's result page after paying. Its source is in apps/sample-shop." />
+</Step>
+
+## Where next
+
+You now have a working Test Mode integration. To create Payments from your own server instead of Embedded Checkout, or to go live, continue with the other guides in the contents on the left.
