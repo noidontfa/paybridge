@@ -93,3 +93,29 @@ describe('PublishableKeysScreen', () => {
     expect(screen.getByText(/do not have permission/i)).toBeInTheDocument();
   });
 });
+
+// How the API labels a writer that is not shown by their own name (ADR 0014).
+const WRITERS = [
+  ['an agent', 'Agent Cursor dev (created by Jane)'],
+  ['a Super Admin', 'Super Admin (PayBridge)'],
+] as const;
+
+describe.each(WRITERS)('a Publishable Key created by %s', (_who, label) => {
+  it('says so in the list', async () => {
+    const writer = { name: 'Jane', role: 'ORGANIZATION_ADMIN', label };
+    store.publishableKeys.push({
+      id: 'pk-1',
+      label: 'Local site',
+      key: 'pb_pk_test_123',
+      allowedOrigins: ['http://localhost:3000'],
+      createdAt: store.now.toISOString(),
+      updatedAt: store.now.toISOString(),
+      revokedAt: null,
+      createdBy: writer,
+      updatedBy: writer,
+    });
+    renderScreen(admin);
+    const row = (await screen.findByText('Local site')).closest('tr')!;
+    expect(within(row).getByText(`by ${label}`)).toBeInTheDocument();
+  });
+});
