@@ -4,11 +4,12 @@ import {
   organizationScope,
   type OrganizationScope,
 } from '../../../common/organization-scope.js';
-import type { UserActor } from '../../../common/principal/actor.js';
+import type { AgentActor, UserActor } from '../../../common/principal/actor.js';
 import {
   ApiKeyNotFoundError,
   apiKeyExpiry,
   InvalidApiKeyError,
+  isWorkingApiKey,
   normaliseApiKeyLabel,
   type ApiKey,
   type ApiKeyCounts,
@@ -107,13 +108,13 @@ export class RevokeApiKey {
 }
 
 /**
- * Finds the Organization and Mode behind a key presented to the public
- * payments API. An unknown or revoked key, an Agent key (ADR 0013), or one of
- * a suspended Organization is refused; a good one has its last-used time
- * recorded.
+ * Finds the working key a caller presented to a surface that takes `kind`.
+ * An unknown, revoked or expired key, one of the other kind (ADR 0013), or one
+ * of a suspended Organization is refused. It reads the database on every
+ * request, so each of these takes effect at once.
  */
 @Injectable()
-export class AuthenticateApiKey {
+export class FindPresentedApiKey {
   constructor(
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
@@ -121,14 +122,19 @@ export class AuthenticateApiKey {
     private readonly organizations: OrganizationRepository,
   ) {}
 
-  async execute(presented: string): Promise<OrganizationScope> {
+  /** A good key has its last-used time recorded. */
+  async execute(
+    presented: string,
+    kind: ApiKeyKind,
+  ): Promise<{ apiKey: ApiKey; scope: OrganizationScope }> {
     if (!looksLikeApiKey(presented)) throw new InvalidApiKeyError();
     const keys = this.runner.repositories.apiKeys;
     const stored = await keys.findByHash(
       ALL_ORGANIZATIONS,
       hashApiKey(presented),
     );
-    if (!stored || stored.revokedAt || stored.kind !== 'PAYMENTS') {
+    const now = this.clock.now();
+    if (!stored || stored.kind !== kind || !isWorkingApiKey(stored, now)) {
       throw new InvalidApiKeyError();
     }
     const organization = await this.organizations.findById(
@@ -139,7 +145,40 @@ export class AuthenticateApiKey {
     }
     // The request runs in the key's own Organization and Mode (ADR 0011).
     const scope = organizationScope(stored.organizationId, stored.mode);
-    await keys.touch(scope, stored.id, this.clock.now());
-    return scope;
+    await keys.touch(scope, stored.id, now);
+    return { apiKey: stored, scope };
+  }
+}
+
+/** Finds the Organization and Mode behind a key of the public payments API. */
+@Injectable()
+export class AuthenticateApiKey {
+  constructor(
+    @Inject(FindPresentedApiKey) private readonly keys: FindPresentedApiKey,
+  ) {}
+
+  async execute(presented: string): Promise<OrganizationScope> {
+    return (await this.keys.execute(presented, 'PAYMENTS')).scope;
+  }
+}
+
+/**
+ * Finds the Organization behind an Agent key presented to an agent route, and
+ * the actor its changes are recorded under (ADR 0014).
+ */
+@Injectable()
+export class AuthenticateAgentKey {
+  constructor(
+    @Inject(FindPresentedApiKey) private readonly keys: FindPresentedApiKey,
+  ) {}
+
+  async execute(
+    presented: string,
+  ): Promise<{ scope: OrganizationScope; actor: AgentActor }> {
+    const { apiKey, scope } = await this.keys.execute(presented, 'AGENT');
+    const { id, label, createdBy } = apiKey;
+    // The database refuses an Agent key without a creator; never act as one.
+    if (!createdBy) throw new InvalidApiKeyError();
+    return { scope, actor: { agentKey: { id, label }, createdBy } };
   }
 }

@@ -67,6 +67,14 @@ export function apiKeyExpiry(
   return new Date(createdAt.getTime() + AGENT_KEY_LIFETIME_DAYS * DAY_MS);
 }
 
+/** Neither revoked nor expired at `at`. */
+export function isWorkingApiKey(
+  key: Pick<ApiKey, 'revokedAt' | 'expiresAt'>,
+  at: Date,
+): boolean {
+  return !key.revokedAt && (!key.expiresAt || key.expiresAt > at);
+}
+
 export class AgentKeyModeError extends Error {
   constructor() {
     super('An Agent key can be created only in Test Mode');
@@ -91,7 +99,7 @@ export class ApiKeyNotFoundError extends Error {
 }
 
 /**
- * The key is unknown, revoked, of a kind this surface does not take, or its
+ * The key is unknown, revoked, expired, of a kind this surface does not take, or its
  * Organization is suspended.
  */
 export class InvalidApiKeyError extends Error {
