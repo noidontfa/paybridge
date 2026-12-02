@@ -149,4 +149,8 @@ export const SHOTS: readonly Shot[] = [
   { name: 'webhook-deliveries', route: '/webhooks/deliveries' },
   { name: 'events', route: '/events' },
   { name: 'audit-log', route: '/audit-log' },
+  // Platform reference (Super Admin screens).
+  { name: 'platform-organizations', route: '/platform/organizations' },
+  { name: 'platform-super-admins', route: '/platform/super-admins' },
 ];
+

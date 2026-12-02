@@ -78,6 +78,42 @@ test.describe('Docs reference: Checkout and Settings', () => {
   });
 });
 
+test.describe('Roles, Platform, Refunds and Concepts', () => {
+  for (const [slug, title] of [
+    ['roles', 'Roles and Permissions'],
+    ['platform', 'Platform'],
+    ['refunds', 'Refunds'],
+    ['concepts', 'Concepts'],
+  ]) {
+    test(`${title} renders with the table of contents`, async ({ page }) => {
+      await page.goto(`/docs/${slug}`);
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+      const toc = page.getByRole('navigation', { name: 'Docs contents' });
+      await expect(toc.getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+    });
+  }
+
+  test('Concepts defines Mode as the glossary does', async ({ page }) => {
+    await page.goto('/docs/concepts');
+    await expect(page.getByText('One of the two separate worlds inside an Organization', { exact: false })).toBeVisible();
+  });
+});
+
+test.describe('Docs as an Organization Admin', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: 'pb_mock_role', value: 'ORGANIZATION_ADMIN', url: baseURL! }]);
+  });
+
+  test('opens Docs but has no Platform page in the contents and gets 404 at its route', async ({ page }) => {
+    await page.goto('/docs');
+    const toc = page.getByRole('navigation', { name: 'Docs contents' });
+    await expect(toc.getByRole('link', { name: 'Roles and Permissions' })).toBeVisible();
+    await expect(toc.getByRole('link', { name: 'Platform', exact: true })).toHaveCount(0);
+    const response = await page.goto('/docs/platform');
+    expect(response?.status()).toBe(404);
+  });
+});
+
 test.describe('Go-live guide', () => {
   test('renders with a table of contents, and every image loads', async ({ page }) => {
     await page.goto('/docs/go-live');
@@ -107,6 +143,11 @@ test.describe('Docs as an Operator', () => {
     const response = await page.goto('/docs');
     expect(response?.status()).toBe(404);
     await expect(page.getByRole('img', { name: /payment flow/i })).toHaveCount(0);
+  });
+
+  test('gets no Platform page either', async ({ page }) => {
+    const response = await page.goto('/docs/platform');
+    expect(response?.status()).toBe(404);
   });
 });
 

@@ -26,6 +26,8 @@ export interface DocsPage {
   description: string;
   /** The MDX file name, without `.mdx`, inside `DOCS_CONTENT_DIR`. */
   content: string;
+  /** A Permission needed on top of `DOCS_PERMISSION`; people without it get neither the page nor its place in the contents. */
+  permission?: string;
 }
 
 export const DOCS_PAGES: readonly DocsPage[] = [
@@ -113,7 +115,45 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'Move from Test to Live: a real Gateway Connection, Live keys, and your Pricing Plans copied across.',
     content: 'go-live',
   },
+  {
+    slug: 'roles',
+    title: 'Roles and Permissions',
+    group: 'Settings',
+    description: 'What a Super Admin, an Organization Admin and an Operator can each do in the Console.',
+    content: 'roles',
+  },
+  {
+    slug: 'platform',
+    title: 'Platform',
+    group: 'Platform',
+    description: 'For Super Admins: create and suspend Organizations, and manage the people who run PayBridge.',
+    content: 'platform',
+    permission: 'organizations:manage',
+  },
+  {
+    slug: 'refunds',
+    title: 'Refunds',
+    group: 'Payments',
+    description: 'Refunds are coming soon. What exists today and what to do in the meantime.',
+    content: 'refunds',
+  },
+  {
+    slug: 'concepts',
+    title: 'Concepts',
+    group: 'Concepts',
+    description: 'The words PayBridge uses, and exactly what each one means.',
+    content: 'concepts',
+  },
 ];
+
+/**
+ * The pages a person may see. `permissions` undefined means the Console does
+ * not know any (mock mode's all-allowed identity), which sees everything, as
+ * `useCan` does.
+ */
+export function visiblePages(pages: readonly DocsPage[], permissions: readonly string[] | undefined): DocsPage[] {
+  return pages.filter((page) => !page.permission || !permissions || permissions.includes(page.permission));
+}
 
 export function docsHref(slug: string): string {
   return slug ? `/docs/${slug}` : '/docs';
