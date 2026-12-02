@@ -10,10 +10,11 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "oxlint --type-aware src/ e2e/",
+    "lint": "oxlint --type-aware src/ e2e/ docs-screenshots/",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "docs:screenshots": "playwright test -c playwright.docs.config.ts",
     "test:e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "devDependencies": {

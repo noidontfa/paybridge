@@ -27,6 +27,16 @@ test.describe('Docs as an Admin', () => {
     await expect(page.locator('pre[aria-label="Create a Payment (curl)"]')).toContainText('"upstreamReference"');
   });
 
+  test('every image on the overview loads', async ({ page }) => {
+    await page.goto('/docs');
+    const images = page.locator('article img');
+    await expect(images.first()).toBeVisible();
+    const broken = await images.evaluateAll((imgs) =>
+      (imgs as HTMLImageElement[]).filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src),
+    );
+    expect(broken).toEqual([]);
+  });
+
   test('an unknown docs route is not found', async ({ page }) => {
     const response = await page.goto('/docs/nope');
     expect(response?.status()).toBe(404);
