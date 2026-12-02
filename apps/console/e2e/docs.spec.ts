@@ -181,3 +181,15 @@ test.describe('Docs reference: Payments and Developers', () => {
     await expect(page.getByRole('complementary', { name: 'Note' })).toContainText('A Webhook is outbound');
   });
 });
+
+test.describe('Docs on a phone', () => {
+  test.use({ viewport: { width: 390, height: 800 } });
+
+  test('the contents are a dropdown that switches page', async ({ page }) => {
+    await page.goto('/docs');
+    await expect(page.getByRole('navigation', { name: 'Docs contents' })).toBeHidden();
+    await page.getByRole('combobox', { name: 'Docs pages' }).selectOption('concepts');
+    await expect(page).toHaveURL(/\/docs\/concepts$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Concepts' })).toBeVisible();
+  });
+});

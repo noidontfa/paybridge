@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { getSessionOperator } from '@/server/session-user';
 import { DOCS_PAGES, docsHref, findDocsPage, neighbours, visiblePages } from '../utils/pages';
 import { DocsNav } from './docs-nav';
+import { DocsNavSelect } from './docs-nav-select';
 
 /** One docs page: its table of contents, its MDX content and the previous/next links. */
 export async function DocsScreen({ segments }: { segments?: string[] }) {
@@ -21,9 +22,14 @@ export async function DocsScreen({ segments }: { segments?: string[] }) {
       <PageHeader title={page.title} description={page.description} />
       <div className="grid gap-6 px-4 pb-8 md:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="md:sticky md:top-4 md:self-start">
-          <DocsNav currentSlug={page.slug} permissions={permissions} />
+          <div className="md:hidden">
+            <DocsNavSelect currentSlug={page.slug} permissions={permissions} />
+          </div>
+          <div className="hidden rounded-xl border p-3 md:block">
+            <DocsNav currentSlug={page.slug} permissions={permissions} />
+          </div>
         </aside>
-        <article className="max-w-3xl [counter-reset:docs-step]">
+        <article className="max-w-3xl rounded-xl border p-4 [counter-reset:docs-step] md:p-6">
           <Content />
           <nav aria-label="Previous and next" className="mt-10 flex justify-between gap-4 border-t pt-4 text-sm">
             {previous ? (
