@@ -115,27 +115,52 @@ export interface PlanReturnUrls {
   readonly cancelUrl: string | null;
 }
 
+/** What `forwardTarget` decides from. */
+export interface ForwardInput {
+  readonly outcome: ReturnOutcome;
+  readonly targets: ReturnTargets;
+  readonly plan: PlanReturnUrls;
+  /** The Publishable Key's allowed origins. */
+  readonly allowedOrigins: readonly string[];
+  readonly paymentId: string;
+}
+
 /**
  * Where the Customer goes after the outcome: the snippet's URL, else the
  * Pricing Plan's, else the host page they started from. URLs that came
  * through the browser (the snippet's and the host page) count only on an
  * origin the Publishable Key allows, so the return page is no open redirect.
+ * The target carries `paymentId` so the Organization's page knows which
+ * Payment to read (with its API Key: the id itself proves nothing).
  * Null while processing, or when there is nowhere safe to go.
  */
-export function forwardTarget(
-  outcome: ReturnOutcome,
-  context: ReturnTargets,
-  plan: PlanReturnUrls,
-  allowedOrigins: readonly string[],
-): string | null {
+export function forwardTarget({
+  outcome,
+  targets,
+  plan,
+  allowedOrigins,
+  paymentId,
+}: ForwardInput): string | null {
   if (outcome === 'processing') return null;
   const allowed = (url: string | null | undefined): url is string =>
     isWebUrl(url) && allowedOrigins.includes(new URL(url).origin);
   const [snippetUrl, planUrl] =
     outcome === 'succeeded'
-      ? [context.successUrl, plan.successUrl]
-      : [context.cancelUrl, plan.cancelUrl];
-  if (allowed(snippetUrl)) return snippetUrl;
-  if (isWebUrl(planUrl)) return planUrl;
-  return allowed(context.hostPageUrl) ? context.hostPageUrl : null;
+      ? [targets.successUrl, plan.successUrl]
+      : [targets.cancelUrl, plan.cancelUrl];
+  const target = allowed(snippetUrl)
+    ? snippetUrl
+    : isWebUrl(planUrl)
+      ? planUrl
+      : allowed(targets.hostPageUrl)
+        ? targets.hostPageUrl
+        : null;
+  return target && withPaymentId(target, paymentId);
+}
+
+/** The URL with `paymentId` set, its other query parameters and fragment kept. */
+function withPaymentId(target: string, paymentId: string): string {
+  const url = new URL(target);
+  url.searchParams.set(PARAMS.paymentId, paymentId);
+  return url.toString();
 }

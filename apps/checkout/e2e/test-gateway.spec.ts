@@ -77,7 +77,7 @@ test('pays through the Test Gateway simulator page and the Webhook Endpoint rece
   await page.getByTestId('outcome-PAID').click();
 
   await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible({ timeout: 20_000 });
-  await page.waitForURL(success, { timeout: 20_000 });
+  await page.waitForURL(`${success}?paymentId=${paymentId}`, { timeout: 20_000 });
 
   const succeeded = () =>
     received.find((r) => r.body.includes(paymentId) && r.body.includes('"payment.succeeded"'));

@@ -85,7 +85,9 @@ export interface SeedResult {
   pricingPlans: number;
   pricingTables: readonly SeededPricingTable[];
   /** The development Webhook Endpoint and its signing secret (a dev fixture). */
-  webhookEndpoint: typeof SEED_WEBHOOK_ENDPOINT;
+  webhookEndpoint: SeedWebhookEndpoint;
+  /** The sample shop's Webhook Endpoint and its signing secret (a dev fixture). */
+  shopWebhookEndpoint: SeedWebhookEndpoint;
   /** Checkout Payments and the Webhook deliveries of their Payment Events. */
   checkoutActivity: SeededCheckoutActivity;
 }
@@ -227,16 +229,37 @@ export const SEED_API_KEYS: readonly SeedApiKey[] = [
   },
 ];
 
+export interface SeedWebhookEndpoint {
+  /** Names the endpoint's stable id, so a re-run updates the same row. */
+  readonly key: string;
+  readonly organization: OrganizationKey;
+  readonly url: string;
+  readonly secret: string;
+}
+
 /**
  * A Webhook Endpoint of the default Organization, subscribed to every kind,
  * pointing at a receiver on this machine. The secret is fixed so a local
  * receiver can verify signatures.
  */
-export const SEED_WEBHOOK_ENDPOINT = {
-  organization: 'primary' as OrganizationKey,
+export const SEED_WEBHOOK_ENDPOINT: SeedWebhookEndpoint = {
+  key: 'webhook-endpoint:primary',
+  organization: 'primary',
   url: 'http://localhost:9998/webhooks',
   secret: `${WEBHOOK_SECRET_PREFIX}seed_default_00000000000000000000000000`,
-} as const;
+};
+
+/**
+ * A second Webhook Endpoint of the default Organization, also subscribed to
+ * every kind, pointing at the sample shop (`apps/sample-shop`) so it receives
+ * Webhooks with no Console setup. Its own fixed secret lets the shop verify.
+ */
+export const SEED_SHOP_WEBHOOK_ENDPOINT: SeedWebhookEndpoint = {
+  key: 'webhook-endpoint:primary:sample-shop',
+  organization: 'primary',
+  url: 'http://localhost:5175/webhooks',
+  secret: `${WEBHOOK_SECRET_PREFIX}seed_shop_00000000000000000000000000000`,
+};
 
 export interface SeedPublishableKey {
   readonly label: string;
@@ -255,7 +278,10 @@ export const SEED_PUBLISHABLE_KEYS: readonly SeedPublishableKey[] = [
     label: 'Seed: local host page',
     key: `${PUBLISHABLE_KEY_PREFIXES[SEED_MODE]}seed_default_000000000000000000000000`,
     organization: 'primary',
-    allowedOrigins: ['http://localhost:5173'],
+    // :5175 is the sample shop (apps/sample-shop). A Test key's API calls
+    // are accepted from any localhost port, but the checkout page may be
+    // framed only by the origins listed here.
+    allowedOrigins: ['http://localhost:5173', 'http://localhost:5175'],
   },
 ];
 
@@ -427,7 +453,8 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
             create: { id: connectionId(connection), ...data },
           });
         }
-        await seedWebhookEndpoint(tx, cipher);
+        await seedWebhookEndpoint(tx, cipher, SEED_WEBHOOK_ENDPOINT);
+        await seedWebhookEndpoint(tx, cipher, SEED_SHOP_WEBHOOK_ENDPOINT);
         // A pending Invitation, so the Invitations screen has data. Its link
         // is /accept-invitation?token=SEED_INVITATION_TOKEN (development only).
         const invitation = {
@@ -491,7 +518,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
           publishableKeyId: id(
             `publishable-key:${SEED_PUBLISHABLE_KEYS[0]!.label}`,
           ),
-          webhookEndpointId: id('webhook-endpoint:primary'),
+          webhookEndpointId: id(SEED_WEBHOOK_ENDPOINT.key),
           operator: seedEditor('operator-primary'),
           simulatorUrl,
         });
@@ -515,6 +542,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     pricingPlans,
     pricingTables,
     webhookEndpoint: SEED_WEBHOOK_ENDPOINT,
+    shopWebhookEndpoint: SEED_SHOP_WEBHOOK_ENDPOINT,
     checkoutActivity,
   };
 }
@@ -529,18 +557,19 @@ function seedEditor(key: string) {
 async function seedWebhookEndpoint(
   tx: Tx,
   cipher: AesCredentialCipher,
+  endpoint: SeedWebhookEndpoint,
 ): Promise<void> {
-  const sealed = cipher.encrypt(SEED_WEBHOOK_ENDPOINT.secret);
+  const sealed = cipher.encrypt(endpoint.secret);
   const admin = SEED_USERS.find((u) => u.key === 'admin-primary')!;
   const data = {
     mode: SEED_MODE,
-    organizationId: ORGANIZATIONS[SEED_WEBHOOK_ENDPOINT.organization].id,
-    url: SEED_WEBHOOK_ENDPOINT.url,
+    organizationId: ORGANIZATIONS[endpoint.organization].id,
+    url: endpoint.url,
     eventKinds: [...PAYMENT_EVENT_KINDS],
     status: 'ENABLED' as const,
     secretCiphertext: sealed.ciphertext,
     secretKeyId: sealed.keyId,
-    secretPrefix: SEED_WEBHOOK_ENDPOINT.secret.slice(
+    secretPrefix: endpoint.secret.slice(
       0,
       WEBHOOK_SECRET_PREFIX.length + 6,
     ),
@@ -549,7 +578,7 @@ async function seedWebhookEndpoint(
     updatedByName: admin.name,
     deletedAt: null,
   };
-  const endpointId = id('webhook-endpoint:primary');
+  const endpointId = id(endpoint.key);
   await tx.webhookEndpoint.upsert({
     where: { id: endpointId },
     update: data,

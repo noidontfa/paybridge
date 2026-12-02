@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The forward target built in `apps/checkout/src/return/` (`forwardTarget` in `return-context.ts`, or where its result is used in `return/main.ts`) gets a `paymentId` query parameter; existing query parameters and the fragment are kept.
-- [ ] Applies to every target: the snippet's success and cancel URLs, the Pricing Plan's, and the host page fallback.
-- [ ] Unit tests in `return-context.test.ts` cover each target kind and a target that already has query parameters.
-- [ ] Existing e2e tests (`apps/checkout/e2e/redirect.spec.ts`, `test-gateway.spec.ts`) still pass; adjust any URL assertions that now see `paymentId`.
-- [ ] `apps/checkout/README.md` (Return page section) documents `paymentId` and says it is not proof: the server must read the Payment with its API Key.
+- [x] The forward target built in `apps/checkout/src/return/` (`forwardTarget` in `return-context.ts`, or where its result is used in `return/main.ts`) gets a `paymentId` query parameter; existing query parameters and the fragment are kept.
+- [x] Applies to every target: the snippet's success and cancel URLs, the Pricing Plan's, and the host page fallback.
+- [x] Unit tests in `return-context.test.ts` cover each target kind and a target that already has query parameters.
+- [x] Existing e2e tests (`apps/checkout/e2e/redirect.spec.ts`, `test-gateway.spec.ts`) still pass; adjust any URL assertions that now see `paymentId`.
+- [x] `apps/checkout/README.md` (Return page section) documents `paymentId` and says it is not proof: the server must read the Payment with its API Key.

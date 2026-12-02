@@ -504,7 +504,10 @@ describe('seed Webhook Endpoint', () => {
     await runSeed({ databaseUrl: DATABASE_URL, nodeEnv: 'test', now: NOW });
 
     const endpoints = await prisma.webhookEndpoint.findMany({
-      where: { organizationId: DEFAULT_ORGANIZATION_ID },
+      where: {
+        organizationId: DEFAULT_ORGANIZATION_ID,
+        url: 'http://localhost:9998/webhooks',
+      },
     });
     expect(endpoints).toHaveLength(1);
     const [endpoint] = endpoints;
@@ -530,6 +533,45 @@ describe('seed Webhook Endpoint', () => {
     expect(
       first.webhookEndpoint.secret.startsWith(endpoint!.secretPrefix),
     ).toBe(true);
+  });
+  it('points a second Test Webhook Endpoint at the sample shop, kept across re-runs', async () => {
+    const first = await runSeed({
+      databaseUrl: DATABASE_URL,
+      nodeEnv: 'test',
+      now: NOW,
+    });
+    await runSeed({ databaseUrl: DATABASE_URL, nodeEnv: 'test', now: NOW });
+
+    const endpoints = await prisma.webhookEndpoint.findMany({
+      where: {
+        organizationId: DEFAULT_ORGANIZATION_ID,
+        url: 'http://localhost:5175/webhooks',
+      },
+    });
+    expect(endpoints).toHaveLength(1);
+    const [endpoint] = endpoints;
+    expect(endpoint).toMatchObject({
+      mode: 'TEST',
+      status: 'ENABLED',
+      deletedAt: null,
+    });
+    expect([...endpoint!.eventKinds].sort()).toEqual([
+      'payment.cancelled',
+      'payment.created',
+      'payment.expired',
+      'payment.requires_review',
+      'payment.succeeded',
+    ]);
+    const cipher = AesCredentialCipher.fromConfig(DEVELOPMENT_CREDENTIAL_KEYS);
+    expect(
+      cipher.decrypt({
+        ciphertext: endpoint!.secretCiphertext,
+        keyId: endpoint!.secretKeyId,
+      }),
+    ).toBe(first.shopWebhookEndpoint.secret);
+    expect(first.shopWebhookEndpoint.secret).not.toBe(
+      first.webhookEndpoint.secret,
+    );
   });
 });
 
@@ -614,6 +656,8 @@ describe('seed Publishable Keys', () => {
       (k) => k.organization === 'primary',
     )!;
     expect(primary.allowedOrigins).toContain('http://localhost:5173');
+    // The sample shop (apps/sample-shop) frames the checkout from :5175.
+    expect(primary.allowedOrigins).toContain('http://localhost:5175');
   });
 });
 
@@ -724,7 +768,7 @@ describe('seed command line', () => {
       /^Test API Key \(Seed: default Organization\): pb_test_seed_default_\w+$/m,
     );
     expect(result.stdout).toMatch(
-      /^Test Publishable Key \(Seed: local host page, http:\/\/localhost:5173\): pb_pk_test_seed_default_\w+$/m,
+      /^Test Publishable Key \(Seed: local host page, http:\/\/localhost:5173 http:\/\/localhost:5175\): pb_pk_test_seed_default_\w+$/m,
     );
   });
 });

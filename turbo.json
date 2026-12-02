@@ -39,6 +39,11 @@
       "cache": false,
       "passThroughEnv": ["PLAYWRIGHT_CHANNEL", "E2E_*", "REDIS_URL", "GATEWAY_CREDENTIAL_KEYS"]
     },
+    "@paybridge/sample-shop#test:e2e": {
+      "dependsOn": ["@paybridge/checkout#build", "@paybridge/api#db:generate"],
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_CHANNEL", "E2E_*", "REDIS_URL", "GATEWAY_CREDENTIAL_KEYS"]
+    },
     "test:int": {
       "dependsOn": ["db:generate"],
       "cache": false,
