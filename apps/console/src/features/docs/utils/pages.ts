@@ -85,6 +85,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'Every status change, its trigger and who made it.',
     content: 'reference-audit-log',
   },
+  {
+    slug: 'api-integration',
+    title: 'API integration',
+    group: 'Guides',
+    description: 'Create Payments from your own server, send the Customer to pay, and trust the result only from a verified Webhook.',
+    content: 'api-integration',
+  },
 ];
 
 export function docsHref(slug: string): string {

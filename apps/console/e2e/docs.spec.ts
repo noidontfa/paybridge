@@ -15,6 +15,18 @@ test.describe('Docs as an Admin', () => {
     await expect(toc.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   });
 
+  test('the API-integration guide renders with a table of contents and a Swagger link', async ({ page }) => {
+    await page.goto('/docs');
+    const toc = page.getByRole('navigation', { name: 'Docs contents' });
+    await toc.getByRole('link', { name: 'API integration' }).click();
+    await expect(page).toHaveURL(/\/docs\/api-integration$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'API integration' })).toBeVisible();
+    await expect(toc.getByRole('link', { name: 'API integration' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { level: 2, name: 'Verify a Webhook' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'API reference (Swagger)' })).toHaveAttribute('href', 'http://api.test:9999/docs');
+    await expect(page.locator('pre[aria-label="Create a Payment (curl)"]')).toContainText('"upstreamReference"');
+  });
+
   test('every image on the overview loads', async ({ page }) => {
     await page.goto('/docs');
     const images = page.locator('article img');
