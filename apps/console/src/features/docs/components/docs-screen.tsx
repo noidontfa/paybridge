@@ -29,7 +29,7 @@ export async function DocsScreen({ segments }: { segments?: string[] }) {
             <DocsNav currentSlug={page.slug} permissions={permissions} />
           </div>
         </aside>
-        <article className="max-w-3xl rounded-xl border p-4 [counter-reset:docs-step] md:p-6">
+        <article className="rounded-xl border p-4 [counter-reset:docs-step] md:p-6">
           <Content />
           <nav aria-label="Previous and next" className="mt-10 flex justify-between gap-4 border-t pt-4 text-sm">
             {previous ? (
