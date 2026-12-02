@@ -45,4 +45,8 @@ export const SHOTS: readonly Shot[] = [
   // Generic screens, enough to prove the pipeline; later tickets append theirs.
   { name: 'payments-list', route: '/payments' },
   { name: 'gateways', route: '/gateways' },
+  // Platform reference (Super Admin screens).
+  { name: 'platform-organizations', route: '/platform/organizations' },
+  { name: 'platform-super-admins', route: '/platform/super-admins' },
 ];
+

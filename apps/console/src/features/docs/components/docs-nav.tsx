@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { DOCS_PAGES, docsHref, groupPages } from '../utils/pages';
+import { DOCS_PAGES, docsHref, groupPages, visiblePages } from '../utils/pages';
 
 /** The table of contents: every page in the list, grouped, with the current one marked. */
-export function DocsNav({ currentSlug }: { currentSlug: string }) {
+export function DocsNav({ currentSlug, permissions }: { currentSlug: string; permissions?: readonly string[] }) {
   return (
     <nav aria-label="Docs contents" className="space-y-4 text-sm">
-      {groupPages(DOCS_PAGES).map(({ group, pages }) => (
+      {groupPages(visiblePages(DOCS_PAGES, permissions)).map(({ group, pages }) => (
         <div key={group}>
           <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{group}</p>
           <ul className="space-y-0.5">

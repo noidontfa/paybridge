@@ -17,11 +17,25 @@ export const OPERATOR_PERMISSIONS = [
   'webhook-deliveries:resend',
 ];
 
+/** The Permissions of the Organization Admin Role: the Operator's plus management of the Organization. */
+export const ORGANIZATION_ADMIN_PERMISSIONS = [
+  ...OPERATOR_PERMISSIONS,
+  'users:manage',
+  'api-keys:manage',
+  'gateway-connections:manage',
+  'pricing:manage',
+  'webhook-endpoints:manage',
+  'publishable-keys:manage',
+];
+
 /** Mock mode only: the cookie that makes the mock identity an Operator (the e2e tests set it). */
 export const MOCK_ROLE_COOKIE = 'pb_mock_role';
 
-/** The mock identity as a given Role; any value other than OPERATOR keeps the all-allowed default. */
+/** The mock identity as a given Role; any other value keeps the all-allowed default (a Super Admin). */
 export function asMockRole(operator: Operator, role: string | undefined): Operator {
+  if (role === 'ORGANIZATION_ADMIN') {
+    return { ...operator, role, organization: 'Mock Organization', permissions: ORGANIZATION_ADMIN_PERMISSIONS };
+  }
   if (role !== 'OPERATOR') return operator;
   return { ...operator, role: 'OPERATOR', organization: 'Mock Organization', permissions: OPERATOR_PERMISSIONS };
 }
