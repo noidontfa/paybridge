@@ -1,0 +1,16 @@
+Callbacks is the inbox of what each PaymentGateway sent **to PayBridge** about a PaymentTransaction. Open it from **Callbacks** under Developers.
+
+<Screenshot src="/docs/callbacks.png" alt="The Callbacks list" caption="Callbacks: every notification a PaymentGateway sent to PayBridge." />
+
+<Callout>
+A **Callback** is inbound: a PaymentGateway tells PayBridge. A **Webhook** is outbound: PayBridge tells your Webhook Endpoint. They are different screens. Webhooks are in Webhook deliveries.
+</Callout>
+
+**Who can see it.** Everyone who signs in to the Console.
+
+## What you can do
+
+- Search by Callback id, Attempt Key or Payment.
+- Open a Callback to see what the PaymentGateway sent and how PayBridge handled it.
+
+A verified Callback that matches none of your PaymentTransactions is an Ignored Callback: PayBridge acknowledges it and stores nothing.
