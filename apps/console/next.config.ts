@@ -3,6 +3,9 @@ import type { NextConfig } from 'next';
 import path from 'node:path';
 
 const nextConfig: NextConfig = {
+  // The docs screenshot run uses its own folder, so it can start while the real
+  // Console (which holds the lock on .next) is running.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // Docs pages are MDX files (src/features/docs/content).
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
   // Workspace packages shipped as TypeScript source.

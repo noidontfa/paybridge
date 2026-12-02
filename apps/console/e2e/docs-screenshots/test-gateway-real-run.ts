@@ -9,6 +9,7 @@
  * walks the sample shop like a Customer (the same steps as
  * apps/sample-shop/e2e/shop.spec.ts) and saves four images (the fourth is the real Console's Gateway Connections screen) into public/docs/.
  * Only seed and sample data appear. Not run in CI and not part of `shots.ts`.
+ * `pnpm docs:screenshots:all` runs this after the mock-mode pipeline, once the stack is checked.
  */
 import path from 'node:path';
 import { chromium } from '@playwright/test';

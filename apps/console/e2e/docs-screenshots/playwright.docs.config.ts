@@ -19,6 +19,6 @@ export default defineConfig({
     timeout: 120_000,
     url: `http://localhost:${port}`,
     reuseExistingServer: true,
-    env: { CONSOLE_API_MOCKS: 'true', CONSOLE_API_BASE_URL: 'http://api.test:3000' },
+    env: { CONSOLE_API_MOCKS: 'true', CONSOLE_API_BASE_URL: 'http://api.test:3000', NEXT_DIST_DIR: '.next-docs' },
   },
 });

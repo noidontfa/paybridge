@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "docs:screenshots": "playwright test -c e2e/docs-screenshots/playwright.docs.config.ts",
     "docs:screenshots:test-gateway": "node e2e/docs-screenshots/test-gateway-real-run.ts",
+    "docs:screenshots:all": "node e2e/docs-screenshots/preflight.ts && pnpm docs:screenshots && pnpm docs:screenshots:test-gateway",
     "test:e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "devDependencies": {
