@@ -36,6 +36,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.',
     content: 'overview',
   },
+  {
+    slug: 'api-integration',
+    title: 'API integration',
+    group: 'Guides',
+    description: 'Create Payments from your own server, send the Customer to pay, and trust the result only from a verified Webhook.',
+    content: 'api-integration',
+  },
 ];
 
 export function docsHref(slug: string): string {
