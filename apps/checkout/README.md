@@ -65,6 +65,7 @@ Try it after `pnpm db:seed`: open the [sample shop](../sample-shop/README.md) on
 
 - `pnpm test`: unit tests (message protocol, session token, the server's routes and headers).
 - `pnpm build && pnpm test:e2e`: Playwright against the real API (its own database `paybridge_e2e_checkout`, migrated and seeded; Redis from docker compose), the built app, and plain HTML host pages on `http://localhost:5173` (allowed) and `http://shop.localhost:5174` (not allowed: the API's Origin check lets a Test key through from any `localhost` or `127.0.0.1` port, but not from other hosts, and the checkout may be framed only by the key's allowed origins). Set `PLAYWRIGHT_CHANNEL=chrome` to use the installed Chrome.
+  - `e2e/agent-setup.spec.ts` runs the agent setup scenario end to end. The built MCP server (`apps/mcp-server`; `pnpm build` builds it) runs over stdio with a new Agent key and sets up a Pricing Plan, Pricing Table, Publishable Key and Webhook Endpoint in Test Mode, and a page holding its snippet pays through the Test Gateway. The Console is not run: the spec reads the API routes behind the Console's screens.
 
 ## Return page
 

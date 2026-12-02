@@ -16,6 +16,7 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@paybridge/typescript-config": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
