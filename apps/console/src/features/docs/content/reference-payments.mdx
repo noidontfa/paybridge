@@ -1,0 +1,17 @@
+Payments lists every Payment of your Organization in the Console's current Mode, newest first. Open it from **Payments** in the sidebar.
+
+<Screenshot src="/docs/payments-list.png" alt="The Payments list" caption="The Payments list in Live Mode, with sample data." />
+
+**Who can see it.** Everyone who signs in to the Console: Operators, Organization Admins and Super Admins hold the `payments:view` Permission.
+
+## What you can do
+
+- Filter the list by status and by PaymentGateway, or search by Payment id or Upstream Reference.
+- Open a Payment to see its Amount, its status history and each PaymentTransaction (attempt) with its NextAction, Attempt Key and Provider Reference.
+- On a Payment, follow the Payment Events PayBridge emitted and the Webhooks it sent to your Webhook Endpoints.
+
+The Console only reads Payments. Your server creates them through the API, and your Customer pays on Embedded Checkout or on a page you build.
+
+<Callout>
+Test Mode and Live Mode never share Payments. A Payment you created with a test API Key is not in the Live list.
+</Callout>

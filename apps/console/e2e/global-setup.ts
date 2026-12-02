@@ -19,6 +19,8 @@ const ROUTES = [
   '/settings',
   '/docs',
   '/docs/go-live',
+  '/docs/api-integration',
+  '/docs/reference/payments',
   '/pricing-plans',
   '/pricing-plans/new',
   '/pricing-plans/warm-up',
