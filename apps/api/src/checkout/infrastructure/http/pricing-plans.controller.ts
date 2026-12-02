@@ -55,7 +55,8 @@ const editorView = (by: Actor) => {
   return { userId, role, name, label: actorLabel(by) };
 };
 
-const view = (plan: PricingPlan) => ({
+/** A Pricing Plan as the Console and agents read it. */
+export const pricingPlanView = (plan: PricingPlan) => ({
   id: plan.id,
   name: plan.name,
   description: plan.description,
@@ -73,7 +74,7 @@ const view = (plan: PricingPlan) => ({
 });
 
 const detailView = ({ plan, pricingTables }: PricingPlanDetail) => ({
-  ...view(plan),
+  ...pricingPlanView(plan),
   pricingTables,
 });
 
@@ -96,7 +97,7 @@ export class PricingPlansController {
   @ApiOperation({ summary: "List the Organization's Pricing Plans" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.plans.list(scope);
-    return { items: items.map(view) };
+    return { items: items.map(pricingPlanView) };
   }
 
   @Get(':id')
@@ -119,7 +120,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
   ) {
-    return view(await this.plans.create(scope, body, editor));
+    return pricingPlanView(await this.plans.create(scope, body, editor));
   }
 
   @Post(':id')
@@ -132,7 +133,7 @@ export class PricingPlansController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
   ) {
-    return view(await this.plans.update(scope, id, body, editor));
+    return pricingPlanView(await this.plans.update(scope, id, body, editor));
   }
 
   @Post(':id/archive')
@@ -173,7 +174,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return view(await this.copy.plan(scope, id, editor));
+    return pricingPlanView(await this.copy.plan(scope, id, editor));
   }
 
   @Delete(':id')

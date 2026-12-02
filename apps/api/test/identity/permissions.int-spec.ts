@@ -18,6 +18,7 @@ import {
 } from '../../src/payment-core/domain/value-objects/organization-scope.js';
 import { TransactionRunner } from '../../src/payment-core/domain/repositories/transaction-runner.js';
 import { apiErrorBodySchema } from '../contract/console/schemas.js';
+import { bearer, createApiKey } from '../setup/api-keys.js';
 import { createOrganization, defaultScope } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
@@ -223,6 +224,20 @@ describe('refusals', () => {
       .expect(403);
     expect(await attemptStatus(attemptId)).toBe('REQUIRES_REVIEW');
   });
+});
+
+describe('an operator route spelt in another letter case', () => {
+  it.each(['/Internal/payments', '/INTERNAL/api-keys'])(
+    'refuses a Payments key on %s',
+    async (path) => {
+      const key = await createApiKey(prisma);
+      const res = await request(app.getHttpServer())
+        .get(path)
+        .set(bearer(key))
+        .expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
+    },
+  );
 });
 
 describe('resolving a Review is a sensitive write', () => {

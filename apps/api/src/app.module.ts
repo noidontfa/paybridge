@@ -6,6 +6,7 @@ import { AppConfigModule } from './config/app-config.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { GatewaysModule } from './gateways/gateways.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AgentRefusalModule } from './identity/agent-refusal.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { AppLoggerModule } from './logger/app-logger.module.js';
 import { GatewayManagerModule } from './payment-core/gateway-manager.module.js';
@@ -25,6 +26,8 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     OrganizationProvisioningModule,
     CheckoutModule,
     WebhooksModule,
+    // Last: its catch-all must come after every module's agent routes.
+    AgentRefusalModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })

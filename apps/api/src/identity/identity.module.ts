@@ -7,9 +7,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import {
+  AuthenticateAgentKey,
   AuthenticateApiKey,
   CountApiKeys,
   CreateApiKey,
+  FindPresentedApiKey,
   ListApiKeys,
   RevokeApiKey,
 } from './application/use-cases/api-keys.js';
@@ -126,7 +128,9 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     CreateApiKey,
     ListApiKeys,
     RevokeApiKey,
+    FindPresentedApiKey,
     AuthenticateApiKey,
+    AuthenticateAgentKey,
     CountApiKeys,
     {
       provide: PublishableKeyRules,

@@ -1,4 +1,5 @@
 import type { Mode } from '../organization-scope.js';
+import type { AgentActor } from './actor.js';
 /** The signed-in User behind an operator request, from a verified access token. */
 export interface PrincipalUser {
   readonly id: string;
@@ -19,6 +20,17 @@ export interface CheckoutCredential {
   readonly allowedOrigins: readonly string[];
   /** The request's `Origin`, one of `allowedOrigins`. */
   readonly origin: string;
+}
+
+/**
+ * A tool using an Agent-kind API Key (ADR 0013): accepted only by agent
+ * routes. Set together with `user: null`.
+ */
+export interface AgentCredential {
+  /** The key and its creator, as a change is recorded (ADR 0014). */
+  readonly actor: AgentActor;
+  /** The fixed list PayBridge gives every Agent key. */
+  readonly permissions: readonly string[];
 }
 
 /**
@@ -45,6 +57,8 @@ export interface Principal {
   readonly user: PrincipalUser | null;
   /** Set only on checkout endpoints, for a Publishable Key. */
   readonly checkout?: CheckoutCredential;
+  /** Set only on agent routes, for an Agent key. */
+  readonly agent?: AgentCredential;
 }
 
 /** The request property the identity module's guard sets. */
