@@ -17,7 +17,7 @@ Use the **Test mode** switch in the top bar. A banner says "Test data" while it 
 </Step>
 
 <Step title="Check the Test Gateway connection">
-Open **Settings, Gateway Connections** (`/settings/gateway-connections`). In Test Mode the built-in Test Gateway is connected by default and listed as `test`, so there is nothing to enter. It is the simulator you will pay with. The other cards in the picture are the seed's fake and Stripe connections, which you can ignore.
+Open **Settings, Gateway Connections** (`/settings/gateway-connections`). In Test Mode the built-in Test Gateway is connected by default and listed as `test`, so there is nothing to enter. It is the PaymentGateway you will pay with. The other cards in the picture are the sample data's other Gateway Connections, which you can ignore.
 
 <Screenshot src="/docs/quickstart-gateway-connections.png" alt="The Gateway Connections screen in Test Mode" caption="Gateway Connections in Test Mode: the Test Gateway is the card named test." />
 </Step>
@@ -62,21 +62,21 @@ Open your Pricing Table again. Under **Embed**, pick the Publishable Key and cho
 
 | Attribute | What it does |
 | --- | --- |
-| `data-customer-ref` | Your own id for the Customer, such as their account id. It comes back in the Webhooks so you know whom to serve. It is sent from the browser, so it proves nothing by itself. |
+| `data-customer-ref` | Your own id for the Customer, such as your own id for them. It comes back in the Webhooks so you know whom to serve. It is sent from the browser, so it proves nothing by itself. |
 | `data-ask-email` | Set to `true` to ask the Customer for their email in the checkout. |
 | `data-success-url` | Where to send the Customer after paying. PayBridge adds `?paymentId=` to it. |
 | `data-cancel-url` | Where to send the Customer if they cancel. PayBridge adds `?paymentId=` to it too. |
 | `data-on-success`, `data-on-cancel`, `data-on-error` | Names of functions on your page. Gateways that pay inside the checkout (for example QR) call them instead of redirecting. |
 
 <Callout type="warning">
-Neither the success and cancel URLs nor the callbacks prove that a Payment succeeded: anyone can open `/result?paymentId=...` or call a function. They only tell your page which Payment to show. Grant access only after a verified `payment.succeeded` Webhook, or after reading the Payment with your server's API Key.
+Neither the success and cancel URLs nor the `data-on-*` functions prove that a Payment succeeded: anyone can open `/result?paymentId=...` or call a function. They only tell your page which Payment to show. Grant access only after a verified `payment.succeeded` Webhook, or after reading the Payment with your server's API Key.
 </Callout>
 </Step>
 
 ## 4. Pay in Test Mode
 
 <Step title="Choose the Test Gateway in the checkout">
-Open your page and choose a Pricing Plan (in the sample shop, **Buy now**). The checkout opens in a frame and lists the payment methods. Choose **Test Gateway**.
+Open your page and choose a Pricing Plan (in the sample shop, **Buy now**). The checkout opens in a frame and lists the PaymentGateways. Choose **Test Gateway**.
 
 <Screenshot src="/docs/quickstart-checkout-frame.png" alt="The sample shop with the checkout open and Test Gateway among the payment methods" caption="The checkout in the sample shop. If this frame is empty, the page's origin is missing from the Publishable Key." />
 </Step>
@@ -100,9 +100,9 @@ Choose **Paid** for this Quickstart. PayBridge's return page sends the Customer 
 ## 5. See the result
 
 <Step title="Find the Payment in the Console">
-Open **Payments** (`/payments`), still in Test Mode. The new Payment is listed with its status `SUCCEEDED`. Open it to see its PaymentTransactions (the attempts) and the Payment Events.
+Open **Payments** (`/payments`), with the **Test mode** switch still on: Test Mode and Live Mode never share data, so the Payment you just made appears only there. It is listed with its status `SUCCEEDED`. Open it to see its PaymentTransactions (the attempts) and the Payment Events.
 
-<Screenshot src="/docs/payments-list.png" alt="The Payments list with sample data" caption="The Payments list. This picture uses the Console's sample Live data, so yours will show only the Test Payments you made." />
+<Screenshot src="/docs/payments-list.png" alt="The Payments list with sample data" caption="The Payments list, here in Live Mode with the Console's sample data (the picture is not Test Mode). In Test Mode you see only the Test Payments you made." />
 </Step>
 
 <Step title="Add a Webhook Endpoint and see a delivery">

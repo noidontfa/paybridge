@@ -9,7 +9,11 @@
 See [spec](../spec.md).
 
 - [ ] One command regenerates all screenshots into the Console's public docs folder
-- [ ] Not part of CI
-- [ ] Unit test: every image referenced by docs content exists
-- [ ] No real secret or customer data appears in any image
-- [ ] Playwright: images on the overview page load
+- [x] Not part of CI
+- [x] Unit test: every image referenced by docs content exists
+- [x] No real secret or customer data appears in any image
+- [x] Playwright: images on the overview page load
+
+## Comments
+
+Intentionally unmet (first box): `pnpm docs:screenshots` regenerates the mock-mode images only. Four Quickstart images (checkout frame, Test Gateway page, sample shop result, Test-Mode Gateway Connections) need a real run and come from a second, by-hand command, `pnpm docs:screenshots:test-gateway`; it is also not part of CI. The Gateway Connections image is cropped to hide the signed-in seed admin's name. The tooling lives in `apps/console/e2e/docs-screenshots/`.

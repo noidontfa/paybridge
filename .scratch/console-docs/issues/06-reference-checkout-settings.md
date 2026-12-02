@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 See [spec](../spec.md).
 
-- [ ] One entry per section, each with a screenshot
-- [ ] The listed behaviours are explained
-- [ ] Playwright: pages render with table of contents
+- [x] One entry per section, each with a screenshot
+- [x] The listed behaviours are explained
+- [x] Playwright: pages render with table of contents

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { test } from '@playwright/test';
 import { SHOTS, VIEWPORT, shotFile } from './shots';
 
-const OUT_DIR = path.join(import.meta.dirname, '..', 'public', 'docs');
+const OUT_DIR = path.join(import.meta.dirname, '..', '..', 'public', 'docs');
 
 // One test per shot, each in a fresh context: light mode, one viewport, one Mode.
 for (const shot of SHOTS) {

@@ -5,15 +5,17 @@
  * The Console reaches the API only through its BFF and keeps that address on
  * the server (ADR 0004). A reader's own server calls the API directly, so the
  * guide needs the API's PUBLIC address, set in `NEXT_PUBLIC_PAYBRIDGE_API_URL`
- * (see `.env.example`). With it unset the guide assumes nothing: samples use a
- * placeholder and the Swagger link is replaced by guidance.
+ * (see `.env.example`). The Swagger page is linked from its own full URL,
+ * `NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL`, because where the API serves it is the
+ * API's setting, not something to guess. Unset, the guide assumes nothing:
+ * samples use a placeholder and the Swagger link is replaced by guidance.
  */
 
 /** The public API URL, as configured for this Console build; empty when not set. */
 export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_PAYBRIDGE_API_URL;
 
-/** The API serves Swagger UI at `/docs` on its own origin (apps/api `SWAGGER_PATH`). */
-const SWAGGER_PATH = '/docs';
+/** The full URL of the API's Swagger page, as configured; empty when not set. */
+export const PUBLIC_API_DOCS_URL = process.env.NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL;
 
 const PLACEHOLDER_API = 'https://YOUR_PAYBRIDGE_API';
 
@@ -22,10 +24,10 @@ function trimmed(url: string | undefined): string | null {
   return value ? value : null;
 }
 
-/** The API's Swagger UI address, or null when no public API URL is configured. */
-export function swaggerUrl(apiUrl: string | undefined = PUBLIC_API_URL): string | null {
-  const base = trimmed(apiUrl);
-  return base ? `${base}${SWAGGER_PATH}` : null;
+/** The API's Swagger page, exactly as configured, or null when it is not set. */
+export function swaggerUrl(docsUrl: string | undefined = PUBLIC_API_DOCS_URL): string | null {
+  const value = docsUrl?.trim();
+  return value ? value : null;
 }
 
 /** The API origin to put in samples: the configured one, else a placeholder. */

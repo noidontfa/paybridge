@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 See [spec](../spec.md).
 
-- [ ] The Platform entry is not shown to people who cannot see the Platform area
-- [ ] Concept definitions match GLOSSARY.md
-- [ ] Playwright: pages render with table of contents
+- [x] The Platform entry is not shown to people who cannot see the Platform area
+- [x] Concept definitions match GLOSSARY.md
+- [x] Playwright: pages render with table of contents

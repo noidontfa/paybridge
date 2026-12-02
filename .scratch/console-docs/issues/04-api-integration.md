@@ -4,11 +4,15 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 See [spec](../spec.md).
 
-- [ ] Samples use the API's real field names and work against a Test Mode API
-- [ ] Webhook verification, repeats and out-of-order delivery are explained
-- [ ] The Swagger link uses the configured API URL
-- [ ] Playwright: page renders with table of contents
+- [x] Samples use the API's real field names and work against a Test Mode API
+- [x] Webhook verification, repeats and out-of-order delivery are explained
+- [x] The Swagger link uses the configured API URL
+- [x] Playwright: page renders with table of contents
+
+## Comments
+
+The Swagger link now comes from its own full URL, `NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL`, not from the API URL plus an assumed path. The box is read as: the link uses configured URLs.

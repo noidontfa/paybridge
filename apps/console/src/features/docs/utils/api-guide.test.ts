@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { apiBase, createPaymentSamples, swaggerUrl, verifyFunctionSource } from './api-guide';
 
 describe('the public API URL', () => {
-  it('links Swagger from the configured URL, ignoring a trailing slash', () => {
-    expect(swaggerUrl('http://localhost:9999')).toBe('http://localhost:9999/docs');
-    expect(swaggerUrl('https://api.example.com/')).toBe('https://api.example.com/docs');
+  it('links Swagger from its own configured URL, without assuming a path', () => {
+    expect(swaggerUrl('http://localhost:9999/swagger-ui')).toBe('http://localhost:9999/swagger-ui');
+    expect(swaggerUrl(' https://api.example.com/reference ')).toBe('https://api.example.com/reference');
   });
 
   it('assumes nothing when it is not configured', () => {

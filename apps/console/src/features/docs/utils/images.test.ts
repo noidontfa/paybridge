@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SHOTS, shotFile } from '../../../../docs-screenshots/shots';
+import { SHOTS, shotFile } from '../../../../e2e/docs-screenshots/shots';
 import { DOCS_CONTENT_DIR } from './pages';
 
 const root = process.cwd();

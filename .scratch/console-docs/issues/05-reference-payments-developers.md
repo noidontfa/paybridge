@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 See [spec](../spec.md).
 
-- [ ] One entry per section, each with a screenshot
-- [ ] Exceptions = Reviews is stated
-- [ ] Playwright: pages render with table of contents
+- [x] One entry per section, each with a screenshot
+- [x] Exceptions = Reviews is stated
+- [x] Playwright: pages render with table of contents

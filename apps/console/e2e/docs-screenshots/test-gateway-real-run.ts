@@ -15,7 +15,7 @@ import { chromium } from '@playwright/test';
 
 const SHOP_URL = process.env.SAMPLE_SHOP_URL ?? 'http://localhost:5175';
 const CONSOLE_URL = process.env.CONSOLE_URL ?? 'http://localhost:8888';
-const OUT_DIR = path.join(import.meta.dirname, '..', 'public', 'docs');
+const OUT_DIR = path.join(import.meta.dirname, '..', '..', 'public', 'docs');
 const VIEWPORT = { width: 1280, height: 800 };
 
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
@@ -59,7 +59,11 @@ try {
   await consolePage.goto(`${CONSOLE_URL}/settings/gateway-connections`);
   await consolePage.getByRole('heading', { name: 'Gateway Connections' }).waitFor();
   await consolePage.getByRole('status', { name: 'Loading Gateway Connections' }).waitFor({ state: 'hidden' });
-  await consolePage.screenshot({ path: path.join(OUT_DIR, 'quickstart-gateway-connections.png'), animations: 'disabled' });
+  await consolePage.screenshot({ path: path.join(OUT_DIR, 'quickstart-gateway-connections.png'),
+    animations: 'disabled',
+    // Without the sidebar: the real run is signed in as the seed's admin, whose name sits there.
+    clip: { x: 256, y: 0, width: VIEWPORT.width - 256, height: VIEWPORT.height },
+  });
   await consoleContext.close();
 } finally {
   await browser.close();

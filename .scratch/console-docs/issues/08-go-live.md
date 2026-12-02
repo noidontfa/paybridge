@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 See [spec](../spec.md).
 
-- [ ] Each step names its Console page and has a picture
-- [ ] The checklist matches the glossary's rules on Mode
-- [ ] Playwright: page renders with table of contents
+- [x] Each step names its Console page and has a picture
+- [x] The checklist matches the glossary's rules on Mode
+- [x] Playwright: page renders with table of contents

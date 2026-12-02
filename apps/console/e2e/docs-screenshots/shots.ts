@@ -7,7 +7,7 @@
  *   - `name`   kebab-case; the image is `/docs/<name>.png` in MDX `<Screenshot src=...>`
  *   - `route`  the Console route to open (mock mode, Live data unless `mode: 'test'`)
  *   - `setup`  optional: get the screen into the state to show (click, fill, create
- *              sample data through `page.request.post('/api/bff/internal/...')`).
+ *              sample data through `post(page, '<route>', body)` from `sample-data.ts`).
  *              Use sample data and placeholder keys only; never type a real secret.
  *   - `mode`   optional, default `live`. In mock mode the Test store starts empty.
  *   - `locator` optional: photograph only this element instead of the page.
@@ -18,6 +18,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { quickstartShots } from './quickstart-shots';
+import { planInput, post } from './sample-data';
 
 export interface Shot {
   name: string;
@@ -46,7 +47,7 @@ export const SHOTS: readonly Shot[] = [
   // Generic screens, enough to prove the pipeline; later tickets append theirs.
   { name: 'payments-list', route: '/payments' },
   { name: 'gateways', route: '/gateways' },
-  // Quickstart (docs-screenshots/quickstart-shots.ts)
+  // Quickstart (quickstart-shots.ts)
   ...quickstartShots,
 
   // Reference: Checkout and Settings (ticket 06).
@@ -68,9 +69,7 @@ export const SHOTS: readonly Shot[] = [
     route: '/settings/publishable-keys',
     mode: 'test',
     setup: async (page) => {
-      await page.request.post('/api/bff/internal/publishable-keys', {
-        data: { label: 'Landing page', allowedOrigins: ['https://shop.example.com', 'http://localhost:5175'] },
-      });
+      await post(page, 'publishable-keys', { label: 'Landing page', allowedOrigins: ['https://shop.example.com', 'http://localhost:5175'] });
       await page.reload();
       await page.getByText('Landing page').first().waitFor();
     },
@@ -92,9 +91,7 @@ export const SHOTS: readonly Shot[] = [
     route: '/settings/webhook-endpoints',
     mode: 'test',
     setup: async (page) => {
-      await page.request.post('/api/bff/internal/webhook-endpoints', {
-        data: { url: 'http://localhost:5175/webhooks', eventKinds: ['payment.created', 'payment.succeeded'] },
-      });
+      await post(page, 'webhook-endpoints', { url: 'http://localhost:5175/webhooks', eventKinds: ['payment.created', 'payment.succeeded'] });
       await page.reload();
       await page.getByText('http://localhost:5175/webhooks').first().waitFor();
     },
@@ -114,10 +111,7 @@ export const SHOTS: readonly Shot[] = [
     name: 'go-live-publishable-key',
     route: '/settings/publishable-keys',
     setup: async (page) => {
-      const created = await page.request.post('/api/bff/internal/publishable-keys', {
-        data: { label: 'Production website', allowedOrigins: ['https://shop.example.com'] },
-      });
-      if (!created.ok()) throw new Error(`could not create the sample Publishable Key: ${created.status()}`);
+      await post(page, 'publishable-keys', { label: 'Production website', allowedOrigins: ['https://shop.example.com'] });
       await page.reload();
       await page.getByText('Production website').first().waitFor();
     },
@@ -127,20 +121,7 @@ export const SHOTS: readonly Shot[] = [
     route: '/pricing-plans',
     mode: 'test',
     setup: async (page) => {
-      const created = await page.request.post('/api/bff/internal/pricing-plans', {
-        data: {
-          name: 'Pro',
-          description: 'For growing teams',
-          features: [{ text: 'Unlimited projects', included: true }],
-          amount: '299000',
-          allowedGatewayIds: [],
-          successUrl: null,
-          cancelUrl: null,
-          expiryMinutes: 30,
-        },
-      });
-      if (!created.ok()) throw new Error(`could not create the sample Pricing Plan: ${created.status()}`);
-      const { id } = (await created.json()) as { id: string };
+      const { id } = await post<{ id: string }>(page, 'pricing-plans', planInput('Pro', '299000', 'For growing teams', [{ text: 'Unlimited projects', included: true }]));
       await page.goto(`/pricing-plans/${id}`);
       await page.getByRole('region', { name: 'Copy to Live' }).waitFor();
     },

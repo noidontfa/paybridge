@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 See [spec](../spec.md).
 
-- [ ] An Admin sees Docs in the sidebar and the overview with the flow diagram
-- [ ] An Operator sees no Docs item and gets nothing at any docs route
-- [ ] Adding a page needs only one MDX file and one list entry
-- [ ] Unit test: every page-list entry has a content file
-- [ ] Playwright (mock mode): Admin and Operator cases pass
-- [ ] Lint, typecheck and build pass
+- [x] An Admin sees Docs in the sidebar and the overview with the flow diagram
+- [x] An Operator sees no Docs item and gets nothing at any docs route
+- [x] Adding a page needs only one MDX file and one list entry
+- [x] Unit test: every page-list entry has a content file
+- [x] Playwright (mock mode): Admin and Operator cases pass
+- [x] Lint, typecheck and build pass

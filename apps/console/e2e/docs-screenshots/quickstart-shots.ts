@@ -5,29 +5,10 @@
  * picture too (mock mode has no Test Gateway connection).
  */
 import type { Page } from '@playwright/test';
+import { planInput, post } from './sample-data';
 import type { Shot } from './shots';
 
 const ORIGIN = 'http://localhost:5175';
-
-async function post<T>(page: Page, path: string, data: unknown): Promise<T> {
-  const response = await page.request.post(`/api/bff/internal/${path}`, { data });
-  if (!response.ok()) throw new Error(`POST ${path} failed: ${response.status()}`);
-  return (await response.json()) as T;
-}
-
-const planInput = (name: string, amount: string, description: string) => ({
-  name,
-  description,
-  features: [
-    { text: '1 project', included: true },
-    { text: 'Email support', included: true },
-  ],
-  amount,
-  allowedGatewayIds: [],
-  successUrl: null,
-  cancelUrl: null,
-  expiryMinutes: 30,
-});
 
 /** Two Test Pricing Plans, a Publishable Key and a Pricing Table that uses them. */
 async function createCheckout(page: Page) {

@@ -39,7 +39,7 @@ Open [Webhook Endpoints](/settings/webhook-endpoints) in Test Mode and add the p
   </p>
 ) : (
   <Callout type="note">
-    The API reference (Swagger) is served by the API itself, at <code>/docs</code> on the API's own address. This Console has no public API address configured, so ask whoever runs PayBridge for the address, or set <code>NEXT_PUBLIC_PAYBRIDGE_API_URL</code> for this Console so this page links to it.
+    The API reference (Swagger) is served by the API itself. This Console has no API reference address configured, so ask whoever runs PayBridge where it is, or set <code>NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL</code> for this Console so this page links to it.
   </Callout>
 )}
 
@@ -113,7 +113,7 @@ The event kinds are `payment.created`, `payment.succeeded`, `payment.cancelled`,
 - **Expect repeats.** PayBridge delivers at least once. A retry after a timeout, or a resend from Webhook deliveries in the Console, delivers the same event again. Keep the ids of events you handled (`id` in the body) in durable storage and answer `200` to a repeat without acting again.
 - **Expect any order.** Webhooks for one Payment can arrive out of order, and a failed delivery is retried for several days. Do not assume `payment.created` comes first.
 - **There is no failure event.** No `payment.failed` kind exists. A declined attempt leaves the Payment `PENDING`, so the Customer can try again until it succeeds, is cancelled, or expires.
-- **Grant only on a verified `payment.succeeded`.** Never grant access because the Customer's browser arrived at your `returnUrl` or because a snippet callback fired: anyone can fake those, and a `paymentId` in a URL proves nothing.
+- **Grant only on a verified `payment.succeeded`.** Never grant access because the Customer's browser arrived at your `returnUrl` or because a snippet's `data-on-success` function ran: anyone can forge those, and a `paymentId` in a URL proves nothing.
 - **Answer fast.** Reply `200` once you have recorded the event, and do the slow work after. A non-`2xx` answer is retried.
 
 <Snippet code={receiverSample} label="A Webhook receiver (Node)" />
