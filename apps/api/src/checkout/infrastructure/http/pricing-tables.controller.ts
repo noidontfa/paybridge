@@ -36,7 +36,7 @@ import {
 
 // Shapes only; the Pricing Table rules (plan count, recommended plan, colour,
 // button text) are checked by the domain so every caller gets the same answers.
-const tableSchema = z.object({
+export const tableSchema = z.object({
   name: z.string(),
   planIds: z.array(z.uuid()).max(10),
   recommendedPlanId: z.uuid().nullable().optional(),
@@ -45,7 +45,7 @@ const tableSchema = z.object({
   language: z.enum(PRICING_TABLE_LANGUAGES),
   buttonText: z.string(),
 });
-type TableBody = z.output<typeof tableSchema>;
+export type TableBody = z.output<typeof tableSchema>;
 
 /** The accountable User (an Agent key's creator), and how the writer is named. */
 const editorView = (by: Actor) => {
@@ -53,7 +53,8 @@ const editorView = (by: Actor) => {
   return { userId, role, name, label: actorLabel(by) };
 };
 
-const view = (table: PricingTable) => ({
+/** A Pricing Table as the Console and agents read it. */
+export const pricingTableView = (table: PricingTable) => ({
   id: table.id,
   name: table.name,
   planIds: table.planIds,
@@ -86,7 +87,7 @@ export class PricingTablesController {
   @ApiOperation({ summary: "List the Organization's Pricing Tables" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.tables.list(scope);
-    return { items: items.map(view) };
+    return { items: items.map(pricingTableView) };
   }
 
   @Get(':id')
@@ -96,7 +97,7 @@ export class PricingTablesController {
     @CurrentScope() scope: OrganizationScope,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return view(await this.tables.get(scope, id));
+    return pricingTableView(await this.tables.get(scope, id));
   }
 
   @Post()
@@ -107,7 +108,7 @@ export class PricingTablesController {
     @CurrentActor() editor: Actor,
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
-    return view(await this.tables.create(scope, body, editor));
+    return pricingTableView(await this.tables.create(scope, body, editor));
   }
 
   @Post(':id')
@@ -120,7 +121,7 @@ export class PricingTablesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
-    return view(await this.tables.update(scope, id, body, editor));
+    return pricingTableView(await this.tables.update(scope, id, body, editor));
   }
 
   @Post(':id/copy-to-live')
@@ -134,7 +135,7 @@ export class PricingTablesController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return view(await this.copy.table(scope, id, editor));
+    return pricingTableView(await this.copy.table(scope, id, editor));
   }
 
   @Delete(':id')

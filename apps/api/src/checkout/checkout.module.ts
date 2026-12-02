@@ -13,6 +13,7 @@ import {
   PricingTablesOfPlan,
 } from './domain/services/pricing-plan-references.js';
 import { AgentPricingPlansController } from './infrastructure/http/agent-pricing-plans.controller.js';
+import { AgentPricingTablesController } from './infrastructure/http/agent-pricing-tables.controller.js';
 import { PricingPlansController } from './infrastructure/http/pricing-plans.controller.js';
 import { PrismaTransactionRunner } from './infrastructure/prisma/transaction-runner.js';
 import { PaymentCoreModule } from '../payment-core/port/payments.js';
@@ -39,6 +40,7 @@ import { CheckoutPricingTablesController } from './infrastructure/http/checkout-
     PricingPlansController,
     AgentPricingPlansController,
     PricingTablesController,
+    AgentPricingTablesController,
     CheckoutPricingTablesController,
     CheckoutPaymentsController,
     CheckoutFrameController,
