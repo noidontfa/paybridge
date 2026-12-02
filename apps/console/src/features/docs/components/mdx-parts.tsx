@@ -25,10 +25,10 @@ export function Step({ title, children }: { title: string; children?: ReactNode 
 /** An image of a real Console screen, at a fixed width, with a caption. `src` is under `/docs/`. */
 export function Screenshot({ src, alt, caption }: { src: string; alt: string; caption?: string }) {
   return (
-    <figure className="my-4">
+    <figure className="mx-auto my-4 max-w-[720px]">
       {/* Fixed width: the screenshots are taken at one viewport. */}
-      <img src={src} alt={alt} width={720} className="h-auto w-full max-w-[720px] rounded-lg border" />
-      {caption && <figcaption className="mt-1 text-xs text-muted-foreground">{caption}</figcaption>}
+      <img src={src} alt={alt} width={720} className="h-auto w-full rounded-lg border" />
+      {caption && <figcaption className="mt-1 text-center text-xs text-muted-foreground">{caption}</figcaption>}
     </figure>
   );
 }
