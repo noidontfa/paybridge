@@ -30,6 +30,7 @@ import {
   WebhookUrlGuard,
 } from './domain/services/ports.js';
 import { webhookDeliveryOptionsProvider } from './infrastructure/config/delivery-options.js';
+import { AgentWebhookEndpointsController } from './infrastructure/http/agent-webhook-endpoints.controller.js';
 import {
   HttpWebhookSender,
   PolicyWebhookUrlGuard,
@@ -69,6 +70,7 @@ import {
     WebhookEndpointsController,
     WebhookEndpointTestsController,
     WebhookDeliveriesController,
+    AgentWebhookEndpointsController,
     AgentWebhookDeliveriesController,
   ],
   providers: [
