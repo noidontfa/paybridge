@@ -1,0 +1,37 @@
+<Callout type="admin">
+This page is for Super Admins. A Super Admin runs the PayBridge platform itself and belongs to no Organization. The Platform area needs the Permissions to manage Organizations and Super Admins; other Roles do not see it, and this page is hidden from them too.
+</Callout>
+
+The Platform group in the sidebar has two screens: Organizations and Super Admins.
+
+## Organizations
+
+An **Organization** is a business that collects payments through PayBridge. Every Payment, PaymentTransaction, Refund and Review belongs to exactly one Organization, and nobody in one Organization can see another Organization's data.
+
+<Screenshot src="/docs/platform-organizations.png" alt="The Organizations screen in the Platform area" caption="Organizations, with the form to create one above the list." />
+
+<Step title="Create an Organization">
+Open Organizations under Platform. Enter the Organization name and the email of its first Organization Admin, then choose Create Organization. That person receives an Invitation and sets their own password when they accept it. Organization Admins invite the rest of the Organization's Users.
+</Step>
+
+<Step title="Suspend or reactivate it">
+Choose Suspend in the Organization's row. A suspended Organization accepts no new Payments in either Mode and its Users cannot sign in, but Callbacks for attempts already under way are still processed. Choose Reactivate to undo it.
+</Step>
+
+<Callout type="warning">
+Suspending stops an Organization's Users from signing in straight away. Check with the Organization first.
+</Callout>
+
+## Super Admins
+
+<Screenshot src="/docs/platform-super-admins.png" alt="The Super Admins screen in the Platform area" caption="Super Admins, with the form to invite one above the list." />
+
+<Step title="Invite a Super Admin">
+Open Super Admins under Platform, enter an email and choose Invite Super Admin. The person gets an Invitation and sets their own password.
+</Step>
+
+<Step title="Deactivate or reactivate one">
+Choose Deactivate in the person's row. A deactivated User cannot sign in and cannot change anything from that moment; they lose even read access within minutes. Their past actions stay recorded under their name. Choose Reactivate to undo it.
+</Step>
+
+Anything a Super Admin changes inside an Organization is shown to that Organization as done by the platform.

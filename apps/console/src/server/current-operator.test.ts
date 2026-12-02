@@ -16,7 +16,17 @@ describe('asMockRole', () => {
   it('leaves the mock identity allowed to do everything otherwise', async () => {
     const { asMockRole } = await import('./current-operator');
     expect(asMockRole(DEFAULT_OPERATOR, undefined)).toEqual(DEFAULT_OPERATOR);
-    expect(asMockRole(DEFAULT_OPERATOR, 'ORGANIZATION_ADMIN')).toEqual(DEFAULT_OPERATOR);
+    expect(asMockRole(DEFAULT_OPERATOR, 'SUPER_ADMIN')).toEqual(DEFAULT_OPERATOR);
+  });
+
+  it('makes the mock identity an Organization Admin: Operator Permissions plus management, but no Platform', async () => {
+    const { asMockRole } = await import('./current-operator');
+    const operator = asMockRole(DEFAULT_OPERATOR, 'ORGANIZATION_ADMIN');
+    expect(operator.role).toBe('ORGANIZATION_ADMIN');
+    expect(operator.permissions).toContain('api-keys:manage');
+    expect(operator.permissions).toContain('payments:view');
+    expect(operator.permissions).not.toContain('organizations:manage');
+    expect(operator.permissions).not.toContain('super-admins:manage');
   });
 });
 

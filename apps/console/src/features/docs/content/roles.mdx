@@ -1,0 +1,39 @@
+Every User holds one **Role**: Super Admin, Organization Admin or Operator. A Role grants a fixed set of **Permissions**. The Console shows a screen only to a User who holds the Permission it needs, so what you see in the sidebar depends on your Role. Roles and Permissions have no Mode: the same User does the same things in Live Mode and in Test Mode.
+
+## What each Role can do
+
+| Permission | What it allows | Operator | Organization Admin | Super Admin |
+| --- | --- | :-: | :-: | :-: |
+| `payments:view` | See Payments, Callbacks, Events and the Audit log | Yes | Yes | Yes |
+| `reviews:resolve` | Resolve a Review in Exceptions | Yes | Yes | Yes |
+| `pricing:view` | See Pricing Plans and Pricing Tables | Yes | Yes | Yes |
+| `webhook-deliveries:view` | See Webhook deliveries | Yes | Yes | Yes |
+| `webhook-deliveries:resend` | Resend a failed Webhook | Yes | Yes | Yes |
+| `pricing:manage` | Create and change Pricing Plans and Pricing Tables | No | Yes | Yes |
+| `users:manage` | Invite Users and change their Role or access | No | Yes | Yes |
+| `api-keys:manage` | Create and revoke API Keys (and open these Docs) | No | Yes | Yes |
+| `gateway-connections:manage` | Connect and disable PaymentGateways | No | Yes | Yes |
+| `publishable-keys:manage` | Create and revoke Publishable Keys | No | Yes | Yes |
+| `webhook-endpoints:manage` | Create and change Webhook Endpoints | No | Yes | Yes |
+| `organizations:manage` | Create, suspend and reactivate Organizations (Platform) | No | No | Yes |
+| `super-admins:manage` | Invite and deactivate Super Admins (Platform) | No | No | Yes |
+
+## The three Roles
+
+**Operator.** A User of an Organization who monitors that Organization's Payments and Webhooks, resends failed Webhooks, and resolves its Reviews. An Operator can see Pricing Plans but not change them. Every status change an Operator makes is recorded with their identity and a note.
+
+**Organization Admin.** A User who manages one Organization: its Users, API Keys, Gateway Connections, Pricing Plans, Publishable Keys and Webhook Endpoints, on top of everything an Operator does. An Organization always has at least one active Organization Admin.
+
+**Super Admin.** A User who runs the PayBridge platform itself and belongs to no Organization. A Super Admin can do anything in any Organization and in either Mode, including resolving its Reviews. Anything a Super Admin changes in an Organization is shown to that Organization as done by the platform.
+
+<Callout type="note">
+These Docs open for people who can manage API Keys: Organization Admins and Super Admins. An Operator does not see Docs in the sidebar.
+</Callout>
+
+## Inviting people
+
+An **Invitation** is an email asking a person to become a User with a given Role. The person sets their own password when they accept it. A Super Admin invites an Organization's first Organization Admin; Organization Admins invite the rest, from Users and Invitations under Settings.
+
+<Callout type="note">
+Someone working for two Organizations has two Users, one in each. A deactivated User cannot sign in and cannot change anything from that moment, and their past actions stay recorded under their name.
+</Callout>
