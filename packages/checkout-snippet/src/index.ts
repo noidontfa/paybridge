@@ -1,6 +1,7 @@
-// The Embedded Checkout snippet contract. The Console writes the snippet a
-// developer pastes into a host page; the checkout app's SDK reads the same
-// script tag. Both import the names from here, so they cannot drift apart.
+// The Embedded Checkout snippet contract. The Console and the API (for an
+// agent) write the snippet a developer pastes into a host page; the checkout
+// app's SDK reads the same script tag. All import it from here, so they cannot
+// drift apart.
 //
 //   <script src="<checkout app>/v1/paybridge.js"
 //           data-key="pb_pk_…" data-table="<Pricing Table id>"
@@ -34,3 +35,32 @@ export type SnippetAttribute =
 /** The major version the snippet pins: fixes arrive without a new snippet. */
 export const SDK_MAJOR = 1;
 export const SDK_PATH = `/v${SDK_MAJOR}/paybridge.js`;
+
+function attribute(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * The embed snippet for a Pricing Table: one script tag that loads the SDK
+ * from the checkout app at `checkoutUrl`.
+ */
+export function buildSnippet({
+  checkoutUrl,
+  publishableKey,
+  pricingTableId,
+}: {
+  checkoutUrl: string;
+  publishableKey: string;
+  pricingTableId: string;
+}): string {
+  const src = `${checkoutUrl.replace(/\/+$/, '')}${SDK_PATH}`;
+  return (
+    `<script src="${attribute(src)}"\n` +
+    `  ${SNIPPET_ATTRIBUTES.key}="${attribute(publishableKey)}"\n` +
+    `  ${SNIPPET_ATTRIBUTES.table}="${attribute(pricingTableId)}"></script>`
+  );
+}

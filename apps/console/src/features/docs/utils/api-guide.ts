@@ -95,6 +95,13 @@ export function agentListPlansSample(apiUrl: string | undefined = PUBLIC_API_URL
   -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
 }
 
+/** The Embedded Checkout snippet an agent asks for: `GET /api/agent/pricing-tables/:id/snippet`. */
+export function agentSnippetSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
+  const base = apiBase(apiUrl);
+  return `curl "${base}/api/agent/pricing-tables/$PRICING_TABLE_ID/snippet?publishableKeyId=$PUBLISHABLE_KEY_ID" \\
+  -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
+}
+
 /** Chooses how a Test Gateway attempt ends: `POST /api/test-attempts/:attemptKey/outcome`. */
 export function testOutcomeSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
   const base = apiBase(apiUrl);

@@ -33,6 +33,11 @@ test('the Quickstart shows how to create an Agent key and connect an agent with 
   await expect(article.locator('pre[aria-label="List Pricing Plans with the Agent key (curl)"]')).toContainText(
     'http://api.test:9999/api/agent/pricing-plans',
   );
+  await expect(article.getByRole('heading', { level: 3, name: 'Let it build the checkout' })).toBeVisible();
+  await expect(article.locator('pre[aria-label="Get the Test snippet with the Agent key (curl)"]')).toContainText(
+    'http://api.test:9999/api/agent/pricing-tables/$PRICING_TABLE_ID/snippet',
+  );
+  await expect(article.getByRole('heading', { level: 3, name: 'Let it check the test Payment' })).toBeVisible();
 });
 
 test('the snippet in the Quickstart is what the Pricing Table screen generates', async ({ page }) => {

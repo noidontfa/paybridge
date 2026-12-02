@@ -19,11 +19,13 @@ import { ApiKeysController } from './infrastructure/http/api-keys.controller.js'
 import {
   AuthenticatePublishableKey,
   CreatePublishableKey,
+  GetActivePublishableKey,
   ListPublishableKeys,
   RevokePublishableKey,
   SetPublishableKeyOrigins,
 } from './application/use-cases/publishable-keys.js';
 import { PublishableKeysController } from './infrastructure/http/publishable-keys.controller.js';
+import { AgentPublishableKeysController } from './infrastructure/http/agent-publishable-keys.controller.js';
 import { CheckoutCorsMiddleware } from './infrastructure/http/checkout-cors.middleware.js';
 import { PublishableKeyRules } from './domain/services/publishable-key-rules.js';
 import {
@@ -90,6 +92,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     InvitationsController,
     ApiKeysController,
     PublishableKeysController,
+    AgentPublishableKeysController,
     UsersController,
     SuperAdminsController,
   ],
@@ -148,6 +151,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     },
     CreatePublishableKey,
     ListPublishableKeys,
+    GetActivePublishableKey,
     SetPublishableKeyOrigins,
     RevokePublishableKey,
     AuthenticatePublishableKey,
@@ -169,7 +173,12 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     SetOrganizationSuspension,
     ManageSuperAdmins,
   ],
-  exports: [EmailSender, GetOrganization, PrincipalResolver],
+  exports: [
+    EmailSender,
+    GetActivePublishableKey,
+    GetOrganization,
+    PrincipalResolver,
+  ],
 })
 export class IdentityModule implements NestModule {
   /** CORS for the checkout endpoints; the middleware ignores every other path. */

@@ -1,10 +1,10 @@
-import { SDK_PATH, SNIPPET_ATTRIBUTES as ATTR } from '@paybridge/checkout-snippet';
+import { buildSnippet as buildSharedSnippet, SDK_PATH, SNIPPET_ATTRIBUTES as ATTR } from '@paybridge/checkout-snippet';
 
 /**
  * The embed snippet for a Pricing Table: one script tag that loads the shared,
- * versioned PayBridge SDK from the checkout app (`apps/checkout`). The
- * attribute names come from `@paybridge/checkout-snippet`, which the SDK reads
- * them by too.
+ * versioned PayBridge SDK from the checkout app (`apps/checkout`). The tag and
+ * its attribute names come from `@paybridge/checkout-snippet`, which the API
+ * writes and the SDK reads them by too.
  */
 
 /**
@@ -26,23 +26,14 @@ export const SNIPPET_OPTIONAL_ATTRIBUTES: readonly { name: string; description: 
   { name: ATTR.cancelUrl, description: 'Where to send the Customer if they cancel. Overrides the Pricing Plan’s cancel URL.' },
 ];
 
-function attribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
+/** The shared snippet, pointing at this Console's checkout app unless told otherwise. */
 export function buildSnippet({
   checkoutUrl = CHECKOUT_URL,
-  publishableKey,
-  pricingTableId,
+  ...snippet
 }: {
   checkoutUrl?: string;
   publishableKey: string;
   pricingTableId: string;
 }): string {
-  const src = `${checkoutUrl.replace(/\/+$/, '')}${SDK_PATH}`;
-  return (
-    `<script src="${attribute(src)}"\n` +
-    `  ${ATTR.key}="${attribute(publishableKey)}"\n` +
-    `  ${ATTR.table}="${attribute(pricingTableId)}"></script>`
-  );
+  return buildSharedSnippet({ checkoutUrl, ...snippet });
 }
