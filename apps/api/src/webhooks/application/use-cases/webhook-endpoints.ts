@@ -35,7 +35,8 @@ export interface CreatedWebhookEndpoint {
 
 /**
  * Webhook Endpoint management for an Organization Admin (or a Super Admin
- * working in the Organization). Every write records who made it.
+ * working in the Organization), and for an Agent key creating, listing and
+ * deleting in Test Mode. Every write records who made it.
  */
 @Injectable()
 export class ManageWebhookEndpoints {
