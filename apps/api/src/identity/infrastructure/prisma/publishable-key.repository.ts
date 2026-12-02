@@ -1,4 +1,7 @@
-import { roleOf } from '../../../common/principal/actor.js';
+import {
+  actorFromRecord,
+  recordActor,
+} from '../../../common/principal/actor.js';
 import {
   scopeData,
   scopeWhere,
@@ -14,12 +17,19 @@ import type {
 import { PublishableKeyRepository } from '../../domain/repositories/publishable-key.repository.js';
 import type { DbContext } from './db.js';
 
-const writer = (
-  userId: string | null,
-  role: string | null,
-  name: string | null,
-): Actor | null =>
-  userId && role ? { userId, role: roleOf(role), name: name ?? '' } : null;
+/** Null where no writer was recorded (a seeded or older row). */
+const writer = (columns: {
+  userId: string | null;
+  role: string | null;
+  name: string | null;
+  apiKeyId: string | null;
+  apiKeyLabel: string | null;
+}): Actor | null => {
+  const { userId, role, name } = columns;
+  return userId && role
+    ? actorFromRecord({ ...columns, userId, role, name: name ?? '' })
+    : null;
+};
 
 function toEntity(row: PublishableKeyRow): PublishableKey {
   return {
@@ -32,25 +42,44 @@ function toEntity(row: PublishableKeyRow): PublishableKey {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     revokedAt: row.revokedAt,
-    createdBy: writer(
-      row.createdByUserId,
-      row.createdByRole,
-      row.createdByName,
-    ),
-    updatedBy: writer(
-      row.updatedByUserId,
-      row.updatedByRole,
-      row.updatedByName,
-    ),
+    createdBy: writer({
+      userId: row.createdByUserId,
+      role: row.createdByRole,
+      name: row.createdByName,
+      apiKeyId: row.createdByApiKeyId,
+      apiKeyLabel: row.createdByApiKeyLabel,
+    }),
+    updatedBy: writer({
+      userId: row.updatedByUserId,
+      role: row.updatedByRole,
+      name: row.updatedByName,
+      apiKeyId: row.updatedByApiKeyId,
+      apiKeyLabel: row.updatedByApiKeyLabel,
+    }),
   };
 }
 
-const updatedBy = (by: Actor, at: Date) => ({
-  updatedAt: at,
-  updatedByUserId: by.userId,
-  updatedByRole: by.role,
-  updatedByName: by.name,
-});
+const createdByColumns = (by: Actor | null) => {
+  const record = by && recordActor(by);
+  return {
+    createdByUserId: record?.userId ?? null,
+    createdByRole: record?.role ?? null,
+    createdByName: record?.name ?? null,
+    createdByApiKeyId: record?.apiKeyId ?? null,
+    createdByApiKeyLabel: record?.apiKeyLabel ?? null,
+  };
+};
+
+const updatedByColumns = (by: Actor | null) => {
+  const record = by && recordActor(by);
+  return {
+    updatedByUserId: record?.userId ?? null,
+    updatedByRole: record?.role ?? null,
+    updatedByName: record?.name ?? null,
+    updatedByApiKeyId: record?.apiKeyId ?? null,
+    updatedByApiKeyLabel: record?.apiKeyLabel ?? null,
+  };
+};
 
 /** Publishable Keys in `iam_publishable_keys`, stored in clear (not secret). */
 export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
@@ -71,12 +100,8 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
         allowedOrigins: [...key.allowedOrigins],
         createdAt: key.createdAt,
         updatedAt: key.createdAt,
-        createdByUserId: key.createdBy?.userId ?? null,
-        createdByRole: key.createdBy?.role ?? null,
-        createdByName: key.createdBy?.name ?? null,
-        updatedByUserId: key.createdBy?.userId ?? null,
-        updatedByRole: key.createdBy?.role ?? null,
-        updatedByName: key.createdBy?.name ?? null,
+        ...createdByColumns(key.createdBy),
+        ...updatedByColumns(key.createdBy),
       },
     });
     return toEntity(row);
@@ -123,7 +148,11 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
     const where = { id, ...scopeData(scope) };
     await this.ctx.db.publishableKey.updateMany({
       where,
-      data: { allowedOrigins: [...allowedOrigins], ...updatedBy(by, at) },
+      data: {
+        allowedOrigins: [...allowedOrigins],
+        updatedAt: at,
+        ...updatedByColumns(by),
+      },
     });
     const row = await this.ctx.db.publishableKey.findFirstOrThrow({ where });
     return toEntity(row);
@@ -137,7 +166,7 @@ export class PrismaPublishableKeyRepository extends PublishableKeyRepository {
   ): Promise<void> {
     await this.ctx.db.publishableKey.updateMany({
       where: { id, ...scopeData(scope), revokedAt: null },
-      data: { revokedAt: at, ...updatedBy(by, at) },
+      data: { revokedAt: at, updatedAt: at, ...updatedByColumns(by) },
     });
   }
 }

@@ -3,7 +3,7 @@ import type {
   DeliveryAttemptResult,
   NewWebhookDelivery,
 } from '../entities/webhook-delivery.js';
-import type { Actor } from '../entities/webhook-endpoint.js';
+import type { UserActor } from '../entities/webhook-endpoint.js';
 
 /**
  * Attempts a User asked for: resends and test sends. Each records who asked
@@ -39,7 +39,7 @@ export abstract class ManualAttemptRepository {
     deliveryId: string,
     attemptId: string,
     result: DeliveryAttemptResult,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<boolean>;
 
   /** Stores a test delivery with its only attempt; it is never retried. */
@@ -48,6 +48,6 @@ export abstract class ManualAttemptRepository {
     delivery: NewWebhookDelivery,
     attemptId: string,
     result: DeliveryAttemptResult,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<void>;
 }

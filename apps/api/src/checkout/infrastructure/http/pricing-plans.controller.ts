@@ -16,7 +16,7 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
-import { actorLabel } from '../../../common/principal/actor.js';
+import { actorLabel, userBehind } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
@@ -49,12 +49,11 @@ const planSchema = z.object({
 });
 type PlanBody = z.output<typeof planSchema>;
 
-const editorView = (by: Actor) => ({
-  userId: by.userId,
-  role: by.role,
-  name: by.name,
-  label: actorLabel(by),
-});
+/** The accountable User (an Agent key's creator), and how the writer is named. */
+const editorView = (by: Actor) => {
+  const { userId, role, name } = userBehind(by);
+  return { userId, role, name, label: actorLabel(by) };
+};
 
 const view = (plan: PricingPlan) => ({
   id: plan.id,

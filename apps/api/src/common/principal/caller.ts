@@ -10,7 +10,7 @@ import {
   type OrganizationScope,
   type ReadScope,
 } from '../organization-scope.js';
-import { roleOf, type Actor } from './actor.js';
+import { roleOf, type UserActor } from './actor.js';
 import { PRINCIPAL_REQUEST_KEY, type Principal } from './principal.js';
 
 // The caller of an operator route, for every module's controllers: the
@@ -60,7 +60,7 @@ export function readScopeOf(request: Request): ReadScope {
 }
 
 /** The signed-in User making a change. */
-export function actorOf(request: Request): Actor {
+export function actorOf(request: Request): UserActor {
   const { user } = principalOf(request);
   if (!user) throw new UnauthorizedException();
   return { userId: user.id, role: roleOf(user.role), name: user.name ?? '' };
@@ -69,7 +69,7 @@ export function actorOf(request: Request): Actor {
 /** A write's caller: who they are and the one Organization they write in. */
 export function callerOf(request: Request): {
   scope: OrganizationScope;
-  actor: Actor;
+  actor: UserActor;
 } {
   const actor = actorOf(request);
   return { scope: organizationScopeOf(request), actor };
@@ -92,6 +92,6 @@ export const CurrentReadScope = createParamDecorator(
 
 /** `actorOf` as a parameter decorator. */
 export const CurrentActor = createParamDecorator(
-  (_data: unknown, context: ExecutionContext): Actor =>
+  (_data: unknown, context: ExecutionContext): UserActor =>
     actorOf(requestOf(context)),
 );
