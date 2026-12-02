@@ -1,8 +1,11 @@
+import { agentListPlansSample } from '@/features/docs/utils/api-guide';
 import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
 
 In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
 
 Nothing here needs gateway credentials, and no money moves.
+
+If you work with an AI coding agent, it can do part of the setup with its own credential. See **Let an AI agent set it up** near the end of this page.
 
 <Callout type="note">
 The fastest way to see the whole flow is the sample shop, a small host page that the repository ships in `apps/sample-shop`. After `pnpm docker:up`, `pnpm db:seed` and `pnpm dev`, open `http://localhost:5175`. The seed has already created its Test Publishable Key, Pricing Table and Webhook Endpoint. Its [README](https://github.com/noidontfa/paybridge/blob/main/apps/sample-shop/README.md) explains the code. The steps below build the same pieces in the Console for your own page, and the pictures of the shop and of the Test Gateway page come from one real run of it.
@@ -117,6 +120,32 @@ Pay again, then open **Webhook deliveries** (`/webhooks/deliveries`). Each Webho
 Your server verifies the `paybridge-signature` header before it trusts a Webhook: it is `t=<unix seconds>,v1=<hex>`, where the hex is an HMAC-SHA256 of `<t>.<raw body>` with the signing secret, and the timestamp must be within five minutes. Every payload carries its Mode. Webhooks may arrive more than once and in any order, so record each event id and ignore repeats. The sample shop's result page shows both Webhooks of a Payment, `payment.created` and `payment.succeeded`, each verified, and unlocks the plan only on the verified `payment.succeeded`:
 
 <Screenshot src="/docs/sample-shop-result.png" alt="The sample shop's result page showing the Payment SUCCEEDED, two verified Webhooks and the plan unlocked" caption="The sample shop's result page after paying. Its source is in apps/sample-shop." />
+</Step>
+
+## Let an AI agent set it up
+
+This part is optional. An AI coding agent can work in your Test Mode with an **Agent key**, a kind of API Key, so you never give it your own login. The key cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings.
+
+Today an agent can list, create, update and archive Test Pricing Plans with the key. Do the other steps of this Quickstart in the Console.
+
+<Step title="Create an Agent key">
+Switch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. The form lists the key's Permissions, which PayBridge fixes. Enter a label that says which agent will use it, such as `Cursor on my laptop`, and choose **Create Agent key**. The key starts with `pb_test_` and is shown only once, so copy it now. It stops working 90 days after you create it, or as soon as you revoke it.
+</Step>
+
+<Step title="Connect your agent">
+Put the key in an environment variable such as `PAYBRIDGE_AGENT_KEY` on the machine where your agent runs, and tell the agent where the PayBridge API is. It calls the routes under `/api/agent` and sends the key as `Authorization: Bearer pb_test_...`. This request lists your Test Pricing Plans, so it also checks the connection:
+
+<Snippet code={agentListPlansSample()} label="List Pricing Plans with the Agent key (curl)" />
+
+The same path takes a `POST` to create a Pricing Plan, with the fields of the Console's form. `POST /api/agent/pricing-plans/{id}` updates one and replaces every field, so a field left out goes back to its default. `POST /api/agent/pricing-plans/{id}/archive` archives one. Other requests under `/api/agent` are refused with a message that says why.
+
+<Callout type="warning">
+An Agent key is a secret. Keep it out of your repository and your web page. Revoke it under API Keys when the agent no longer needs it.
+</Callout>
+</Step>
+
+<Step title="Check what the agent changed">
+What an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans**: **Last changed by** reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key.
 </Step>
 
 ## Where next
