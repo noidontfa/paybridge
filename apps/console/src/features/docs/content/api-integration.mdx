@@ -1,0 +1,133 @@
+import {
+  createPaymentSamples,
+  readPaymentSample,
+  receiverSample,
+  startAttemptSamples,
+  swaggerUrl,
+  testOutcomeSample,
+  verifySample,
+  webhookExample,
+} from '@/features/docs/utils/api-guide';
+
+export const create = createPaymentSamples();
+export const attempt = startAttemptSamples();
+export const swagger = swaggerUrl();
+
+Use this guide when your own server creates Payments, instead of the Embedded Checkout snippet. You will create a Test API Key, create a Payment with an Upstream Reference, send the Customer to the NextAction, and receive a signed Webhook. Everything runs in Test Mode with the Test Gateway, so no gateway credentials and no real money are involved.
+
+<Callout type="note">
+The [sample shop](https://github.com/noidontfa/pm/tree/main/apps/sample-shop) is a runnable version of this guide. Copy its Webhook receiver (`src/webhook-inbox.ts` and `src/signature.ts`) and read its `README.md` to run it. The code below is the same logic in a short form.
+</Callout>
+
+<Callout type="warning">
+Switch the Console to Test Mode before you start. An API Key belongs to the Mode the Console was in when you created it, and the Mode is visible in its prefix: `pb_test_` for Test, `pb_live_` for Live.
+</Callout>
+
+## Before you start
+
+<Step title="Create a Test API Key">
+Open [API Keys](/settings/api-keys) in Test Mode and create a key. The full key is shown once: copy it now and keep it on your server, never in a web page. Export it as `PAYBRIDGE_API_KEY`. Every request sends it as `Authorization: Bearer pb_test_...`.
+</Step>
+
+<Step title="Create a Webhook Endpoint">
+Open [Webhook Endpoints](/settings/webhook-endpoints) in Test Mode and add the public address of your server's receiver. Copy its signing secret and export it as `WEBHOOK_SECRET`. Each Webhook Endpoint belongs to one Mode and has its own signing secret.
+</Step>
+
+{swagger ? (
+  <p>
+    Every endpoint, field and error is listed in the <a href={swagger}>API reference (Swagger)</a>. Paste your API Key into its Authorize box to try requests from the page.
+  </p>
+) : (
+  <Callout type="note">
+    The API reference (Swagger) is served by the API itself, at <code>/docs</code> on the API's own address. This Console has no public API address configured, so ask whoever runs PayBridge for the address, or set <code>NEXT_PUBLIC_PAYBRIDGE_API_URL</code> for this Console so this page links to it.
+  </Callout>
+)}
+
+## Create a Payment
+
+A Payment needs an Amount in whole dong (a string such as `"99000"`), the currency `VND`, and an Upstream Reference: your own id for what is being paid, such as an order number. Reference rules:
+
+- It is unique within your Organization and Mode, and it cannot be changed.
+- Creating a Payment with a reference you already used answers `409` and names the existing Payment.
+
+A Payment stays open for 30 minutes unless you send `expiresAt` (an ISO 8601 time between 30 minutes and 24 hours ahead).
+
+<Snippet code={create.curl} label="Create a Payment (curl)" />
+
+<Snippet code={create.node} label="Create a Payment (Node)" />
+
+The answer is `201` with the Payment: `id`, `status` (`PENDING`), `amount`, `currency`, `upstreamReference`, `mode` (`test`), `expiresAt` and `createdAt`.
+
+Send an `Idempotency-Key` header so a retry after a timeout cannot create two Payments. Repeating the same key with the same body for 24 hours returns the first answer (with an `Idempotent-Replayed: true` header); the same key with a different body is refused with `422`.
+
+## Send the Customer to pay
+
+Start a PaymentTransaction (an attempt) on the Payment. `gatewayId` is `test` for the Test Gateway, and `returnUrl` is the page the Customer's browser comes back to.
+
+<Snippet code={attempt.curl} label="Start an attempt (curl)" />
+
+<Snippet code={attempt.node} label="Start an attempt (Node)" />
+
+The answer holds `attempt` (its `id` is the Attempt Key, with `gatewayId`, `status`, `providerRef` and `nextAction`) and the `payment`. The `nextAction` says what the Customer does next, and its `type` decides the rest:
+
+| `nextAction.type` | What you do |
+| --- | --- |
+| `REDIRECT` | Send the browser to `nextAction.url`. The Test Gateway uses this. |
+| `QR_CODE` | Show `nextAction.payload` as a QR code. |
+| `CLIENT_SDK` | Pass `token` (and `clientParams`) to the gateway's client SDK. |
+| `VOUCHER` | Show `nextAction.details` to the Customer. |
+
+Handle an unknown `type` by failing safe, because new types can appear. Starting an attempt on a Payment that is no longer `PENDING`, or that already has an open attempt, answers `409`.
+
+On the Test Gateway page the tester picks how the attempt ends: paid, declined, left pending, paid a different Amount, or paid late.
+
+## Choose the result with a Test API Key
+
+For automated tests, skip the page and set the outcome from your server. This works only with a Test API Key (a Live key is refused with `403`). `outcome` is one of `PAID`, `DECLINED`, `PENDING`, `PAID_DIFFERENT_AMOUNT` (also send `amount`) or `PAID_LATE` (only for an attempt that is already closed). `$ATTEMPT_KEY` is the `attempt.id` from the previous step.
+
+<Snippet code={testOutcomeSample()} label="Choose the Test Gateway result (curl)" />
+
+PayBridge then handles it as it would a real gateway's Callback, so the Payment, any Review and the Webhooks follow the normal path.
+
+## Verify a Webhook
+
+PayBridge sends a Webhook to your Webhook Endpoint as a `POST` with a JSON body and a `paybridge-signature` header, `t=<unix seconds>,v1=<hex>`. The `v1` value is an HMAC-SHA256, with the endpoint's signing secret, of the timestamp, a dot, and the raw body: `<t>.<raw body>`.
+
+To check one:
+
+1. Read the raw body exactly as received. Do not parse and re-serialise it first: the signature covers the original bytes.
+2. Recompute the HMAC and compare it in constant time. A header may hold several `v1=` values while a signing secret is being rotated; one match is enough.
+3. Refuse a timestamp more than five minutes from your clock, so a captured request cannot be replayed later.
+
+<Snippet code={verifySample} label="Verify a Webhook (Node)" />
+
+A Webhook looks like this. Every one carries its `mode`, and `data` always has `paymentId`, `upstreamReference`, `amount`, `currency`, `status` and `expiresAt`. Some kinds add more (`payment.succeeded` adds `attemptId` and `gatewayId`; a Payment made by Embedded Checkout also has `checkoutOrigin` with the Pricing Plan and Customer Reference).
+
+<Snippet code={webhookExample} label="A payment.succeeded Webhook" />
+
+The event kinds are `payment.created`, `payment.succeeded`, `payment.cancelled`, `payment.expired` and `payment.requires_review`.
+
+## Handle Webhooks correctly
+
+- **Check the Mode.** A server using a Test API Key should refuse a Webhook whose `mode` is not `test`, and a Live server the opposite. A mismatch means a Webhook Endpoint is configured in the wrong Mode.
+- **Expect repeats.** PayBridge delivers at least once. A retry after a timeout, or a resend from Webhook deliveries in the Console, delivers the same event again. Keep the ids of events you handled (`id` in the body) in durable storage and answer `200` to a repeat without acting again.
+- **Expect any order.** Webhooks for one Payment can arrive out of order, and a failed delivery is retried for several days. Do not assume `payment.created` comes first.
+- **There is no failure event.** No `payment.failed` kind exists. A declined attempt leaves the Payment `PENDING`, so the Customer can try again until it succeeds, is cancelled, or expires.
+- **Grant only on a verified `payment.succeeded`.** Never grant access because the Customer's browser arrived at your `returnUrl` or because a snippet callback fired: anyone can fake those, and a `paymentId` in a URL proves nothing.
+- **Answer fast.** Reply `200` once you have recorded the event, and do the slow work after. A non-`2xx` answer is retried.
+
+<Snippet code={receiverSample} label="A Webhook receiver (Node)" />
+
+## Read the Payment
+
+Whenever you need a Payment's status, for example on your result page, read it with your API Key. This answer, not the browser, is the source of truth.
+
+<Snippet code={readPaymentSample()} label="Read a Payment (curl)" />
+
+The answer has `id`, `upstreamReference`, `mode`, `amount`, `currency`, `status` (`PENDING`, `SUCCEEDED`, `CANCELLED` or `EXPIRED`), `expiresAt`, `createdAt`, `updatedAt` and `attempts` (each with its own `status`, `nextAction` and, while a Review is open, `reviewReason`). `POST /api/payments/:id/cancel` cancels a `PENDING` Payment.
+
+## Check it worked
+
+Open [Payments](/payments) in Test Mode and find the Payment by its Upstream Reference. Every Webhook PayBridge sent, with its response and any retries, is in [Webhook deliveries](/webhooks/deliveries).
+
+When you are ready for real money, follow the Go-live guide: create Live API Keys and a Live Webhook Endpoint, and change nothing else in your code except the keys and the signing secret.

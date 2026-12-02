@@ -39,6 +39,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     content: 'overview',
   },
   {
+    slug: 'api-integration',
+    title: 'API integration',
+    group: 'Guides',
+    description: 'Create Payments from your own server, send the Customer to pay, and trust the result only from a verified Webhook.',
+    content: 'api-integration',
+  },
+  {
     slug: 'roles',
     title: 'Roles and Permissions',
     group: 'Settings',
