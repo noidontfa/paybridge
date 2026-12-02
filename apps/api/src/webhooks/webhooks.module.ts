@@ -34,6 +34,7 @@ import {
   HttpWebhookSender,
   PolicyWebhookUrlGuard,
 } from './infrastructure/delivery/http-webhook-sender.js';
+import { AgentWebhookDeliveriesController } from './infrastructure/http/agent-webhook-deliveries.controller.js';
 import { WebhookDeliveriesController } from './infrastructure/http/webhook-deliveries.controller.js';
 import { WebhookEndpointTestsController } from './infrastructure/http/webhook-endpoint-tests.controller.js';
 import { WebhookEndpointsController } from './infrastructure/http/webhook-endpoints.controller.js';
@@ -68,6 +69,7 @@ import {
     WebhookEndpointsController,
     WebhookEndpointTestsController,
     WebhookDeliveriesController,
+    AgentWebhookDeliveriesController,
   ],
   providers: [
     {

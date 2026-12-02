@@ -28,6 +28,8 @@ import { PaymentEventsReadRepository } from './domain/repositories/console-read/
 import { PaymentsReadRepository } from './domain/repositories/console-read/payments-read.repository.js';
 import { ReviewsReadRepository } from './domain/repositories/console-read/reviews-read.repository.js';
 import { StatusTransitionsReadRepository } from './domain/repositories/console-read/status-transitions-read.repository.js';
+import { AgentPaymentsController } from './infrastructure/http/agent-payments.controller.js';
+import { AgentReviewsController } from './infrastructure/http/agent-reviews.controller.js';
 import { CallbacksController } from './infrastructure/http/console/callbacks.controller.js';
 import { GatewaysController } from './infrastructure/http/console/gateways.controller.js';
 import { OverviewController } from './infrastructure/http/console/overview.controller.js';
@@ -63,6 +65,9 @@ import { PrismaStatusTransitionsReadRepository } from './infrastructure/prisma/c
     CallbacksController,
     PaymentEventsController,
     StatusTransitionsController,
+    // Some of these reads again, for an Agent key (ADR 0013).
+    AgentPaymentsController,
+    AgentReviewsController,
   ],
   providers: [
     ListPayments,
