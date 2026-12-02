@@ -26,12 +26,13 @@ import {
   type WebhookEndpoint,
 } from '../../domain/entities/webhook-endpoint.js';
 import { MapErrors } from '../../../common/http/map-errors.js';
+import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
 import { callerOf } from '../../../common/principal/caller.js';
 import { WEBHOOK_ERROR_RULES } from './webhook-errors.js';
 
 const url = z.string().trim().min(1).max(2048);
 const eventKinds = z.array(z.enum(PAYMENT_EVENT_KINDS)).min(1).max(20);
-const createSchema = z.object({ url, eventKinds });
+export const webhookEndpointSchema = z.object({ url, eventKinds });
 const updateSchema = z
   .object({ url: url.optional(), eventKinds: eventKinds.optional() })
   .refine((b) => b.url !== undefined || b.eventKinds !== undefined, {
@@ -42,12 +43,12 @@ const rollSchema = z.object({
     Object.keys(SECRET_OVERLAPS) as [SecretOverlap, ...SecretOverlap[]],
   ),
 });
-type CreateBody = z.output<typeof createSchema>;
+export type WebhookEndpointBody = z.output<typeof webhookEndpointSchema>;
 type RollBody = z.output<typeof rollSchema>;
 type UpdateBody = z.output<typeof updateSchema>;
 
-/** What the Console sees of an endpoint: never the secret, only its prefix. */
-const view = (endpoint: WebhookEndpoint) => ({
+/** What a read shows of an endpoint: never the secret, only its prefix. */
+export const webhookEndpointView = (endpoint: WebhookEndpoint) => ({
   id: endpoint.id,
   url: endpoint.url,
   eventKinds: endpoint.eventKinds,
@@ -64,6 +65,25 @@ const view = (endpoint: WebhookEndpoint) => ({
     label: actorLabel(endpoint.updatedBy),
   },
 });
+
+/** The Organization's endpoints, each marked when it is failing. */
+export async function webhookEndpointList(
+  scope: OrganizationScope,
+  endpoints: ManageWebhookEndpoints,
+  deliveries: ReadWebhookDeliveries,
+) {
+  const items = await endpoints.list(scope);
+  const failing = await deliveries.failingEndpoints(
+    scope,
+    items.map((e) => e.id),
+  );
+  return {
+    items: items.map((e) => ({
+      ...webhookEndpointView(e),
+      failing: failing.has(e.id),
+    })),
+  };
+}
 
 /**
  * Webhook Endpoint management. Every route is a sensitive write or gated like
@@ -89,7 +109,8 @@ export class WebhookEndpointsController {
   })
   async create(
     @Req() request: Record<string, unknown>,
-    @Body(new ZodValidationPipe(createSchema)) body: CreateBody,
+    @Body(new ZodValidationPipe(webhookEndpointSchema))
+    body: WebhookEndpointBody,
   ) {
     const { scope, actor } = callerOf(request);
     const { endpoint, secret } = await this.endpoints.create(
@@ -97,7 +118,7 @@ export class WebhookEndpointsController {
       body,
       actor,
     );
-    return { ...view(endpoint), secret };
+    return { ...webhookEndpointView(endpoint), secret };
   }
 
   @Get()
@@ -107,14 +128,7 @@ export class WebhookEndpointsController {
   })
   async list(@Req() request: Record<string, unknown>) {
     const { scope } = callerOf(request);
-    const items = await this.endpoints.list(scope);
-    const failing = await this.deliveries.failingEndpoints(
-      scope,
-      items.map((e) => e.id),
-    );
-    return {
-      items: items.map((e) => ({ ...view(e), failing: failing.has(e.id) })),
-    };
+    return webhookEndpointList(scope, this.endpoints, this.deliveries);
   }
 
   @Post(':id')
@@ -126,7 +140,9 @@ export class WebhookEndpointsController {
     @Body(new ZodValidationPipe(updateSchema)) body: UpdateBody,
   ) {
     const { scope, actor } = callerOf(request);
-    return view(await this.endpoints.update(scope, id, body, actor));
+    return webhookEndpointView(
+      await this.endpoints.update(scope, id, body, actor),
+    );
   }
 
   @Post(':id/disable')
@@ -167,7 +183,7 @@ export class WebhookEndpointsController {
       body.previousSecretValidFor,
       actor,
     );
-    return { ...view(endpoint), secret };
+    return { ...webhookEndpointView(endpoint), secret };
   }
 
   @Get(':id/secret-rolls')
@@ -210,6 +226,8 @@ export class WebhookEndpointsController {
     status: 'ENABLED' | 'DISABLED',
   ) {
     const { scope, actor } = callerOf(request);
-    return view(await this.endpoints.setStatus(scope, id, status, actor));
+    return webhookEndpointView(
+      await this.endpoints.setStatus(scope, id, status, actor),
+    );
   }
 }
