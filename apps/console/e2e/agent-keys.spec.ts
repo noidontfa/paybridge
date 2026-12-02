@@ -33,6 +33,10 @@ test('shows the fixed Permissions, then the key once, and lists its kind, creato
   await banner.getByRole('button', { name: 'Copy API Key' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(full);
 
+  await banner.getByRole('button', { name: 'Copy MCP configuration' }).click();
+  const config = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+  expect(config.mcpServers.paybridge.env).toEqual({ PAYBRIDGE_API_URL: 'http://api.test:9999', PAYBRIDGE_AGENT_KEY: full });
+
   const row = page.getByRole('row').filter({ hasText: LABEL });
   await expect(row).toContainText('Agent');
   await expect(row).toContainText('Mock Admin');

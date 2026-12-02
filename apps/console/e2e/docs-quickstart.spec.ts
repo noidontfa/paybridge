@@ -30,6 +30,13 @@ test('the Quickstart shows how to create an Agent key and connect an agent with 
   await expect(article.getByRole('heading', { level: 2, name: 'Let an AI agent set it up' })).toBeVisible();
   await expect(article.getByRole('heading', { level: 3, name: 'Create an Agent key' })).toBeVisible();
   await expect(article.getByRole('heading', { level: 3, name: 'Connect your agent' })).toBeVisible();
+  await expect(article.locator('pre[aria-label="Build the MCP server"]')).toContainText('pnpm --filter @paybridge/mcp-server build');
+  const config = JSON.parse(await article.locator('pre[aria-label="MCP configuration"]').innerText());
+  expect(config.mcpServers.paybridge).toEqual({
+    command: 'node',
+    args: ['/path/to/paybridge/apps/mcp-server/dist/main.js'],
+    env: { PAYBRIDGE_API_URL: 'http://api.test:9999', PAYBRIDGE_AGENT_KEY: 'pb_test_YOUR_AGENT_KEY' },
+  });
   await expect(article.locator('pre[aria-label="List Pricing Plans with the Agent key (curl)"]')).toContainText(
     'http://api.test:9999/api/agent/pricing-plans',
   );

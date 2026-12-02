@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { API_KEY_LABEL_MAX_LENGTH, type ApiKey, type CreatedApiKey } from '@/features/api-keys/api';
 import { AgentKeysSection } from '@/features/api-keys/components/agent-keys-section';
+import { AgentMcpConfig } from '@/features/api-keys/components/agent-mcp-config';
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '@/features/api-keys/hooks/queries';
 import { apiKeyStatus } from '@/features/api-keys/utils/api-key-status';
 import { useCan } from '@/features/auth/hooks/use-operator';
@@ -76,6 +77,7 @@ export function ApiKeysScreen() {
               Done
             </Button>
           </div>
+          {created.kind === 'AGENT' && <AgentMcpConfig agentKey={created.key} />}
         </div>
       )}
 

@@ -53,6 +53,7 @@
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.16",
     "@nestjs/testing": "^12.6.0",
+    "@paybridge/mcp-server": "workspace:*",
     "@paybridge/typescript-config": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",

@@ -1,4 +1,5 @@
 import { agentListPlansSample, agentSetupStatusSample, agentSnippetSample } from '@/features/docs/utils/api-guide';
+import { mcpBuildCommand, mcpConfig } from '@/features/api-keys/utils/mcp-config';
 import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
 
 In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
@@ -145,19 +146,35 @@ Switch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choo
 </Step>
 
 <Step title="Connect your agent">
-Put the key in an environment variable such as `PAYBRIDGE_AGENT_KEY` on the machine where your agent runs, and tell the agent where the PayBridge API is. It calls the routes under `/api/agent` and sends the key as `Authorization: Bearer pb_test_...`. This request lists your Test Pricing Plans, so it also checks the connection:
+Your agent reaches PayBridge through an MCP server that is part of the PayBridge repository, in `apps/mcp-server`. It is not published to a package registry, so you run it from your own copy, on the machine where your agent runs, with Node.js 26. Build it once, and again after you update the copy:
+
+<Snippet code={mcpBuildCommand} label="Build the MCP server" />
+
+Then add this to your agent's MCP configuration, for Cursor the file `~/.cursor/mcp.json`:
+
+<Snippet code={mcpConfig('pb_test_YOUR_AGENT_KEY')} label="MCP configuration" />
+
+| Replace | With |
+| --- | --- |
+| `/path/to/paybridge` | the full path of your copy of the repository |
+| `pb_test_YOUR_AGENT_KEY` | your Agent key. The Console shows this configuration with the key filled in when you create it. |
+| `PAYBRIDGE_API_URL` | the address of the PayBridge API, if the one shown is not yours. A local copy of the repository serves it at `http://localhost:9999`. |
+
+Those two settings are all the server needs. If your agent cannot start it, or its `node` is an older one, put the full path of Node.js 26 in `command` (`which node` prints it). Reload the agent's MCP servers, then ask it to "check the PayBridge setup". It has one tool for each thing the key can do, such as `get_test_setup_status` and `create_test_pricing_plan`, and every one acts in Test Mode. The server sends the key to the API address and nowhere else, and never shows it to the agent.
+
+<Callout type="warning">
+An Agent key is a secret, and so is a configuration that holds it. Keep both out of your repository and your web page. Revoke the key under API Keys when the agent no longer needs it.
+</Callout>
+
+An agent without MCP can call the same operations itself: they are the routes under `/api/agent`, with the key sent as `Authorization: Bearer pb_test_...`. With the key in an environment variable named `PAYBRIDGE_AGENT_KEY`, this request lists your Test Pricing Plans, so it also checks the key and the API address:
 
 <Snippet code={agentListPlansSample()} label="List Pricing Plans with the Agent key (curl)" />
 
 A request under `/api/agent` for something the key cannot do is refused with a message that says so.
-
-<Callout type="warning">
-An Agent key is a secret. Keep it out of your repository and your web page. Revoke it under API Keys when the agent no longer needs it.
-</Callout>
 </Step>
 
 <Step title="Let it check what is set up">
-The agent can ask what your Test Mode already has and what is missing:
+The agent can ask what your Test Mode already has and what is missing, with the tool `get_test_setup_status`. The request behind it is:
 
 <Snippet code={agentSetupStatusSample()} label="Read the setup status with the Agent key (curl)" />
 
@@ -173,7 +190,7 @@ Only what still works counts: an archived Pricing Plan, a revoked Publishable Ke
 </Step>
 
 <Step title="Let it build the checkout">
-Ask for what you want, for example "add a 99,000 VND Pro plan to my page on `http://localhost:5175`". The agent uses these requests. Their fields are those of the Console's forms, and Amounts are VND.
+Ask for what you want, for example "add a 99,000 VND Pro plan to my page on `http://localhost:5175`". Through MCP the agent uses tools such as `create_test_pricing_plan`, `create_test_pricing_table` and `get_test_checkout_snippet`; these are the requests behind them. Their fields are those of the Console's forms, and Amounts are VND.
 
 | Request | What it does |
 | --- | --- |

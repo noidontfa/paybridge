@@ -24,6 +24,8 @@ WORKDIR /repo
 FROM base AS manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/api/package.json apps/api/package.json
+# A dev dependency of the API, whose int tests run its tools on the agent routes.
+COPY apps/mcp-server/package.json apps/mcp-server/package.json
 COPY packages/typescript-config/package.json packages/typescript-config/package.json
 COPY packages/checkout-snippet/package.json packages/checkout-snippet/package.json
 
