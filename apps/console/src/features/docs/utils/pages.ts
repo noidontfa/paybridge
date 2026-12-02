@@ -36,6 +36,20 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.',
     content: 'overview',
   },
+  {
+    slug: 'reference/checkout',
+    title: 'Checkout',
+    group: 'Reference',
+    description: 'Pricing Plans and Pricing Tables: archiving, copying to Live and deleting.',
+    content: 'reference-checkout',
+  },
+  {
+    slug: 'reference/settings',
+    title: 'Settings',
+    group: 'Reference',
+    description: 'Users, Invitations, API Keys, Publishable Keys, Gateway Connections and Webhook Endpoints.',
+    content: 'reference-settings',
+  },
 ];
 
 export function docsHref(slug: string): string {

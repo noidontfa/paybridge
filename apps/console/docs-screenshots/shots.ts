@@ -45,4 +45,55 @@ export const SHOTS: readonly Shot[] = [
   // Generic screens, enough to prove the pipeline; later tickets append theirs.
   { name: 'payments-list', route: '/payments' },
   { name: 'gateways', route: '/gateways' },
+
+  // Reference: Checkout and Settings (ticket 06).
+  { name: 'reference-pricing-plans', route: '/pricing-plans' },
+  { name: 'reference-pricing-tables', route: '/pricing-tables' },
+  { name: 'reference-users', route: '/settings/users' },
+  { name: 'reference-invitations', route: '/settings/invitations' },
+  {
+    name: 'reference-api-keys',
+    route: '/settings/api-keys',
+    setup: async (page) => {
+      await page.getByLabel('Label').fill('Billing system');
+      await page.getByRole('button', { name: 'Create API Key' }).click();
+      await page.getByRole('status', { name: 'New API Key' }).waitFor();
+    },
+  },
+  {
+    name: 'reference-publishable-keys',
+    route: '/settings/publishable-keys',
+    mode: 'test',
+    setup: async (page) => {
+      await page.request.post('/api/bff/internal/publishable-keys', {
+        data: { label: 'Landing page', allowedOrigins: ['https://shop.example.com', 'http://localhost:5175'] },
+      });
+      await page.reload();
+      await page.getByText('Landing page').first().waitFor();
+    },
+  },
+  {
+    name: 'reference-gateway-connections',
+    route: '/settings/gateway-connections',
+    setup: async (page) => {
+      // Placeholder credentials only: the Console never shows them again.
+      await page.getByLabel('Secret key').fill('sk_test_placeholder');
+      await page.getByLabel('Webhook signing secret').fill('whsec_placeholder');
+      await page.getByLabel('Publishable key').fill('pk_test_placeholder');
+      await page.getByRole('button', { name: 'Connect', exact: true }).click();
+      await page.getByText('Credentials set:').first().waitFor();
+    },
+  },
+  {
+    name: 'reference-webhook-endpoints',
+    route: '/settings/webhook-endpoints',
+    mode: 'test',
+    setup: async (page) => {
+      await page.request.post('/api/bff/internal/webhook-endpoints', {
+        data: { url: 'http://localhost:5175/webhooks', eventKinds: ['payment.created', 'payment.succeeded'] },
+      });
+      await page.reload();
+      await page.getByText('http://localhost:5175/webhooks').first().waitFor();
+    },
+  },
 ];

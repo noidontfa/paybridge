@@ -18,6 +18,8 @@ const ROUTES = [
   '/audit-log',
   '/settings',
   '/docs',
+  '/docs/reference/checkout',
+  '/docs/reference/settings',
   '/pricing-plans',
   '/pricing-plans/new',
   '/pricing-plans/warm-up',
