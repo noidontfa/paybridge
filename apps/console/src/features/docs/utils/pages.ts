@@ -36,6 +36,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.',
     content: 'overview',
   },
+  {
+    slug: 'go-live',
+    title: 'Go live',
+    group: 'Guides',
+    description: 'Move from Test to Live: a real Gateway Connection, Live keys, and your Pricing Plans copied across.',
+    content: 'go-live',
+  },
 ];
 
 export function docsHref(slug: string): string {
