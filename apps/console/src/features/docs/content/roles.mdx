@@ -18,6 +18,8 @@ Every User holds one **Role**: Super Admin, Organization Admin or Operator. A Ro
 | `organizations:manage` | Create, suspend and reactivate Organizations (Platform) | No | No | Yes |
 | `super-admins:manage` | Invite and deactivate Super Admins (Platform) | No | No | Yes |
 
+One more Permission, `test-gateway:view`, belongs to no Role. Only an [Agent key](/docs/reference-settings) holds it: it reads the setup checklist, with the status of the Test Gateway Connection.
+
 ## The three Roles
 
 **Operator.** A User of an Organization who monitors that Organization's Payments and Webhooks, resends failed Webhooks, and resolves its Reviews. An Operator can see Pricing Plans but not change them. Every status change an Operator makes is recorded with their identity and a note.

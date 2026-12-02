@@ -177,6 +177,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     EmailSender,
     GetActivePublishableKey,
     GetOrganization,
+    ListPublishableKeys,
     PrincipalResolver,
   ],
 })

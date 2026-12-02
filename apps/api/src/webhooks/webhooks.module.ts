@@ -129,5 +129,6 @@ import {
     PaymentEventProcessor,
     WebhookDeliveryProcessor,
   ],
+  exports: [ManageWebhookEndpoints],
 })
 export class WebhooksModule {}

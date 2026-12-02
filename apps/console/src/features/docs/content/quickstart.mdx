@@ -1,4 +1,4 @@
-import { agentListPlansSample, agentSnippetSample } from '@/features/docs/utils/api-guide';
+import { agentListPlansSample, agentSetupStatusSample, agentSnippetSample } from '@/features/docs/utils/api-guide';
 import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
 
 In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
@@ -130,6 +130,7 @@ With the key an agent can do most of this Quickstart for you, in Test Mode:
 
 | What | What the agent can do |
 | --- | --- |
+| The setup checklist | read what is set up, what is missing and the status of the Test Gateway Connection |
 | Pricing Plans | list, create, update, archive |
 | Pricing Tables | list, create, update, delete |
 | Publishable Keys | list, create, revoke |
@@ -153,6 +154,22 @@ A request under `/api/agent` for something the key cannot do is refused with a m
 <Callout type="warning">
 An Agent key is a secret. Keep it out of your repository and your web page. Revoke it under API Keys when the agent no longer needs it.
 </Callout>
+</Step>
+
+<Step title="Let it check what is set up">
+The agent can ask what your Test Mode already has and what is missing:
+
+<Snippet code={agentSetupStatusSample()} label="Read the setup status with the Agent key (curl)" />
+
+| In the answer | What it says |
+| --- | --- |
+| `testGateway.status` | `ENABLED`, `DISABLED` or `NOT_CONNECTED`. Nothing else about any Gateway Connection is returned. |
+| `steps` | The Test Gateway Connection, a Pricing Plan, a Pricing Table, a Publishable Key and a Webhook Endpoint, each `done` or not, with the `nextAction`. |
+| `next` | The first step that is not done and what to do about it. When all are done, it says to get the snippet and pay a test Payment. |
+| `needsPersonInConsole` | On a step and on `next`: `true` means the agent cannot do it and tells you to do it in the Console. |
+| `onlyInConsole` | What always needs a person in the Console: Gateway Connections, going Live, API Keys and resolving a Review. |
+
+Only what still works counts: an archived Pricing Plan, a revoked Publishable Key and a disabled or deleted Webhook Endpoint do not. A Pricing Table counts when a Customer could pay for at least one of its Pricing Plans. The checklist cannot tell whether you pasted the snippet into your page.
 </Step>
 
 <Step title="Let it build the checkout">

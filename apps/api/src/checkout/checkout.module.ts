@@ -74,5 +74,6 @@ import { CheckoutPricingTablesController } from './infrastructure/http/checkout-
     ShowPricingTable,
     ...checkoutPaymentsProviders,
   ],
+  exports: [ManagePricingPlans, ManagePricingTables, ShowPricingTable],
 })
 export class CheckoutModule {}
