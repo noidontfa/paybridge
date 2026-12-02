@@ -78,6 +78,22 @@ test.describe('Docs reference: Checkout and Settings', () => {
   });
 });
 
+test.describe('Go-live guide', () => {
+  test('renders with a table of contents, and every image loads', async ({ page }) => {
+    await page.goto('/docs/go-live');
+    await expect(page.getByRole('heading', { level: 1, name: 'Go live' })).toBeVisible();
+    const toc = page.getByRole('navigation', { name: 'Docs contents' });
+    await expect(toc.getByRole('link', { name: 'Go live' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { level: 2, name: /What does not carry over/ })).toBeVisible();
+    const images = page.locator('article img');
+    await expect(images.first()).toBeVisible();
+    const broken = await images.evaluateAll((imgs) =>
+      (imgs as HTMLImageElement[]).filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src),
+    );
+    expect(broken).toEqual([]);
+  });
+});
+
 test.describe('Docs as an Operator', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await context.addCookies([{ ...OPERATOR_COOKIE, url: baseURL! }]);

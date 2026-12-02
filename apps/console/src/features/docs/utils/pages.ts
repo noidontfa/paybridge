@@ -106,6 +106,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'Create Payments from your own server, send the Customer to pay, and trust the result only from a verified Webhook.',
     content: 'api-integration',
   },
+  {
+    slug: 'go-live',
+    title: 'Go live',
+    group: 'Guides',
+    description: 'Move from Test to Live: a real Gateway Connection, Live keys, and your Pricing Plans copied across.',
+    content: 'go-live',
+  },
 ];
 
 export function docsHref(slug: string): string {

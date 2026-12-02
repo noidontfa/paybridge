@@ -22,7 +22,9 @@ for (const shot of SHOTS) {
       await page.goto(shot.route);
       await page.waitForLoadState('networkidle');
       await shot.setup?.(page);
-      const target = shot.locator?.(page) ?? page;
+      // Keep the Next dev indicator ("Compiling...") out of the pictures.
+      await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+      const target =shot.locator?.(page) ?? page;
       await target.screenshot({ path: path.join(OUT_DIR, shotFile(shot)), animations: 'disabled' });
     } finally {
       await context.close();
