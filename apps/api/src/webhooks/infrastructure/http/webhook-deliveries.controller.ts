@@ -38,7 +38,7 @@ import { actorLabel } from '../../../common/principal/actor.js';
 import { callerOf, readScopeOf } from '../../../common/principal/caller.js';
 import { WEBHOOK_ERROR_RULES } from './webhook-errors.js';
 
-const listQuerySchema = z
+export const listQuerySchema = z
   .object({
     ...pagingShape,
     endpointId: optionalParam(z.uuid()),
@@ -60,7 +60,7 @@ const listQuerySchema = z
       },
     };
   });
-type ListQuery = z.output<typeof listQuerySchema>;
+export type ListQuery = z.output<typeof listQuerySchema>;
 
 /** The Console's `webhookDeliveryListItemSchema`. */
 export const listItemView = (row: WebhookDeliveryListRow) => ({

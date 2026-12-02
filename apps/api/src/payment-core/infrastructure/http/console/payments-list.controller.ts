@@ -16,6 +16,20 @@ import {
   type PaymentsListQuery,
   paymentsListQuerySchema,
 } from './payments-list.query.js';
+import type { PaymentListRow } from '../../../domain/repositories/console-read/payments-read.repository.js';
+
+/** An item of the Console's `paymentListSchema`. */
+export const paymentListItemView = (row: PaymentListRow) => ({
+  id: row.id,
+  upstreamReference: row.upstreamReference,
+  amount: row.amount,
+  currency: row.currency,
+  status: row.status,
+  expiresAt: row.expiresAt.toISOString(),
+  createdAt: row.createdAt.toISOString(),
+  updatedAt: row.updatedAt.toISOString(),
+  latestTransaction: row.latestTransaction,
+});
 
 /**
  * Operator endpoint (no authentication in Phase 1; keep `/internal` off the
@@ -47,17 +61,7 @@ export class PaymentsListController {
   ) {
     const page = await this.listPayments.execute(scope, query);
     return {
-      items: page.items.map((row) => ({
-        id: row.id,
-        upstreamReference: row.upstreamReference,
-        amount: row.amount,
-        currency: row.currency,
-        status: row.status,
-        expiresAt: row.expiresAt.toISOString(),
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-        latestTransaction: row.latestTransaction,
-      })),
+      items: page.items.map(paymentListItemView),
       nextCursor: page.nextCursor,
     };
   }
