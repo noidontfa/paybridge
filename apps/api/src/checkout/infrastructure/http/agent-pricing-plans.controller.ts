@@ -1,14 +1,31 @@
-import { Get, Inject } from '@nestjs/common';
+import {
+  Body,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { CurrentScope } from '../../../common/principal/caller.js';
+import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
+import type { AgentActor } from '../../../common/principal/actor.js';
 import {
   AgentController,
   AgentEndpoint,
+  CurrentAgent,
 } from '../../../identity/port/index.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
 import { ManagePricingPlans } from '../../application/use-cases/pricing-plans.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
-import { pricingPlanView } from './pricing-plans.controller.js';
+import {
+  planSchema,
+  pricingPlanDetailView,
+  pricingPlanView,
+  type PlanBody,
+} from './pricing-plans.controller.js';
 
 /** Pricing Plans for a tool using an Agent key, in Test Mode (ADR 0013). */
 @AgentController('pricing-plans')
@@ -24,5 +41,47 @@ export class AgentPricingPlansController {
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.plans.list(scope);
     return { items: items.map(pricingPlanView) };
+  }
+
+  @Post()
+  @AgentEndpoint('pricing:manage')
+  @ApiOperation({ summary: 'Create a Test Pricing Plan' })
+  async create(
+    @CurrentScope() scope: OrganizationScope,
+    @CurrentAgent() agent: AgentActor,
+    @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
+  ) {
+    return pricingPlanView(await this.plans.create(scope, body, agent));
+  }
+
+  @Post(':id')
+  @HttpCode(HttpStatus.OK)
+  @AgentEndpoint('pricing:manage')
+  @ApiOperation({
+    summary:
+      'Replace every field of a Test Pricing Plan; a field left out takes its default',
+  })
+  async update(
+    @CurrentScope() scope: OrganizationScope,
+    @CurrentAgent() agent: AgentActor,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
+  ) {
+    return pricingPlanView(await this.plans.update(scope, id, body, agent));
+  }
+
+  @Post(':id/archive')
+  @HttpCode(HttpStatus.OK)
+  @AgentEndpoint('pricing:manage')
+  @ApiOperation({
+    summary:
+      'Archive a Test Pricing Plan; returns the Pricing Tables that still show it',
+  })
+  async archive(
+    @CurrentScope() scope: OrganizationScope,
+    @CurrentAgent() agent: AgentActor,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return pricingPlanDetailView(await this.plans.archive(scope, id, agent));
   }
 }
