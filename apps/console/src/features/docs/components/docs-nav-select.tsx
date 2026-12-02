@@ -1,27 +1,46 @@
-'use client';
+import { ChevronsUpDownIcon } from 'lucide-react';
+import Link from 'next/link';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { DOCS_PAGES, docsHref, findDocsPage, groupPages, visiblePages } from '../utils/pages';
 
-import { useRouter } from 'next/navigation';
-import { DOCS_PAGES, docsHref, groupPages, visiblePages } from '../utils/pages';
-
-/** The table of contents as a dropdown, for narrow screens. */
+/** The table of contents as a dropdown menu, for narrow screens. */
 export function DocsNavSelect({ currentSlug, permissions }: { currentSlug: string; permissions?: readonly string[] }) {
-  const router = useRouter();
+  const pages = visiblePages(DOCS_PAGES, permissions);
+  const current = findDocsPage(pages, currentSlug.split('/'));
   return (
-    <select
-      aria-label="Docs pages"
-      value={currentSlug}
-      onChange={(event) => router.push(docsHref(event.target.value))}
-      className="h-9 w-full rounded-lg border bg-background px-2 text-sm"
-    >
-      {groupPages(visiblePages(DOCS_PAGES, permissions)).map(({ group, pages }) => (
-        <optgroup key={group} label={group}>
-          {pages.map((page) => (
-            <option key={page.slug} value={page.slug}>
-              {page.title}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Docs pages"
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="truncate">{current?.title ?? 'Docs'}</span>
+        <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-96">
+        {groupPages(pages).map(({ group, pages: groupPagesList }, index) => (
+          <DropdownMenuGroup key={group}>
+            {index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuLabel>{group}</DropdownMenuLabel>
+            {groupPagesList.map((page) => (
+              <DropdownMenuItem
+                key={page.slug}
+                render={<Link href={docsHref(page.slug)} />}
+                className={page.slug === currentSlug ? 'bg-muted font-medium' : undefined}
+              >
+                {page.title}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
