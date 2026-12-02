@@ -1,4 +1,4 @@
-import { agentListPlansSample } from '@/features/docs/utils/api-guide';
+import { agentListPlansSample, agentSnippetSample } from '@/features/docs/utils/api-guide';
 import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
 
 In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
@@ -126,7 +126,18 @@ Your server verifies the `paybridge-signature` header before it trusts a Webhook
 
 This part is optional. An AI coding agent can work in your Test Mode with an **Agent key**, a kind of API Key, so you never give it your own login. The key cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings.
 
-Today an agent can do two parts of the setup with the key: list, create, update and archive Test Pricing Plans, and list, create and delete Test Webhook Endpoints. Do the other steps of this Quickstart in the Console.
+With the key an agent can do most of this Quickstart for you, in Test Mode:
+
+| What | What the agent can do |
+| --- | --- |
+| Pricing Plans | list, create, update, archive |
+| Pricing Tables | list, create, update, delete |
+| Publishable Keys | list, create, revoke |
+| The checkout snippet | read it for a Pricing Table and a Publishable Key |
+| Webhook Endpoints | list, create, delete |
+| Payments, Reviews and Webhook deliveries | read only |
+
+Some steps stay with a person. Connecting a PaymentGateway, going live and resolving a Review are done in the Console, and you pay the test Payment yourself in the browser. The Test Gateway is already connected in Test Mode, so you need to connect nothing first.
 
 <Step title="Create an Agent key">
 Switch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. The form lists the key's Permissions, which PayBridge fixes. Enter a label that says which agent will use it, such as `Cursor on my laptop`, and choose **Create Agent key**. The key starts with `pb_test_` and is shown only once, so copy it now. It stops working 90 days after you create it, or as soon as you revoke it.
@@ -137,15 +148,38 @@ Put the key in an environment variable such as `PAYBRIDGE_AGENT_KEY` on the mach
 
 <Snippet code={agentListPlansSample()} label="List Pricing Plans with the Agent key (curl)" />
 
-The same path takes a `POST` to create a Pricing Plan, with the fields of the Console's form. `POST /api/agent/pricing-plans/{id}` updates one and replaces every field, so a field left out goes back to its default. `POST /api/agent/pricing-plans/{id}/archive` archives one. Under `/api/agent/webhook-endpoints`, `GET` lists Webhook Endpoints, `POST` with a `url` and `eventKinds` creates one and returns its signing secret, only that once, and `DELETE /api/agent/webhook-endpoints/{id}` deletes one. Other requests under `/api/agent` are refused with a message that says why.
+A request under `/api/agent` for something the key cannot do is refused with a message that says so.
 
 <Callout type="warning">
 An Agent key is a secret. Keep it out of your repository and your web page. Revoke it under API Keys when the agent no longer needs it.
 </Callout>
 </Step>
 
+<Step title="Let it build the checkout">
+Ask for what you want, for example "add a 99,000 VND Pro plan to my page on `http://localhost:5175`". The agent uses these requests. Their fields are those of the Console's forms, and Amounts are VND.
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/agent/pricing-plans` | Creates a Pricing Plan. `POST /api/agent/pricing-plans/{id}` updates it, and `POST /api/agent/pricing-plans/{id}/archive` archives it. |
+| `POST /api/agent/pricing-tables` | Creates a Pricing Table from one to three Pricing Plans (`planIds`), one of which may be recommended (`recommendedPlanId`). `POST /api/agent/pricing-tables/{id}` updates it, and `DELETE` on the same path deletes it. |
+| `POST /api/agent/publishable-keys` | Creates a Publishable Key with a `label` and `allowedOrigins`. At least one origin is needed. A Test key also works from `http://localhost` and `http://127.0.0.1` on any port. `POST /api/agent/publishable-keys/{id}/revoke` revokes it. |
+| `POST /api/agent/webhook-endpoints` | Creates a Webhook Endpoint from a `url` and `eventKinds` and returns its signing secret, only that once. `DELETE /api/agent/webhook-endpoints/{id}` deletes it. |
+
+A `GET` on `pricing-plans`, `pricing-tables`, `publishable-keys` or `webhook-endpoints` lists what is already there. An update replaces every field, so a field left out goes back to its default.
+
+Then the agent asks for the snippet to paste into your page:
+
+<Snippet code={agentSnippetSample()} label="Get the Test snippet with the Agent key (curl)" />
+
+The answer's `snippet` is the script tag of step 3, under a comment line that says it is a Test snippet. `mode` and `notice` say the same. Neither a revoked Publishable Key nor anything from Live Mode gets a snippet.
+</Step>
+
+<Step title="Let it check the test Payment">
+Open your page and pay with the Test Gateway, as in step 4. The agent can then confirm the result: `GET /api/agent/payments` and `GET /api/agent/payments/{id}` show the Payment and its attempts, `GET /api/agent/webhook-deliveries` and `GET /api/agent/webhook-deliveries/{id}` show whether your server received each Webhook, and `GET /api/agent/reviews` lists the Reviews that say which Payment needs attention. It cannot change any of them.
+</Step>
+
 <Step title="Check what the agent changed">
-What an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans** or **Settings, Webhook Endpoints**: the last change reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key.
+What an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans**, **Checkout, Pricing Tables**, **Settings, Publishable Keys** or **Settings, Webhook Endpoints**: where the Console shows who made a change, an agent's reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key. The Publishable Keys list names who created a key, not who revoked it.
 </Step>
 
 ## Where next

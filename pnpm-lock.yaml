@@ -35,6 +35,9 @@ importers:
       '@nestjs/swagger':
         specifier: ^12.1.2
         version: 12.1.2(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.0)(reflect-metadata@0.2.2)(typescript@6.0.3)
+      '@paybridge/checkout-snippet':
+        specifier: workspace:*
+        version: link:../../packages/checkout-snippet
       '@prisma/adapter-pg':
         specifier: ^7.10.1
         version: 7.10.1

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from '../config/env.schema.js';
+import { resolveCheckoutAppUrl, type Env } from '../config/env.schema.js';
+import { IdentityModule } from '../identity/port/index.js';
 import { CopyToLive } from './application/use-cases/copy-to-live.js';
 import { ManagePricingPlans } from './application/use-cases/pricing-plans.js';
 import { LiveGateways } from './domain/services/live-gateways.js';
@@ -12,6 +13,7 @@ import {
   PricingPlanPayments,
   PricingTablesOfPlan,
 } from './domain/services/pricing-plan-references.js';
+import { AgentCheckoutSnippetController } from './infrastructure/http/agent-checkout-snippet.controller.js';
 import { AgentPricingPlansController } from './infrastructure/http/agent-pricing-plans.controller.js';
 import { AgentPricingTablesController } from './infrastructure/http/agent-pricing-tables.controller.js';
 import { PricingPlansController } from './infrastructure/http/pricing-plans.controller.js';
@@ -35,12 +37,13 @@ import { CheckoutPricingTablesController } from './infrastructure/http/checkout-
  * `port/` folders. Needs the global `PrismaModule`.
  */
 @Module({
-  imports: [PaymentCoreModule],
+  imports: [PaymentCoreModule, IdentityModule],
   controllers: [
     PricingPlansController,
     AgentPricingPlansController,
     PricingTablesController,
     AgentPricingTablesController,
+    AgentCheckoutSnippetController,
     CheckoutPricingTablesController,
     CheckoutPaymentsController,
     CheckoutFrameController,
@@ -54,6 +57,12 @@ import { CheckoutPricingTablesController } from './infrastructure/http/checkout-
       useFactory: (config: ConfigService<Env, true>): CheckoutSettings => ({
         allowInsecureUrls:
           config.get('NODE_ENV', { infer: true }) === 'development',
+        checkoutAppUrl: resolveCheckoutAppUrl({
+          NODE_ENV: config.get('NODE_ENV', { infer: true }),
+          CHECKOUT_APP_ORIGINS: config.get('CHECKOUT_APP_ORIGINS', {
+            infer: true,
+          }),
+        }),
       }),
     },
     { provide: PricingPlanPayments, useClass: CorePricingPlanPayments },
