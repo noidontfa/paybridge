@@ -1,0 +1,68 @@
+/**
+ * The docs page list: the single source of truth for the Docs area. It drives
+ * the table of contents, the previous/next links, the route check and the
+ * integrity test (`pages.test.ts`).
+ *
+ * To add a page:
+ *   1. write `src/features/docs/content/<content>.mdx` (the Step, Screenshot,
+ *      Callout and Snippet components need no import);
+ *   2. add one entry below, in reading order.
+ * Nothing else changes.
+ */
+
+/** Where the MDX files live, relative to the Console app folder. */
+export const DOCS_CONTENT_DIR = 'src/features/docs/content';
+
+/** The Permission that opens Docs: Organization Admins and Super Admins hold it, Operators do not. */
+export const DOCS_PERMISSION = 'api-keys:manage';
+
+export interface DocsPage {
+  /** The part of the route after `/docs`; empty for the overview. */
+  slug: string;
+  title: string;
+  /** The heading it sits under in the table of contents. */
+  group: string;
+  /** One line, shown under the page title. */
+  description: string;
+  /** The MDX file name, without `.mdx`, inside `DOCS_CONTENT_DIR`. */
+  content: string;
+}
+
+export const DOCS_PAGES: readonly DocsPage[] = [
+  {
+    slug: '',
+    title: 'Overview',
+    group: 'Start here',
+    description: 'How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.',
+    content: 'overview',
+  },
+];
+
+export function docsHref(slug: string): string {
+  return slug ? `/docs/${slug}` : '/docs';
+}
+
+/** The page for the route segments after `/docs`, if the list has one. */
+export function findDocsPage(pages: readonly DocsPage[], segments: readonly string[] = []): DocsPage | undefined {
+  const slug = segments.join('/');
+  return pages.find((page) => page.slug === slug);
+}
+
+export function neighbours(
+  pages: readonly DocsPage[],
+  slug: string,
+): { previous: DocsPage | undefined; next: DocsPage | undefined } {
+  const index = pages.findIndex((page) => page.slug === slug);
+  return { previous: pages[index - 1], next: pages[index + 1] };
+}
+
+/** The pages grouped for the table of contents, in list order. */
+export function groupPages(pages: readonly DocsPage[]): { group: string; pages: DocsPage[] }[] {
+  const groups: { group: string; pages: DocsPage[] }[] = [];
+  for (const page of pages) {
+    const existing = groups.find((g) => g.group === page.group);
+    if (existing) existing.pages.push(page);
+    else groups.push({ group: page.group, pages: [page] });
+  }
+  return groups;
+}

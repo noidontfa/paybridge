@@ -22,6 +22,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { DOCS_PERMISSION } from '@/features/docs/utils/pages';
+
 export interface NavItem {
   title: string;
   /** Absent means the item has no route (it is disabled). */
@@ -108,7 +110,7 @@ export const secondaryNav: NavItem[] = [
     icon: SendIcon,
     permission: 'webhook-endpoints:manage',
   },
-  { title: 'Docs', url: '/docs', icon: BookOpenIcon },
+  { title: 'Docs', url: '/docs', icon: BookOpenIcon, permission: DOCS_PERMISSION },
 ];
 
 export function isActivePath(pathname: string, url: string): boolean {

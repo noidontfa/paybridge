@@ -1,0 +1,20 @@
+import { FlowDiagram } from '@/features/docs/components/flow-diagram';
+
+PayBridge takes a Payment from your page to a confirmed result. You set it up once in the Console, then your page (or your server) creates Payments and your Webhook Endpoint is told how they end.
+
+<FlowDiagram />
+
+## What you set up
+
+1. A **Gateway Connection** says how PayBridge reaches a PaymentGateway. In Test Mode the built-in Test Gateway is already connected, so you need no credentials.
+2. A **Pricing Plan** is something you sell for a fixed Amount. A **Pricing Table** shows one to three Pricing Plans on your page.
+3. A **Publishable Key** lets your page load Embedded Checkout. An **API Key** lets your server create Payments.
+4. A **Webhook Endpoint** is the address of your server. PayBridge sends it a signed Webhook when a Payment succeeds.
+
+<Callout type="warning">
+Test Mode and Live Mode never share data. Switch the Console to Test Mode before you follow a guide, so you do not create Live data by mistake.
+</Callout>
+
+## Where to look when you are done
+
+Paid Payments appear in Payments. Every Webhook PayBridge sent appears in Webhook deliveries. Payments that need a person to decide appear in Exceptions.

@@ -1,7 +1,10 @@
+import createMDX from '@next/mdx';
 import type { NextConfig } from 'next';
 import path from 'node:path';
 
 const nextConfig: NextConfig = {
+  // Docs pages are MDX files (src/features/docs/content).
+  pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
   // Workspace packages shipped as TypeScript source.
   transpilePackages: ['@paybridge/checkout-snippet'],
   // Minimal production server copied by apps/console/Dockerfile.
@@ -12,4 +15,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, '../..'),
 };
 
-export default nextConfig;
+// Plugins are given by name: Turbopack cannot take functions.
+const withMDX = createMDX({ options: { remarkPlugins: ['remark-gfm'] } });
+
+export default withMDX(nextConfig);

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { getEnvironment } from '@/lib/environment';
 import type { Operator } from '@/features/auth/utils/operator';
 import { apiMe } from './auth-api';
-import { getCurrentOperator } from './current-operator';
+import { MOCK_ROLE_COOKIE, asMockRole, getCurrentOperator } from './current-operator';
 import { ACCESS_COOKIE } from './session-cookies';
 
 /**
@@ -18,7 +18,7 @@ import { ACCESS_COOKIE } from './session-cookies';
  */
 export async function getSessionOperator(): Promise<Operator | null> {
   const { apiBaseUrl, mockMode } = getEnvironment();
-  if (mockMode) return getCurrentOperator();
+  if (mockMode) return asMockRole(getCurrentOperator(), (await cookies()).get(MOCK_ROLE_COOKIE)?.value);
   const accessToken = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!accessToken) return null;
   const user = await apiMe(apiBaseUrl, accessToken);

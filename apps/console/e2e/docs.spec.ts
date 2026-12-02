@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+// Mock mode has no sign-in: the Operator role is simulated with this cookie
+// (`src/server/session-user.ts`). Without it the mock identity may do everything.
+const OPERATOR_COOKIE = { name: 'pb_mock_role', value: 'OPERATOR' };
+
+test.describe('Docs as an Admin', () => {
+  test('opens the overview from the sidebar with the flow diagram and a table of contents', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('[data-sidebar="sidebar"]').getByRole('link', { name: 'Docs' }).click();
+    await expect(page).toHaveURL(/\/docs$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /payment flow/i })).toBeVisible();
+    const toc = page.getByRole('navigation', { name: 'Docs contents' });
+    await expect(toc.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('an unknown docs route is not found', async ({ page }) => {
+    const response = await page.goto('/docs/nope');
+    expect(response?.status()).toBe(404);
+  });
+});
+
+test.describe('Docs as an Operator', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ ...OPERATOR_COOKIE, url: baseURL! }]);
+  });
+
+  test('has no Docs item in the sidebar and gets nothing at the docs routes', async ({ page }) => {
+    await page.goto('/');
+    const sidebar = page.locator('[data-sidebar="sidebar"]');
+    await expect(sidebar.getByRole('link', { name: 'Payments', exact: true })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: 'Docs' })).toHaveCount(0);
+    const response = await page.goto('/docs');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('img', { name: /payment flow/i })).toHaveCount(0);
+  });
+});
