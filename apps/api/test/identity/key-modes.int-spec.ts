@@ -113,7 +113,7 @@ describe('creating keys', () => {
     async (mode, scope, prefix) => {
       const { apiKey, key } = await moduleRef
         .get(CreateApiKey)
-        .execute(scope, 'Billing');
+        .execute(scope, { label: 'Billing', kind: 'PAYMENTS' }, actor);
 
       expect(key).toMatch(prefix);
       expect(apiKey.prefix).toMatch(prefix);
@@ -161,10 +161,10 @@ describe('key listings', () => {
   it("return only the Mode's own keys", async () => {
     const liveApi = await moduleRef
       .get(CreateApiKey)
-      .execute(defaultScope, 'Live');
+      .execute(defaultScope, { label: 'Live', kind: 'PAYMENTS' }, actor);
     const testApi = await moduleRef
       .get(CreateApiKey)
-      .execute(testScope, 'Test');
+      .execute(testScope, { label: 'Test', kind: 'PAYMENTS' }, actor);
     const livePk = await createPublishableKeyIn(defaultScope);
     const testPk = await createPublishableKeyIn(testScope);
 

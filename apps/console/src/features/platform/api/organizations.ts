@@ -12,6 +12,8 @@ export const organizationSchema = z.object({
   name: z.string(),
   status: z.enum(['ACTIVE', 'SUSPENDED']),
   createdAt: z.string().optional(),
+  /** API Keys neither revoked nor expired, in both Modes, by kind. */
+  apiKeys: z.object({ payments: z.number(), agent: z.number() }),
 });
 export type OrganizationSummary = z.infer<typeof organizationSchema>;
 

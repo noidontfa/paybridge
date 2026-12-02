@@ -46,6 +46,19 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   ],
 };
 
+/**
+ * What an Agent key may do, in Test Mode only (ADR 0013). PayBridge fixes the
+ * list and no Organization can change it; adding to it needs a new ADR.
+ */
+export const AGENT_KEY_PERMISSIONS: readonly Permission[] = [
+  'pricing:view',
+  'pricing:manage',
+  'publishable-keys:manage',
+  'webhook-endpoints:manage',
+  'payments:view',
+  'webhook-deliveries:view',
+];
+
 export function permissionsOf(role: UserRole): readonly Permission[] {
   return ROLE_PERMISSIONS[role];
 }

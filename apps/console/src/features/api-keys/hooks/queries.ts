@@ -1,11 +1,18 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createApiKey, listApiKeys, revokeApiKey } from '@/features/api-keys/api';
+import {
+  createApiKey,
+  listAgentKeyPermissions,
+  listApiKeys,
+  revokeApiKey,
+  type ApiKeyKind,
+} from '@/features/api-keys/api';
 
 export const apiKeyKeys = {
   all: ['api-keys'] as const,
   list: () => [...apiKeyKeys.all, 'list'] as const,
+  agentPermissions: () => [...apiKeyKeys.all, 'agent-permissions'] as const,
 };
 
 export function useApiKeys() {
@@ -15,8 +22,15 @@ export function useApiKeys() {
 export function useCreateApiKey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (label: string) => createApiKey(label),
+    mutationFn: (input: { label: string; kind: ApiKeyKind }) => createApiKey(input),
     onSuccess: () => client.invalidateQueries({ queryKey: apiKeyKeys.all }),
+  });
+}
+
+export function useAgentKeyPermissions() {
+  return useQuery({
+    queryKey: apiKeyKeys.agentPermissions(),
+    queryFn: ({ signal }) => listAgentKeyPermissions(signal),
   });
 }
 

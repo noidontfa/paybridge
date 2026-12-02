@@ -33,6 +33,7 @@ describe('Organizations screen', () => {
     renderScreen(<OrganizationsScreen />, ['organizations:manage']);
     const acme = await screen.findByRole('row', { name: 'Acme Retail' });
     expect(within(acme).getByText('Active')).toBeInTheDocument();
+    expect(acme).toHaveTextContent('1 Payments, 0 Agent');
 
     await user.click(within(acme).getByRole('button', { name: 'Suspend' }));
     const suspended = await screen.findByRole('row', { name: 'Acme Retail' });

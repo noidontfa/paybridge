@@ -247,19 +247,35 @@ model Invitation {
   @@map("iam_invitations")
 }
 
-/// An Organization's credential for the public payments API, stored as a
-/// SHA-256 hash plus a recognisable prefix. The full key is shown only once.
+/// What an API Key is for (ADR 0013).
+enum ApiKeyKind {
+  PAYMENTS
+  AGENT
+
+  @@map("iam_api_key_kind")
+}
+
+/// An Organization's secret credential, stored as a SHA-256 hash plus a
+/// recognisable prefix. The full key is shown only once. An AGENT key is
+/// always in Test, records its creator and expires (CHECK in the migration).
 model ApiKey {
-  id             String    @id @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
+  id              String     @id @db.Uuid
+  organizationId  String     @map("organization_id") @db.Uuid
   /// Live or Test (ADR 0011); never changes.
-  mode           Mode      @default(LIVE)
-  label          String
-  prefix         String
-  keyHash        String    @unique @map("key_hash")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(3)
-  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  mode            Mode       @default(LIVE)
+  /// Never changes.
+  kind            ApiKeyKind @default(PAYMENTS)
+  label           String
+  prefix          String
+  keyHash         String     @unique @map("key_hash")
+  /// The creator; null on keys made before this was recorded, and seeded ones.
+  createdByUserId String?    @map("created_by_user_id") @db.Uuid
+  createdByRole   String?    @map("created_by_role")
+  createdByName   String?    @map("created_by_name")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime?  @map("expires_at") @db.Timestamptz(3)
+  lastUsedAt      DateTime?  @map("last_used_at") @db.Timestamptz(3)
+  revokedAt       DateTime?  @map("revoked_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 

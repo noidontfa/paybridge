@@ -4,17 +4,25 @@ import {
   organizationScope,
   type OrganizationScope,
 } from '../../../common/organization-scope.js';
+import type { UserActor } from '../../../common/principal/actor.js';
 import {
   ApiKeyNotFoundError,
+  apiKeyExpiry,
   InvalidApiKeyError,
   normaliseApiKeyLabel,
   type ApiKey,
+  type ApiKeyCounts,
+  type ApiKeyKind,
 } from '../../domain/entities/api-key.js';
 import { newIdentityId } from '../../domain/ids.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
 import { IdentityClock } from '../../domain/services/clock.js';
 import { OrganizationRepository } from '../../domain/repositories/organization.repository.js';
-import { generateApiKey, hashApiKey, looksLikeApiKey } from '../api-key-secret.js';
+import {
+  generateApiKey,
+  hashApiKey,
+  looksLikeApiKey,
+} from '../api-key-secret.js';
 
 export interface CreatedApiKey {
   readonly apiKey: ApiKey;
@@ -27,19 +35,27 @@ export interface CreatedApiKey {
 export class CreateApiKey {
   constructor(
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
+    @Inject(IdentityClock) private readonly clock: IdentityClock,
   ) {}
 
   async execute(
     scope: OrganizationScope,
-    label: string,
+    input: { label: string; kind: ApiKeyKind },
+    createdBy: UserActor,
   ): Promise<CreatedApiKey> {
-    const normalised = normaliseApiKeyLabel(label);
+    const label = normaliseApiKeyLabel(input.label);
+    const createdAt = this.clock.now();
+    const expiresAt = apiKeyExpiry(input.kind, scope.mode, createdAt);
     const generated = generateApiKey(scope.mode);
     const apiKey = await this.runner.repositories.apiKeys.create(scope, {
       id: newIdentityId(),
-      label: normalised,
+      kind: input.kind,
+      label,
       prefix: generated.prefix,
       keyHash: generated.keyHash,
+      createdBy,
+      createdAt,
+      expiresAt,
     });
     return { apiKey, key: generated.key };
   }
@@ -53,6 +69,22 @@ export class ListApiKeys {
 
   execute(scope: OrganizationScope): Promise<ApiKey[]> {
     return this.runner.repositories.apiKeys.list(scope);
+  }
+}
+
+/** Every Organization's working keys by kind, for the platform's view. */
+@Injectable()
+export class CountApiKeys {
+  constructor(
+    @Inject(TransactionRunner) private readonly runner: TransactionRunner,
+    @Inject(IdentityClock) private readonly clock: IdentityClock,
+  ) {}
+
+  execute(): Promise<ReadonlyMap<string, ApiKeyCounts>> {
+    return this.runner.repositories.apiKeys.countWorkingByKind(
+      ALL_ORGANIZATIONS,
+      this.clock.now(),
+    );
   }
 }
 
@@ -75,9 +107,10 @@ export class RevokeApiKey {
 }
 
 /**
- * Finds the Organization and Mode behind a presented key. An unknown or revoked key,
- * or one of a suspended Organization, is refused; a good one has its
- * last-used time recorded.
+ * Finds the Organization and Mode behind a key presented to the public
+ * payments API. An unknown or revoked key, an Agent key (ADR 0013), or one of
+ * a suspended Organization is refused; a good one has its last-used time
+ * recorded.
  */
 @Injectable()
 export class AuthenticateApiKey {
@@ -95,7 +128,9 @@ export class AuthenticateApiKey {
       ALL_ORGANIZATIONS,
       hashApiKey(presented),
     );
-    if (!stored || stored.revokedAt) throw new InvalidApiKeyError();
+    if (!stored || stored.revokedAt || stored.kind !== 'PAYMENTS') {
+      throw new InvalidApiKeyError();
+    }
     const organization = await this.organizations.findById(
       stored.organizationId,
     );

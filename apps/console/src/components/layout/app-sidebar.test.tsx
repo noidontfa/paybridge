@@ -171,7 +171,7 @@ describe('Console sidebar', () => {
 
   describe('the Organization switcher', () => {
     const superAdmin: Operator = { id: 'sa', name: 'Sam Super', role: 'SUPER_ADMIN', organization: null, permissions: ['payments:view', 'organizations:manage'] };
-    const organizations = { items: [{ id: '6f1f3f0e-3b8e-4c43-9a5c-1f2d3e4f5a6b', name: 'Acme Retail', status: 'ACTIVE' as const }] };
+    const organizations = { items: [{ id: '6f1f3f0e-3b8e-4c43-9a5c-1f2d3e4f5a6b', name: 'Acme Retail', status: 'ACTIVE' as const, apiKeys: { payments: 0, agent: 0 } }] };
 
     it('is offered to a Super Admin, with All Organizations and each Organization', () => {
       renderShell('/', null, superAdmin, organizations);
