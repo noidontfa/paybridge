@@ -35,7 +35,7 @@
       "cache": false
     },
     "@paybridge/checkout#test:e2e": {
-      "dependsOn": ["build", "@paybridge/api#db:generate"],
+      "dependsOn": ["build", "@paybridge/api#db:generate", "@paybridge/mcp-server#build"],
       "cache": false,
       "passThroughEnv": ["PLAYWRIGHT_CHANNEL", "E2E_*", "REDIS_URL", "GATEWAY_CREDENTIAL_KEYS"]
     },

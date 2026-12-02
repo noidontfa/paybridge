@@ -1,7 +1,6 @@
-import { createHmac } from 'node:crypto';
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import { expect, test } from '@playwright/test';
 import { ALLOWED_HOST, SEED } from './env.js';
+import { startWebhookReceiver, verifies, type WebhookReceiver } from './webhooks.js';
 
 // Ticket 06 (Test Mode): a Customer pays a Test Mode Embedded Checkout with
 // PayBridge's own Test Gateway. The checkout sends the whole tab to the Test
@@ -16,45 +15,13 @@ import { ALLOWED_HOST, SEED } from './env.js';
 
 const WEBHOOK_PORT = 9998;
 
-interface Received {
-  readonly path: string;
-  readonly headers: IncomingHttpHeaders;
-  readonly body: string;
-}
-
-let receiver: Server;
-let received: Received[] = [];
+let receiver: WebhookReceiver;
 
 test.beforeAll(async () => {
-  receiver = createServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => chunks.push(c));
-    req.on('end', () => {
-      received.push({ path: req.url ?? '', headers: req.headers, body: Buffer.concat(chunks).toString('utf8') });
-      res.end('ok');
-    });
-  });
-  // Both IPv4 and IPv6 `localhost`, whichever the API resolves.
-  await new Promise<void>((resolve, reject) => {
-    receiver.once('error', reject);
-    receiver.listen(WEBHOOK_PORT, resolve);
-  });
+  receiver = await startWebhookReceiver(WEBHOOK_PORT);
 });
-test.afterAll(async () => {
-  receiver.closeAllConnections();
-  await new Promise((resolve) => receiver.close(resolve));
-});
-test.beforeEach(() => {
-  received = [];
-});
-
-/** A receiver's signature check, written from the documented scheme. */
-function verifies(secret: string, header: string, body: string): boolean {
-  const parts = header.split(',');
-  const t = parts.find((p) => p.startsWith('t='))?.slice(2);
-  const expected = createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
-  return parts.some((p) => p === `v1=${expected}`);
-}
+test.afterAll(() => receiver.close());
+test.beforeEach(() => receiver.clear());
 
 test('pays through the Test Gateway simulator page and the Webhook Endpoint receives the event', async ({ page }) => {
   const success = `${ALLOWED_HOST}/thanks`;
@@ -79,10 +46,7 @@ test('pays through the Test Gateway simulator page and the Webhook Endpoint rece
   await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible({ timeout: 20_000 });
   await page.waitForURL(`${success}?paymentId=${paymentId}`, { timeout: 20_000 });
 
-  const succeeded = () =>
-    received.find((r) => r.body.includes(paymentId) && r.body.includes('"payment.succeeded"'));
-  await expect.poll(() => succeeded() !== undefined, { timeout: 30_000 }).toBe(true);
-  const delivery = succeeded()!;
+  const delivery = await receiver.succeededEvent(paymentId);
   expect(delivery.path).toBe('/webhooks');
   expect(JSON.parse(delivery.body)).toMatchObject({
     type: 'payment.succeeded',
