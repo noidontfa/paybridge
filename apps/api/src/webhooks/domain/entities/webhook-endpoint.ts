@@ -1,10 +1,10 @@
 import type { Mode } from '../../../common/organization-scope.js';
-import type { Actor } from '../../../common/principal/actor.js';
+import type { Actor, UserActor } from '../../../common/principal/actor.js';
 import type { PaymentEventKind } from './event-kinds.js';
 
-// Who wrote an endpoint (or rolled its secret, or resent a delivery): the
-// one Actor shape every module records.
-export type { Actor };
+// Who wrote an endpoint: the one Actor shape every module records. Rolling a
+// secret and sending a delivery by hand are a User's alone (no Agent key).
+export type { Actor, UserActor };
 
 export type WebhookEndpointStatus = 'ENABLED' | 'DISABLED';
 
@@ -87,14 +87,14 @@ export interface SecretRoll {
   /** Null when the old secret ends at once. */
   readonly previousSecret: PreviousSecret | null;
   readonly rolledAt: Date;
-  readonly rolledBy: Actor;
+  readonly rolledBy: UserActor;
 }
 
 /** One entry of an endpoint's audit log of secret rolls. */
 export interface SecretRollRecord {
   readonly rolledAt: Date;
   readonly previousSecretExpiresAt: Date | null;
-  readonly rolledBy: Actor;
+  readonly rolledBy: UserActor;
 }
 
 /** The previous secret if it still signs at `at`, else null. */

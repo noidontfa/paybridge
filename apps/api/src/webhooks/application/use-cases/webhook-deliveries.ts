@@ -16,7 +16,7 @@ import {
 import type { WebhookDelivery } from '../../domain/entities/webhook-delivery.js';
 import {
   WebhookEndpointNotFoundError,
-  type Actor,
+  type UserActor,
   type WebhookEndpoint,
 } from '../../domain/entities/webhook-endpoint.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
@@ -123,7 +123,7 @@ export class SendWebhooksByHand {
   async resend(
     scope: OrganizationScope,
     deliveryId: string,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<void> {
     const repos = this.runner.repositories;
     const now = this.clock.now();
@@ -174,7 +174,7 @@ export class SendWebhooksByHand {
   async sendTest(
     scope: OrganizationScope,
     endpointId: string,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<string> {
     const endpoint = await this.runner.repositories.endpoints.findById(
       scope,

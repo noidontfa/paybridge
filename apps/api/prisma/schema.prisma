@@ -288,22 +288,28 @@ model ApiKey {
 /// so it is stored in clear and shown again at any time. The writer of each
 /// change is kept on the row (a Super Admin shows as the platform).
 model PublishableKey {
-  id              String    @id @db.Uuid
-  organizationId  String    @map("organization_id") @db.Uuid
+  id                   String    @id @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
   /// Live or Test (ADR 0011); never changes.
-  mode            Mode      @default(LIVE)
-  label           String
-  key             String    @unique
-  allowedOrigins  String[]  @map("allowed_origins")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @map("updated_at") @db.Timestamptz(3)
-  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
-  createdByUserId String?   @map("created_by_user_id") @db.Uuid
-  createdByRole   String?   @map("created_by_role")
-  createdByName   String?   @map("created_by_name")
-  updatedByUserId String?   @map("updated_by_user_id") @db.Uuid
-  updatedByRole   String?   @map("updated_by_role")
-  updatedByName   String?   @map("updated_by_name")
+  mode                 Mode      @default(LIVE)
+  label                String
+  key                  String    @unique
+  allowedOrigins       String[]  @map("allowed_origins")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @map("updated_at") @db.Timestamptz(3)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdByUserId      String?   @map("created_by_user_id") @db.Uuid
+  createdByRole        String?   @map("created_by_role")
+  createdByName        String?   @map("created_by_name")
+  /// Set when an Agent key made the change (ADR 0014); the User columns then
+  /// hold the key's creator.
+  createdByApiKeyId    String?   @map("created_by_api_key_id") @db.Uuid
+  createdByApiKeyLabel String?   @map("created_by_api_key_label")
+  updatedByUserId      String?   @map("updated_by_user_id") @db.Uuid
+  updatedByRole        String?   @map("updated_by_role")
+  updatedByName        String?   @map("updated_by_name")
+  updatedByApiKeyId    String?   @map("updated_by_api_key_id") @db.Uuid
+  updatedByApiKeyLabel String?   @map("updated_by_api_key_label")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -612,29 +618,33 @@ enum PricingPlanStatus {
 /// `allowed_gateway_ids` means every enabled PaymentGateway. `amount > 0` and
 /// the Payment Expiry range are CHECK constraints in the migration.
 model PricingPlan {
-  id                String            @id @db.Uuid
-  organizationId    String            @map("organization_id") @db.Uuid
+  id                   String            @id @db.Uuid
+  organizationId       String            @map("organization_id") @db.Uuid
   /// Live or Test (ADR 0011); never changes.
-  mode              Mode              @default(LIVE)
-  name              String
-  description       String
-  features          Json
-  amount            Decimal           @db.Decimal(19, 4)
-  currency          String
-  allowedGatewayIds String[]          @map("allowed_gateway_ids")
-  successUrl        String?           @map("success_url")
-  cancelUrl         String?           @map("cancel_url")
-  expiryMinutes     Int               @map("expiry_minutes")
-  status            PricingPlanStatus @default(ACTIVE)
+  mode                 Mode              @default(LIVE)
+  name                 String
+  description          String
+  features             Json
+  amount               Decimal           @db.Decimal(19, 4)
+  currency             String
+  allowedGatewayIds    String[]          @map("allowed_gateway_ids")
+  successUrl           String?           @map("success_url")
+  cancelUrl            String?           @map("cancel_url")
+  expiryMinutes        Int               @map("expiry_minutes")
+  status               PricingPlanStatus @default(ACTIVE)
   /// The Test Pricing Plan a Live one was copied from (Copy to Live). A plain
   /// id, not a relation: the copy keeps no link to the original.
-  copiedFromId      String?           @map("copied_from_id") @db.Uuid
+  copiedFromId         String?           @map("copied_from_id") @db.Uuid
   /// The User who last changed it, with their Role and name at that moment.
-  updatedByUserId   String            @map("updated_by_user_id") @db.Uuid
-  updatedByRole     String            @map("updated_by_role")
-  updatedByName     String            @map("updated_by_name")
-  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime          @map("updated_at") @db.Timestamptz(3)
+  updatedByUserId      String            @map("updated_by_user_id") @db.Uuid
+  updatedByRole        String            @map("updated_by_role")
+  updatedByName        String            @map("updated_by_name")
+  /// Set when an Agent key made the change (ADR 0014); the User columns then
+  /// hold the key's creator.
+  updatedByApiKeyId    String?           @map("updated_by_api_key_id") @db.Uuid
+  updatedByApiKeyLabel String?           @map("updated_by_api_key_label")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime          @map("updated_at") @db.Timestamptz(3)
 
   organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   checkoutSessions CheckoutSession[]
@@ -702,21 +712,25 @@ enum PricingTableLanguage {
 /// simple look. Its Pricing Plans, in order, are `chk_pricing_table_plans`.
 /// `main_color` is `#rrggbb` in lower case (CHECK in the migration).
 model PricingTable {
-  id              String               @id @db.Uuid
-  organizationId  String               @map("organization_id") @db.Uuid
+  id                   String               @id @db.Uuid
+  organizationId       String               @map("organization_id") @db.Uuid
   /// Live or Test (ADR 0011); never changes.
-  mode            Mode                 @default(LIVE)
-  name            String
-  mainColor       String               @map("main_color")
-  theme           PricingTableTheme
-  language        PricingTableLanguage
-  buttonText      String               @map("button_text")
+  mode                 Mode                 @default(LIVE)
+  name                 String
+  mainColor            String               @map("main_color")
+  theme                PricingTableTheme
+  language             PricingTableLanguage
+  buttonText           String               @map("button_text")
   /// The User who last changed it, with their Role and name at that moment.
-  updatedByUserId String               @map("updated_by_user_id") @db.Uuid
-  updatedByRole   String               @map("updated_by_role")
-  updatedByName   String               @map("updated_by_name")
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime             @map("updated_at") @db.Timestamptz(3)
+  updatedByUserId      String               @map("updated_by_user_id") @db.Uuid
+  updatedByRole        String               @map("updated_by_role")
+  updatedByName        String               @map("updated_by_name")
+  /// Set when an Agent key made the change (ADR 0014); the User columns then
+  /// hold the key's creator.
+  updatedByApiKeyId    String?              @map("updated_by_api_key_id") @db.Uuid
+  updatedByApiKeyLabel String?              @map("updated_by_api_key_label")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @map("updated_at") @db.Timestamptz(3)
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   plans        PricingTablePlan[]
@@ -792,6 +806,10 @@ model WebhookEndpoint {
   updatedByUserId          String                @map("updated_by_user_id") @db.Uuid
   updatedByRole            String                @map("updated_by_role")
   updatedByName            String                @map("updated_by_name")
+  /// Set when an Agent key made the change (ADR 0014); the User columns then
+  /// hold the key's creator.
+  updatedByApiKeyId        String?               @map("updated_by_api_key_id") @db.Uuid
+  updatedByApiKeyLabel     String?               @map("updated_by_api_key_label")
   createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt                DateTime?             @map("deleted_at") @db.Timestamptz(3)

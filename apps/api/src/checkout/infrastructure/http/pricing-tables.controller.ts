@@ -16,7 +16,7 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
-import { actorLabel } from '../../../common/principal/actor.js';
+import { actorLabel, userBehind } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
@@ -47,6 +47,12 @@ const tableSchema = z.object({
 });
 type TableBody = z.output<typeof tableSchema>;
 
+/** The accountable User (an Agent key's creator), and how the writer is named. */
+const editorView = (by: Actor) => {
+  const { userId, role, name } = userBehind(by);
+  return { userId, role, name, label: actorLabel(by) };
+};
+
 const view = (table: PricingTable) => ({
   id: table.id,
   name: table.name,
@@ -56,12 +62,7 @@ const view = (table: PricingTable) => ({
   theme: table.theme,
   language: table.language,
   buttonText: table.buttonText,
-  updatedBy: {
-    userId: table.updatedBy.userId,
-    role: table.updatedBy.role,
-    name: table.updatedBy.name,
-    label: actorLabel(table.updatedBy),
-  },
+  updatedBy: editorView(table.updatedBy),
   createdAt: table.createdAt,
   updatedAt: table.updatedAt,
 });

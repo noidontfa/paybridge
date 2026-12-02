@@ -1,4 +1,7 @@
-import { roleOf } from '../../../common/principal/actor.js';
+import {
+  actorFromRecord,
+  recordActor,
+} from '../../../common/principal/actor.js';
 import type { PricingPlan as PricingPlanRow } from '../../../generated/prisma/client.js';
 import {
   scopeData,
@@ -33,11 +36,13 @@ function toPlan(row: PricingPlanRow): PricingPlan {
     cancelUrl: row.cancelUrl,
     expiryMinutes: row.expiryMinutes,
     status: row.status,
-    updatedBy: {
+    updatedBy: actorFromRecord({
       userId: row.updatedByUserId,
-      role: roleOf(row.updatedByRole),
+      role: row.updatedByRole,
       name: row.updatedByName,
-    },
+      apiKeyId: row.updatedByApiKeyId,
+      apiKeyLabel: row.updatedByApiKeyLabel,
+    }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -61,10 +66,13 @@ function termColumns(terms: PricingPlanTerms) {
 }
 
 function editorColumns(by: Actor, at: Date) {
+  const record = recordActor(by);
   return {
-    updatedByUserId: by.userId,
-    updatedByRole: by.role,
-    updatedByName: by.name,
+    updatedByUserId: record.userId,
+    updatedByRole: record.role,
+    updatedByName: record.name,
+    updatedByApiKeyId: record.apiKeyId,
+    updatedByApiKeyLabel: record.apiKeyLabel,
     updatedAt: at,
   };
 }
