@@ -9,6 +9,7 @@ import {
   type Actor,
   type SecretOverlap,
   type SecretRollRecord,
+  type UserActor,
   type WebhookEndpoint,
   type WebhookEndpointStatus,
 } from '../../domain/entities/webhook-endpoint.js';
@@ -80,7 +81,7 @@ export class ManageWebhookEndpoints {
     scope: OrganizationScope,
     id: string,
     overlap: SecretOverlap,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<CreatedWebhookEndpoint> {
     const { secret, prefix } = generateWebhookSecret();
     const sealed = this.cipher.encrypt(secret);

@@ -19,7 +19,7 @@ import { INTERNAL_PREFIX } from '../../../constants.js';
 import { ReadWebhookDeliveries } from '../../application/use-cases/webhook-deliveries.js';
 import { ManageWebhookEndpoints } from '../../application/use-cases/webhook-endpoints.js';
 import { PAYMENT_EVENT_KINDS } from '../../domain/entities/event-kinds.js';
-import { actorLabel } from '../../../common/principal/actor.js';
+import { actorLabel, userBehind } from '../../../common/principal/actor.js';
 import {
   SECRET_OVERLAPS,
   type SecretOverlap,
@@ -59,8 +59,8 @@ const view = (endpoint: WebhookEndpoint) => ({
   createdAt: endpoint.createdAt.toISOString(),
   updatedAt: endpoint.updatedAt.toISOString(),
   updatedBy: {
-    name: endpoint.updatedBy.name,
-    role: endpoint.updatedBy.role,
+    name: userBehind(endpoint.updatedBy).name,
+    role: userBehind(endpoint.updatedBy).role,
     label: actorLabel(endpoint.updatedBy),
   },
 });

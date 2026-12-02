@@ -21,7 +21,11 @@ import {
   MapErrors,
   type ErrorRule,
 } from '../../../common/http/map-errors.js';
-import { actorLabel, type Actor } from '../../../common/principal/actor.js';
+import {
+  actorLabel,
+  userBehind,
+  type Actor,
+} from '../../../common/principal/actor.js';
 import type { OrganizationScope } from '../../../common/organization-scope.js';
 import { callerOf } from '../../../common/principal/caller.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
@@ -50,11 +54,14 @@ const originsSchema = z.object({ allowedOrigins: origins });
 type OriginsBody = z.output<typeof originsSchema>;
 
 /** How the Console names a writer; a Super Admin acts for the platform. */
-const writerView = (writer: Actor | null) => ({
-  name: writer?.name || null,
-  role: writer?.role ?? null,
-  label: writer ? (actorLabel(writer) ?? (writer.name || null)) : null,
-});
+const writerView = (writer: Actor | null) => {
+  const user = writer && userBehind(writer);
+  return {
+    name: user?.name || null,
+    role: user?.role ?? null,
+    label: writer ? (actorLabel(writer) ?? (user?.name || null)) : null,
+  };
+};
 
 const view = (key: PublishableKey) => ({
   id: key.id,

@@ -1,4 +1,8 @@
-import { roleOf } from '../../../common/principal/actor.js';
+import {
+  actorFromRecord,
+  recordActor,
+  roleOf,
+} from '../../../common/principal/actor.js';
 import type { WebhookEndpoint as Row } from '../../../generated/prisma/client.js';
 import {
   scopeData,
@@ -37,21 +41,28 @@ function toEndpoint(row: Row): WebhookEndpoint {
             expiresAt: row.previousSecretExpiresAt,
           }
         : null,
-    updatedBy: {
+    updatedBy: actorFromRecord({
       userId: row.updatedByUserId,
-      role: roleOf(row.updatedByRole),
+      role: row.updatedByRole,
       name: row.updatedByName,
-    },
+      apiKeyId: row.updatedByApiKeyId,
+      apiKeyLabel: row.updatedByApiKeyLabel,
+    }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
-const writer = (actor: Actor) => ({
-  updatedByUserId: actor.userId,
-  updatedByRole: actor.role,
-  updatedByName: actor.name,
-});
+const writer = (actor: Actor) => {
+  const record = recordActor(actor);
+  return {
+    updatedByUserId: record.userId,
+    updatedByRole: record.role,
+    updatedByName: record.name,
+    updatedByApiKeyId: record.apiKeyId,
+    updatedByApiKeyLabel: record.apiKeyLabel,
+  };
+};
 
 /** Webhook Endpoints in `wh_endpoints`. Deleted rows stay, invisible. */
 export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {

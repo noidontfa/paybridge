@@ -23,7 +23,7 @@ import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js'
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import { PaymentService } from '../../application/payment.service.js';
 import type { OrganizationScope } from '../../domain/value-objects/organization-scope.js';
-import type { Actor } from '../../../common/principal/actor.js';
+import type { UserActor } from '../../../common/principal/actor.js';
 import {
   CurrentActor,
   CurrentScope,
@@ -69,7 +69,7 @@ export class ReviewResolutionController {
   })
   async resolve(
     @CurrentScope() scope: OrganizationScope,
-    @CurrentActor() actor: Actor,
+    @CurrentActor() actor: UserActor,
     @Param('paymentId', new ParseUUIDPipe()) paymentId: string,
     @Body(new ZodValidationPipe(reviewResolutionSchema))
     body: ReviewResolutionBody,

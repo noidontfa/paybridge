@@ -8,7 +8,7 @@ import type {
   DeliveryAttemptResult,
   NewWebhookDelivery,
 } from '../../domain/entities/webhook-delivery.js';
-import type { Actor } from '../../domain/entities/webhook-endpoint.js';
+import type { UserActor } from '../../domain/entities/webhook-endpoint.js';
 import { ManualAttemptRepository } from '../../domain/repositories/manual-attempt.repository.js';
 import type { DbContext } from './db.js';
 
@@ -17,7 +17,7 @@ function attemptRow(
   deliveryId: string,
   attemptId: string,
   result: DeliveryAttemptResult,
-  actor: Actor,
+  actor: UserActor,
 ): Prisma.WebhookDeliveryAttemptUncheckedCreateInput {
   return {
     id: attemptId,
@@ -71,7 +71,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
     deliveryId: string,
     attemptId: string,
     result: DeliveryAttemptResult,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<boolean> {
     const { count } = await this.ctx.db.webhookDelivery.updateMany({
       where: { id: deliveryId, ...scopeData(scope) },
@@ -93,7 +93,7 @@ export class PrismaManualAttemptRepository extends ManualAttemptRepository {
     delivery: NewWebhookDelivery,
     attemptId: string,
     result: DeliveryAttemptResult,
-    actor: Actor,
+    actor: UserActor,
   ): Promise<void> {
     const endpoint = await this.ctx.db.webhookEndpoint.findFirst({
       where: { id: delivery.endpointId, ...scopeData(scope) },
