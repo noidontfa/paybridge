@@ -4,6 +4,7 @@ import {
   organizationScope,
   type OrganizationScope,
 } from '../../../common/organization-scope.js';
+import type { UserActor } from '../../../common/principal/actor.js';
 import {
   ApiKeyNotFoundError,
   apiKeyExpiry,
@@ -11,7 +12,6 @@ import {
   normaliseApiKeyLabel,
   type ApiKey,
   type ApiKeyCounts,
-  type ApiKeyCreator,
   type ApiKeyKind,
 } from '../../domain/entities/api-key.js';
 import { newIdentityId } from '../../domain/ids.js';
@@ -41,7 +41,7 @@ export class CreateApiKey {
   async execute(
     scope: OrganizationScope,
     input: { label: string; kind: ApiKeyKind },
-    createdBy: ApiKeyCreator,
+    createdBy: UserActor,
   ): Promise<CreatedApiKey> {
     const label = normaliseApiKeyLabel(input.label);
     const createdAt = this.clock.now();

@@ -16,7 +16,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { RequireSensitivePermission } from '../../../common/principal/access-policy.js';
-import { actorLabel } from '../../../common/principal/actor.js';
+import { actorLabel, type UserActor } from '../../../common/principal/actor.js';
 import {
   callerOf,
   organizationScopeOf,
@@ -34,7 +34,6 @@ import {
   ApiKeyNotFoundError,
   InvalidApiKeyLabelError,
   type ApiKey,
-  type ApiKeyCreator,
 } from '../../domain/entities/api-key.js';
 import { AGENT_KEY_PERMISSIONS } from '../../domain/permissions.js';
 
@@ -46,7 +45,7 @@ const createSchema = z.object({
 type CreateBody = z.output<typeof createSchema>;
 
 /** A Super Admin acts for the platform: their name is not shown. */
-const creatorView = ({ userId, role, name }: ApiKeyCreator) => {
+const creatorView = ({ userId, role, name }: UserActor) => {
   const platform = actorLabel({ role });
   return {
     userId,

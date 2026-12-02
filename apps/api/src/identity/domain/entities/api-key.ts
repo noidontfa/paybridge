@@ -1,4 +1,4 @@
-import type { Role } from '../../../common/principal/actor.js';
+import type { UserActor } from '../../../common/principal/actor.js';
 import type { Mode } from '../../../common/organization-scope.js';
 
 /**
@@ -7,13 +7,6 @@ import type { Mode } from '../../../common/organization-scope.js';
  */
 export const API_KEY_KINDS = ['PAYMENTS', 'AGENT'] as const;
 export type ApiKeyKind = (typeof API_KEY_KINDS)[number];
-
-/** The User who created a key, with the Role they held then. */
-export interface ApiKeyCreator {
-  readonly userId: string;
-  readonly role: Role;
-  readonly name: string;
-}
 
 /**
  * An Organization's secret credential. The database keeps a hash and a
@@ -30,8 +23,11 @@ export interface ApiKey {
   /** The first characters of the key, safe to show (`pb_live_ab12cd34`). */
   readonly prefix: string;
   readonly keyHash: string;
-  /** Null for keys made before creators were recorded, and seeded ones. */
-  readonly createdBy: ApiKeyCreator | null;
+  /**
+   * The User who created it, with the Role they held then. Null for keys made
+   * before creators were recorded, and seeded ones.
+   */
+  readonly createdBy: UserActor | null;
   readonly createdAt: Date;
   /** When an Agent key stops working; a Payments key does not expire. */
   readonly expiresAt: Date | null;
