@@ -20,15 +20,19 @@ An Invitation adds a new User to your Organization. Enter an email address and c
 
 ## API Keys
 
-An API Key is the secret your server uses to call the PayBridge API. The Organization and the Mode come from the key itself: a key created in Test Mode starts with `pb_test_` and a Live one with `pb_live_`.
+An API Key is the secret your server uses to call the PayBridge API. The Organization and the Mode come from the key itself: a key created in Test Mode starts with `pb_test_` and a Live one with `pb_live_`. A key is either a **Payments** key, for your server, or an **Agent** key, for a tool such as an AI coding assistant.
 
 <Screenshot src="/docs/reference-api-keys.png" alt="A new API Key shown once, above the API Keys list" caption="A new API Key. The key shown here is a placeholder from the sample data." />
 
-**Main actions:** create an API Key with a label, and revoke one you no longer use. The list shows the label, the start of the key, when it was last used and whether it is revoked.
+**Main actions:** create an API Key with a label, and revoke one you no longer use. The list shows the label, the kind, the start of the key, who created it, when it was last used, when it expires and whether it is active, expired or revoked.
 
 <Callout type="warning">
 The full key is shown only once, right after you create it. Copy it into your server's secret store before you leave the page. The list never shows it again: if you lose it, revoke the API Key and create a new one. Never put an API Key in a web page.
 </Callout>
+
+### Agent keys
+
+To create one, switch to Test Mode and choose **Create Agent key**. The screen shows the key's Permissions, which PayBridge fixes and you cannot change, and asks for a label. An Agent key can only set up Test Mode: it cannot call the payments API, reach Live Mode, or reach API Keys, Users, gateway credentials or Organization settings. It stops working 90 days after you create it, or as soon as you revoke it. Like every API Key, it is shown only once.
 
 ## Publishable Keys
 

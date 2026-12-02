@@ -103,7 +103,7 @@ export const SHOTS: readonly Shot[] = [
     route: '/settings/api-keys',
     setup: async (page) => {
       await page.getByLabel('Label').fill('Production server');
-      await page.getByRole('button', { name: /create/i }).click();
+      await page.getByRole('button', { name: 'Create API Key' }).click();
       await page.getByRole('status', { name: 'New API Key' }).waitFor();
     },
   },

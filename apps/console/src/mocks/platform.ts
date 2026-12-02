@@ -26,6 +26,7 @@ export function platformHandlers(base: string, store: MockStore, fail: Fail): Ht
         name,
         status: 'ACTIVE' as const,
         createdAt: store.clock().toISOString(),
+        apiKeys: { payments: 0, agent: 0 },
       };
       store.organizations.push(created);
       return HttpResponse.json(created, { status: 201 });
