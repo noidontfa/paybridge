@@ -126,7 +126,7 @@ Your server verifies the `paybridge-signature` header before it trusts a Webhook
 
 This part is optional. An AI coding agent can work in your Test Mode with an **Agent key**, a kind of API Key, so you never give it your own login. The key cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings.
 
-Today an agent can list, create, update and archive Test Pricing Plans with the key. Do the other steps of this Quickstart in the Console.
+Today an agent can do two parts of the setup with the key: list, create, update and archive Test Pricing Plans, and list, create and delete Test Webhook Endpoints. Do the other steps of this Quickstart in the Console.
 
 <Step title="Create an Agent key">
 Switch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. The form lists the key's Permissions, which PayBridge fixes. Enter a label that says which agent will use it, such as `Cursor on my laptop`, and choose **Create Agent key**. The key starts with `pb_test_` and is shown only once, so copy it now. It stops working 90 days after you create it, or as soon as you revoke it.
@@ -137,7 +137,7 @@ Put the key in an environment variable such as `PAYBRIDGE_AGENT_KEY` on the mach
 
 <Snippet code={agentListPlansSample()} label="List Pricing Plans with the Agent key (curl)" />
 
-The same path takes a `POST` to create a Pricing Plan, with the fields of the Console's form. `POST /api/agent/pricing-plans/{id}` updates one and replaces every field, so a field left out goes back to its default. `POST /api/agent/pricing-plans/{id}/archive` archives one. Other requests under `/api/agent` are refused with a message that says why.
+The same path takes a `POST` to create a Pricing Plan, with the fields of the Console's form. `POST /api/agent/pricing-plans/{id}` updates one and replaces every field, so a field left out goes back to its default. `POST /api/agent/pricing-plans/{id}/archive` archives one. Under `/api/agent/webhook-endpoints`, `GET` lists Webhook Endpoints, `POST` with a `url` and `eventKinds` creates one and returns its signing secret, only that once, and `DELETE /api/agent/webhook-endpoints/{id}` deletes one. Other requests under `/api/agent` are refused with a message that says why.
 
 <Callout type="warning">
 An Agent key is a secret. Keep it out of your repository and your web page. Revoke it under API Keys when the agent no longer needs it.
@@ -145,7 +145,7 @@ An Agent key is a secret. Keep it out of your repository and your web page. Revo
 </Step>
 
 <Step title="Check what the agent changed">
-What an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans**: **Last changed by** reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key.
+What an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans** or **Settings, Webhook Endpoints**: the last change reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key.
 </Step>
 
 ## Where next

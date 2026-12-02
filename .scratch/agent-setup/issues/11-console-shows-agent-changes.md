@@ -19,5 +19,5 @@
 - Operators (story 46) see the agent on Pricing Plans and Pricing Tables. Publishable Keys and Webhook Endpoints need Permissions an Operator does not hold.
 - Mock mode: the Test store now holds one Pricing Plan an agent created (`seedAgentPricingPlan`, "Agent starter"). Regenerating the Test Mode docs screenshots would include it where Pricing Plans are listed.
 - Console end-to-end test: `e2e/agent-changes.spec.ts` (mock mode). The API side of the label is covered by `test/identity/agent-actor.int-spec.ts`.
-- Spec story 44 (no ticket): the Quickstart has a section "Let an AI agent set it up" (create an Agent key, call `/api/agent/pricing-plans`, review the change). It names only the operations that exist after ticket 04. Tickets 05 to 09 should extend the "Today an agent can ..." paragraph; ticket 10 puts the MCP configuration in the "Connect your agent" step.
+- Spec story 44 (no ticket): the Quickstart has a section "Let an AI agent set it up" (create an Agent key, call `/api/agent/pricing-plans`, review the change). It names only the operations that exist after tickets 04 and 07 (Pricing Plans, Webhook Endpoints). Tickets 05, 06, 08 and 09 should extend the "Today an agent can ..." paragraph; ticket 10 puts the MCP configuration in the "Connect your agent" step.
 
