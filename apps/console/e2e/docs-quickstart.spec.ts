@@ -24,6 +24,17 @@ test('the Quickstart opens from the table of contents with every step and image'
   expect(broken).toEqual([]);
 });
 
+test('the Quickstart shows how to create an Agent key and connect an agent with it', async ({ page }) => {
+  await page.goto('/docs/quickstart');
+  const article = page.locator('article');
+  await expect(article.getByRole('heading', { level: 2, name: 'Let an AI agent set it up' })).toBeVisible();
+  await expect(article.getByRole('heading', { level: 3, name: 'Create an Agent key' })).toBeVisible();
+  await expect(article.getByRole('heading', { level: 3, name: 'Connect your agent' })).toBeVisible();
+  await expect(article.locator('pre[aria-label="List Pricing Plans with the Agent key (curl)"]')).toContainText(
+    'http://api.test:9999/api/agent/pricing-plans',
+  );
+});
+
 test('the snippet in the Quickstart is what the Pricing Table screen generates', async ({ page }) => {
   await page.goto('/docs/quickstart');
   const docsSnippet = (await page.getByLabel('snippet', { exact: true }).first().innerText()).trim();

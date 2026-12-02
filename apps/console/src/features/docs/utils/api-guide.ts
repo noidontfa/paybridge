@@ -88,6 +88,13 @@ export function readPaymentSample(apiUrl: string | undefined = PUBLIC_API_URL): 
   -H "Authorization: Bearer $PAYBRIDGE_API_KEY"`;
 }
 
+/** What an agent sends with its Agent key (ADR 0013), here to check the connection: `GET /api/agent/pricing-plans`. */
+export function agentListPlansSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
+  const base = apiBase(apiUrl);
+  return `curl ${base}/api/agent/pricing-plans \\
+  -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
+}
+
 /** Chooses how a Test Gateway attempt ends: `POST /api/test-attempts/:attemptKey/outcome`. */
 export function testOutcomeSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
   const base = apiBase(apiUrl);
