@@ -28,6 +28,7 @@ apps/
       hooks/                shared React hooks
       mocks/                MSW mock API and seed data
       test/                 unit-test helpers
+  mcp-server/               MCP server: an AI agent's Test Mode setup tools, over stdio (@paybridge/mcp-server)
   sample-shop/              reference shop on :5175: the snippet + a Webhook receiver (@paybridge/sample-shop)
 packages/
   typescript-config/        shared tsconfig presets
@@ -140,6 +141,33 @@ pnpm --filter @paybridge/console dev        # Console on :8888
   database, starts its own Console on :3200 with mocks off, and its last test resolves a seeded Review (run
   `pnpm db:seed` again before the next run).
 - Every variable is documented in `apps/console/.env.example` and `apps/api/.env.example`.
+
+## AI agents (MCP)
+
+`apps/mcp-server` gives an AI agent the Test Mode setup operations of an Agent key (ADR 0013), one MCP tool per
+route under `/api/agent`. It is published to no registry: build it here, and point the agent's MCP configuration at
+the built file.
+
+```bash
+pnpm install
+pnpm --filter @paybridge/mcp-server build
+```
+
+```json
+{
+  "mcpServers": {
+    "paybridge": {
+      "command": "node",
+      "args": ["/path/to/paybridge/apps/mcp-server/dist/main.js"],
+      "env": { "PAYBRIDGE_API_URL": "http://localhost:9999", "PAYBRIDGE_AGENT_KEY": "pb_test_YOUR_AGENT_KEY" }
+    }
+  }
+}
+```
+
+An Organization Admin creates the Agent key in the Console (Test Mode, Settings, API Keys), which shows this
+configuration with the key filled in. Those two variables are all the server needs. `node` must be Node 26. The
+tools are tested against the running API in `apps/api/test/mcp` (`pnpm test:int`).
 
 ## Integrations
 

@@ -96,6 +96,37 @@ describe('creating an Agent key', () => {
     expect(screen.queryByRole('form', { name: 'Create Agent key' })).not.toBeInTheDocument();
   });
 
+  it('gives the MCP configuration with the new key, ready to copy, until Done', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    const form = await openAgentForm(user);
+    await user.type(within(form).getByLabelText('Agent key label'), 'Cursor agent');
+    await user.click(within(form).getByRole('button', { name: 'Create Agent key' }));
+
+    const banner = await screen.findByRole('status', { name: 'New API Key' });
+    const key = banner.querySelector('code')!.textContent!;
+    const config = within(banner).getByLabelText('MCP configuration').textContent!;
+    expect(JSON.parse(config).mcpServers.paybridge.env.PAYBRIDGE_AGENT_KEY).toBe(key);
+    expect(banner).toHaveTextContent('pnpm --filter @paybridge/mcp-server build');
+    expect(banner).toHaveTextContent('/path/to/paybridge');
+    await user.click(within(banner).getByRole('button', { name: 'Copy MCP configuration' }));
+    expect(await navigator.clipboard.readText()).toBe(config);
+
+    await user.click(within(banner).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByLabelText('MCP configuration')).not.toBeInTheDocument();
+  });
+
+  it('gives no MCP configuration with a Payments key', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.type(await screen.findByLabelText('Label'), 'Billing');
+    await user.click(screen.getByRole('button', { name: 'Create API Key' }));
+
+    await screen.findByRole('status', { name: 'New API Key' });
+    expect(screen.queryByLabelText('MCP configuration')).not.toBeInTheDocument();
+  });
+
   it('is not offered in Live Mode', async () => {
     renderScreen('live');
 
