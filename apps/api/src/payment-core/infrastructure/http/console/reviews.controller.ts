@@ -12,11 +12,28 @@ import type { ReadScope } from '../../../domain/value-objects/organization-scope
 import { RequirePermission } from '../../../../common/principal/access-policy.js';
 import { INTERNAL_PREFIX } from '../../../../constants.js';
 import { GetReviewSummary } from '../../../application/use-cases/console/get-review-summary.js';
-import { ListReviews } from '../../../application/use-cases/console/list-reviews.js';
+import {
+  ListReviews,
+  type ReviewItem,
+} from '../../../application/use-cases/console/list-reviews.js';
 import {
   type ReviewsListQuery,
   reviewsListQuerySchema,
 } from './reviews-list.query.js';
+
+/** An item of the Console's `reviewListSchema`. */
+export const reviewListItemView = (row: ReviewItem) => ({
+  id: row.id,
+  reason: row.reason,
+  state: row.state,
+  gatewayId: row.gatewayId,
+  transactionStatus: row.transactionStatus,
+  refundRequired: row.refundRequired,
+  reviewOpenedAt: row.reviewOpenedAt.toISOString(),
+  resolvableAt: row.resolvableAt.toISOString(),
+  providerReportedAmount: row.providerReportedAmount,
+  payment: row.payment,
+});
 
 /**
  * Operator endpoints (no authentication in Phase 1; keep `/internal` off the
@@ -52,18 +69,7 @@ export class ReviewsController {
   ) {
     const page = await this.listReviews.execute(scope, query);
     return {
-      items: page.items.map((row) => ({
-        id: row.id,
-        reason: row.reason,
-        state: row.state,
-        gatewayId: row.gatewayId,
-        transactionStatus: row.transactionStatus,
-        refundRequired: row.refundRequired,
-        reviewOpenedAt: row.reviewOpenedAt.toISOString(),
-        resolvableAt: row.resolvableAt.toISOString(),
-        providerReportedAmount: row.providerReportedAmount,
-        payment: row.payment,
-      })),
+      items: page.items.map(reviewListItemView),
       nextCursor: page.nextCursor,
     };
   }
