@@ -36,6 +36,55 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     description: 'How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.',
     content: 'overview',
   },
+  {
+    slug: 'reference/payments',
+    title: 'Payments',
+    group: 'Reference: Payments',
+    description: 'Every Payment in the current Mode, and what you can read on one.',
+    content: 'reference-payments',
+  },
+  {
+    slug: 'reference/exceptions',
+    title: 'Exceptions',
+    group: 'Reference: Payments',
+    description: 'Exceptions are Reviews: why one opens and how an Operator resolves it.',
+    content: 'reference-exceptions',
+  },
+  {
+    slug: 'reference/gateways',
+    title: 'Gateways',
+    group: 'Reference: Payments',
+    description: 'The PaymentGateways PayBridge supports.',
+    content: 'reference-gateways',
+  },
+  {
+    slug: 'reference/callbacks',
+    title: 'Callbacks',
+    group: 'Reference: Developers',
+    description: 'What PaymentGateways sent to PayBridge, as opposed to Webhooks.',
+    content: 'reference-callbacks',
+  },
+  {
+    slug: 'reference/webhook-deliveries',
+    title: 'Webhook deliveries',
+    group: 'Reference: Developers',
+    description: 'Every Webhook PayBridge sent to your Webhook Endpoints, and how to resend one.',
+    content: 'reference-webhook-deliveries',
+  },
+  {
+    slug: 'reference/events',
+    title: 'Events',
+    group: 'Reference: Developers',
+    description: 'The Payment Events PayBridge emitted.',
+    content: 'reference-events',
+  },
+  {
+    slug: 'reference/audit-log',
+    title: 'Audit log',
+    group: 'Reference: Developers',
+    description: 'Every status change, its trigger and who made it.',
+    content: 'reference-audit-log',
+  },
 ];
 
 export function docsHref(slug: string): string {

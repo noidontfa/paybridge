@@ -45,4 +45,10 @@ export const SHOTS: readonly Shot[] = [
   // Generic screens, enough to prove the pipeline; later tickets append theirs.
   { name: 'payments-list', route: '/payments' },
   { name: 'gateways', route: '/gateways' },
+  // Reference: Payments and Developers sections.
+  { name: 'exceptions-list', route: '/exceptions' },
+  { name: 'callbacks', route: '/callbacks' },
+  { name: 'webhook-deliveries', route: '/webhooks/deliveries' },
+  { name: 'events', route: '/events' },
+  { name: 'audit-log', route: '/audit-log' },
 ];

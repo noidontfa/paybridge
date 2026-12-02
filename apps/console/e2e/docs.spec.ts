@@ -46,3 +46,34 @@ test.describe('Docs as an Operator', () => {
     await expect(page.getByRole('img', { name: /payment flow/i })).toHaveCount(0);
   });
 });
+
+test.describe('Docs reference: Payments and Developers', () => {
+  const pages = [
+    ['payments', 'Payments'],
+    ['exceptions', 'Exceptions'],
+    ['gateways', 'Gateways'],
+    ['callbacks', 'Callbacks'],
+    ['webhook-deliveries', 'Webhook deliveries'],
+    ['events', 'Events'],
+    ['audit-log', 'Audit log'],
+  ] as const;
+
+  for (const [slug, title] of pages) {
+    test(`${title} renders with a screenshot and the table of contents`, async ({ page }) => {
+      await page.goto(`/docs/reference/${slug}`);
+      await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+      const toc = page.getByRole('navigation', { name: 'Docs contents' });
+      await expect(toc.getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+      const image = page.locator('article img').first();
+      await expect(image).toBeVisible();
+      expect(await image.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    });
+  }
+
+  test('Exceptions says it is Reviews, and Callbacks and Webhooks are told apart', async ({ page }) => {
+    await page.goto('/docs/reference/exceptions');
+    await expect(page.locator('article')).toContainText("Exceptions is the Console's name for Reviews");
+    await page.goto('/docs/reference/callbacks');
+    await expect(page.getByRole('complementary', { name: 'Note' })).toContainText('A Webhook is outbound');
+  });
+});
