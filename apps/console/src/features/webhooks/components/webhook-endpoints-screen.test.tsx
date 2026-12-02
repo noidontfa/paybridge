@@ -202,3 +202,28 @@ describe('WebhookEndpointsScreen', () => {
     expect(store.webhookDeliveries.map((d) => d.eventKind)).toEqual(['webhook.test']);
   });
 });
+
+// How the API labels a writer that is not shown by their own name (ADR 0014).
+const WRITERS = [
+  ['an agent', 'Agent Cursor dev (created by Jane)'],
+  ['a Super Admin', 'Super Admin (PayBridge)'],
+] as const;
+
+describe.each(WRITERS)('a Webhook Endpoint changed by %s', (_who, label) => {
+  it('says so in the list', async () => {
+    store.webhookEndpoints.push({
+      id: 'endpoint-1',
+      url: 'https://erp.example.com/hook',
+      eventKinds: ['payment.succeeded'],
+      status: 'ENABLED',
+      secretPrefix: 'whsec_pb_abc123',
+      previousSecretExpiresAt: null,
+      createdAt: store.now.toISOString(),
+      updatedAt: store.now.toISOString(),
+      updatedBy: { name: 'Jane', role: 'ORGANIZATION_ADMIN', label },
+    });
+    renderScreen(admin);
+    const row = (await screen.findByText('https://erp.example.com/hook')).closest('tr')!;
+    expect(within(row).getByText(`by ${label}`)).toBeInTheDocument();
+  });
+});

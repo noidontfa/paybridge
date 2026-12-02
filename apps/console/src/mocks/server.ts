@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node';
 import { getEnvironment } from '@/lib/environment';
 import { createModeHandlers } from './handlers';
 import { isMockModeEnabled } from './mode';
+import { seedAgentPricingPlan } from './pricing-plans';
 import { createSeededStore, SEED_NOW } from './seed';
 import { MockStore } from './store';
 
@@ -21,6 +22,7 @@ interface MockApiState {
  *
  * Live holds the seeded sample data; Test starts empty, as a new
  * Organization's Test Mode does, so switching Modes shows the difference.
+ * The exception is one Pricing Plan an agent created: agents act in Test only.
  */
 export function startMockApiIfEnabled(env: Record<string, string | undefined> = process.env): void {
   if (!isMockModeEnabled(env)) return;
@@ -28,6 +30,7 @@ export function startMockApiIfEnabled(env: Record<string, string | undefined> = 
   if (registry[GLOBAL_KEY]) return;
 
   const stores = { live: createSeededStore(), test: new MockStore(SEED_NOW) };
+  seedAgentPricingPlan(stores.test);
   const server = setupServer(...createModeHandlers({ baseUrl: getEnvironment(env).apiBaseUrl, stores }));
   server.listen({ onUnhandledFrame: 'bypass' });
   registry[GLOBAL_KEY] = { stores, close: () => server.close() };

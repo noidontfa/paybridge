@@ -74,3 +74,27 @@ describe('archiving a Pricing Plan', () => {
     expect(await screen.findByDisplayValue('<b>bold</b>')).toBeInTheDocument();
   });
 });
+
+// How the API labels a writer that is not shown by their own name (ADR 0014).
+const WRITERS = [
+  ['an agent', 'Agent Cursor dev (created by Jane)'],
+  ['a Super Admin', 'Super Admin (PayBridge)'],
+] as const;
+
+describe.each(WRITERS)('a Pricing Plan changed by %s', (_who, label) => {
+  const change = () => Object.assign(store.pricingPlans.find((p) => p.id === 'plan-pro')!.updatedBy, { name: 'Jane', label });
+  const restore = () => Object.assign(store.pricingPlans.find((p) => p.id === 'plan-pro')!.updatedBy, { name: 'Dana Admin', label: null });
+  beforeEach(change);
+  afterEach(restore);
+
+  it('says so in the list', async () => {
+    renderWith(operator, <PricingPlansScreen />);
+    const row = (await screen.findByRole('link', { name: 'Pro' })).closest('tr')!;
+    expect(within(row).getByText(label)).toBeInTheDocument();
+  });
+
+  it('says so on the Pricing Plan', async () => {
+    renderWith(operator, <PricingPlanEditorScreen id="plan-pro" />);
+    expect(await screen.findByText(`Last changed by ${label}`)).toBeInTheDocument();
+  });
+});
