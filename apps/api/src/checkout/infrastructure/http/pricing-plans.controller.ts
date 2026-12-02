@@ -34,7 +34,7 @@ import {
 
 // Shapes only; the Pricing Plan rules (lengths, Amount, URLs, Payment Expiry)
 // are checked by the domain so every caller gets the same answers.
-const planSchema = z.object({
+export const planSchema = z.object({
   name: z.string(),
   description: z.string().optional(),
   features: z
@@ -47,7 +47,7 @@ const planSchema = z.object({
   cancelUrl: z.string().nullable().optional(),
   expiryMinutes: z.number().optional(),
 });
-type PlanBody = z.output<typeof planSchema>;
+export type PlanBody = z.output<typeof planSchema>;
 
 /** The accountable User (an Agent key's creator), and how the writer is named. */
 const editorView = (by: Actor) => {
@@ -73,7 +73,11 @@ export const pricingPlanView = (plan: PricingPlan) => ({
   updatedAt: plan.updatedAt,
 });
 
-const detailView = ({ plan, pricingTables }: PricingPlanDetail) => ({
+/** A Pricing Plan with the Pricing Tables that show it. */
+export const pricingPlanDetailView = ({
+  plan,
+  pricingTables,
+}: PricingPlanDetail) => ({
   ...pricingPlanView(plan),
   pricingTables,
 });
@@ -109,7 +113,7 @@ export class PricingPlansController {
     @CurrentScope() scope: OrganizationScope,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.plans.get(scope, id));
+    return pricingPlanDetailView(await this.plans.get(scope, id));
   }
 
   @Post()
@@ -148,7 +152,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.plans.archive(scope, id, editor));
+    return pricingPlanDetailView(await this.plans.archive(scope, id, editor));
   }
 
   @Post(':id/restore')
@@ -160,7 +164,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.plans.restore(scope, id, editor));
+    return pricingPlanDetailView(await this.plans.restore(scope, id, editor));
   }
 
   @Post(':id/copy-to-live')
