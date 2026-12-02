@@ -1,0 +1,74 @@
+You have tried PayBridge in Test Mode. Going live means building the same setup in Live Mode, where real money moves. Test and Live are two separate worlds inside your Organization: nothing you made in Test is there in Live until you make it, copy it or connect it again.
+
+Allow a few minutes, and do the steps in this order. Each step names the Console page to open.
+
+<Callout type="admin">
+Everything on this page needs an Organization Admin or a Super Admin. Operators do not see Docs.
+</Callout>
+
+<Step title="Switch the Console to Live Mode">
+Use the Test mode switch at the top of the Console. Test Mode shows a banner; Live Mode does not. Keys, Pricing Plans and connections are created in the Mode you are looking at, so check it before each step below.
+</Step>
+
+<Step title="Connect a real PaymentGateway">
+Open **Settings > Gateway Connections** (`/settings/gateway-connections`). Under "Connect a gateway", pick the PaymentGateway and enter your own credentials for it, then choose Connect. The money your Customers pay goes straight to your account with that PaymentGateway, not to PayBridge.
+
+<Screenshot src="/docs/go-live-gateway-connections.png" alt="The Gateway Connections page in Live Mode" caption="Gateway Connections in Live Mode. You have at most one connection per PaymentGateway and Mode." />
+
+The Test Gateway is for Test Mode only and cannot be connected in Live. A PaymentGateway without a sandbox cannot be connected in Test Mode, so Live may be the first time you enter its credentials. Disabling a connection stops new PaymentTransactions through it, but not the ones already under way.
+</Step>
+
+<Step title="Create a Live API Key">
+Open **Settings > API Keys** (`/settings/api-keys`) in Live Mode, enter a label and choose Create API Key. The key starts with `pb_live_`.
+
+<Screenshot src="/docs/go-live-api-key.png" alt="A newly created Live API Key, shown once" caption="The full key is shown once, so copy it into your server's secret store straight away. The key in this picture is a placeholder." />
+
+Your server must use this key, not the Test one. The Organization and Mode of a request are always the key's: nothing in the request can change them. You can hold several Live API Keys at once, which lets you rotate: create the new key, deploy it, then revoke the old one.
+</Step>
+
+<Step title="Create a Live Publishable Key">
+Open **Settings > Publishable Keys** (`/settings/publishable-keys`) in Live Mode, enter a label and the exact origins of your site, one per line, then create it. The key starts with `pb_pk_`.
+
+<Screenshot src="/docs/go-live-publishable-key.png" alt="The Publishable Keys page with one Live key" caption="A Live Publishable Key and its allowed origins." />
+
+A Live Publishable Key works only on secure websites, so every origin must start with `https://`. A Test Publishable Key may also work on your own machine; your Live one will not. The page's origin must be in the list even though the key itself is public. Put the new key in your page's snippet in place of the Test one.
+</Step>
+
+<Step title="Copy your Pricing Plans into Live">
+Pricing Plans and Pricing Tables belong to one Mode, so the ones you built in Test do not exist in Live. Switch to Test Mode, open **Checkout > Pricing Plans** (`/pricing-plans`), open a Pricing Plan and choose Copy to Live.
+
+<Screenshot src="/docs/go-live-copy-to-live.png" alt="A Test Pricing Plan with the Copy to Live section" caption="Copy to Live appears in Test Mode only." />
+
+The copy is a new, separate Live Pricing Plan: later changes to either never reach the other. PaymentGateways that cannot run in Live, such as the Test Gateway, are left out of the copy, so open the Live Pricing Plan afterwards and check which PaymentGateways it allows. You can copy a Pricing Table the same way from **Checkout > Pricing Tables**; its Pricing Plans that have no Live copy yet are copied too.
+</Step>
+
+<Step title="Add a Live Webhook Endpoint">
+Webhook Endpoints belong to a Mode as well, each with its own signing secret. In Live Mode, open **Settings > Webhook Endpoints** (`/settings/webhook-endpoints`) and add your production address. Use the new secret to verify signatures. Every Webhook carries its Mode, so your handler can refuse one it did not expect.
+</Step>
+
+<Step title="Make one real Payment">
+Update your page or server to use the Live keys, then pay for the smallest Pricing Plan with a real card. Open **Payments** (`/payments`) in Live Mode to see it, and **Webhook deliveries** to see the Webhook that told your server. Grant access only on a verified `payment.succeeded` Webhook, never from the redirect.
+</Step>
+
+## What does not carry over
+
+Test and Live data never mix, and nothing in one Mode can see or affect the other. Use this as your checklist:
+
+- **Gateway Connections.** Connect each PaymentGateway again in Live with its real credentials. The Test Gateway has no Live equivalent.
+- **API Keys.** Test API Keys do not work in Live and Live ones do not work in Test. Create Live API Keys.
+- **Publishable Keys.** A key belongs to one Mode. An Embedded Checkout whose Publishable Key is in the other Mode shows its Pricing Table as unavailable.
+- **Pricing Plans and Pricing Tables.** Copy them to Live. A Pricing Table holds only Pricing Plans of its own Mode.
+- **Webhook Endpoints.** Add them again in Live, each with its own signing secret.
+- **Payments, Reviews, Webhooks and Payment Events.** Test Payments never appear in Live, and Live Payments never appear in Test. Nothing is moved or merged.
+- **Users, Roles and Permissions.** These have no Mode: the same people do the same things in both. You do not invite anyone again.
+
+Test data can be cleaned up when you no longer need it: an Organization Admin can delete all of the Organization's Test data at once. Live data is never deleted that way.
+
+## Before you flip the switch
+
+1. Your server and page use Live keys and Live Pricing Table ids, not Test ones.
+2. Your site is served over `https://`, and its origin is on the Live Publishable Key.
+3. Your Live Webhook Endpoint verifies the `paybridge-signature` header and accepts the same Webhook more than once, in any order.
+4. You have made one real Payment and seen it in Payments.
+
+Back to the [overview](/docs).

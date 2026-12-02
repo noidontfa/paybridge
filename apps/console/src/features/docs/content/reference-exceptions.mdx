@@ -1,0 +1,28 @@
+Exceptions is the Console's name for **Reviews**. A Review is a PaymentTransaction that PayBridge could not settle by itself and that needs a person. Open it from **Exceptions** in the sidebar; the number beside it counts the Reviews still open.
+
+<Screenshot src="/docs/exceptions-list.png" alt="The Exceptions list" caption="Exceptions: open Reviews, longest-waiting first." />
+
+**Who can see it.** Everyone who signs in can see Reviews. Resolving one needs the `reviews:resolve` Permission, which Operators, Organization Admins and Super Admins hold.
+
+## Why a Review opens
+
+Each Review carries a review reason and the time it opened:
+
+- **Ambiguous provider status**: the PaymentGateway's answer did not say whether the Customer paid.
+- **Amount mismatch**: the PaymentGateway collected an Amount different from the Payment's Amount.
+- **Late success on a closed Payment**: the Customer paid after the Payment had expired or been cancelled.
+- **Duplicate success**: a second PaymentTransaction of the same Payment also reported success.
+
+## How a Review closes
+
+PayBridge keeps asking the PaymentGateway, and a Review closes by itself when the answer becomes clear. If it does not, an Operator resolves it from the Review panel on the Payment:
+
+1. Open the Review from Exceptions.
+2. Pick a resolution: **Resolve to SUCCEEDED**, **Resolve to FAILED** or **Add note only**. Only the ones allowed for that review reason are offered.
+3. Write a note. Every resolution is recorded with your identity and your note.
+
+A resolution to SUCCEEDED or FAILED becomes available after the Review has been open for 72 hours. Reviews for a late success or a duplicate success take a note only, at any time.
+
+<Callout>
+A Webhook is sent when a Review resolves to SUCCEEDED, as for any success. Your server should treat it like any other `payment.succeeded`.
+</Callout>

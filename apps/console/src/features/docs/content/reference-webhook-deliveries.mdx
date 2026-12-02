@@ -1,0 +1,16 @@
+Webhook deliveries lists every Webhook PayBridge sent **to your Webhook Endpoints**, with each attempt. Open it from **Webhook deliveries** under Developers.
+
+<Screenshot src="/docs/webhook-deliveries.png" alt="The Webhook deliveries list" caption="Webhook deliveries: each Payment Event sent to a Webhook Endpoint." />
+
+<Callout>
+A **Webhook** is outbound: PayBridge tells your server. A **Callback** is inbound: a PaymentGateway tells PayBridge. Callbacks have their own screen.
+</Callout>
+
+**Who can see it.** Operators, Organization Admins and Super Admins (the `webhook-deliveries:view` Permission).
+
+## What you can do
+
+- Open a delivery to see the signed body, the response your server gave and every attempt.
+- **Resend** a delivery that failed (`webhook-deliveries:resend`, held by Operators and above).
+
+A Webhook may arrive more than once and in any order, and failed deliveries are retried for a few days. Your server must handle repeats, using the event id. To add or change where Webhooks go, see Webhook Endpoints in Settings.

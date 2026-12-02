@@ -22,6 +22,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { DOCS_PERMISSION } from '@/features/docs/utils/pages';
+
 export interface NavItem {
   title: string;
   /** Absent means the item has no route (it is disabled). */
@@ -108,12 +110,22 @@ export const secondaryNav: NavItem[] = [
     icon: SendIcon,
     permission: 'webhook-endpoints:manage',
   },
-  { title: 'Docs', url: '/docs', icon: BookOpenIcon },
+  { title: 'Docs', url: '/docs', icon: BookOpenIcon, permission: DOCS_PERMISSION },
 ];
 
-export function isActivePath(pathname: string, url: string): boolean {
+function matchesPath(pathname: string, url: string): boolean {
   if (url === '/') return pathname === '/';
   return pathname === url || pathname.startsWith(`${url}/`);
+}
+
+function allNavUrls(): string[] {
+  return [...mainNav, platformNav].flatMap((s) => s.items).concat(secondaryNav).flatMap((i) => (i.url ? [i.url] : []));
+}
+
+/** True when `url` is the most specific item for the path: /settings yields to /settings/api-keys. */
+export function isActivePath(pathname: string, url: string): boolean {
+  if (!matchesPath(pathname, url)) return false;
+  return !allNavUrls().some((other) => other.length > url.length && matchesPath(pathname, other));
 }
 
 /** Breadcrumb trail for a pathname, derived from the navigation. */

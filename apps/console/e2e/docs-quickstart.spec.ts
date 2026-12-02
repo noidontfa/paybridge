@@ -1,0 +1,71 @@
+import { expect, test } from '@playwright/test';
+
+// The Quickstart page in mock mode: it renders with the table of contents, its
+// images load, and its snippet is the one the Pricing Table screen generates.
+
+test('the Quickstart opens from the table of contents with every step and image', async ({ page }) => {
+  await page.goto('/docs');
+  const toc = page.getByRole('navigation', { name: 'Docs contents' });
+  await toc.getByRole('link', { name: 'Quickstart' }).click();
+  await expect(page).toHaveURL(/\/docs\/quickstart$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Quickstart' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Docs contents' }).getByRole('link', { name: 'Quickstart' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('heading', { level: 3, name: /Test Gateway/ }).first()).toBeVisible();
+
+  const images = page.locator('article img');
+  await expect(images.first()).toBeVisible();
+  expect(await images.count()).toBeGreaterThanOrEqual(8);
+  const broken = await images.evaluateAll((imgs) =>
+    (imgs as HTMLImageElement[]).filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src),
+  );
+  expect(broken).toEqual([]);
+});
+
+test('the snippet in the Quickstart is what the Pricing Table screen generates', async ({ page }) => {
+  await page.goto('/docs/quickstart');
+  const docsSnippet = (await page.getByLabel('snippet', { exact: true }).first().innerText()).trim();
+
+  const suffix = Date.now().toString(36);
+  const key = await page.request.post('/api/bff/internal/publishable-keys', {
+    data: { label: `Quickstart ${suffix}`, allowedOrigins: ['http://localhost:5175'] },
+  });
+  const { id: keyId, key: publishableKey } = (await key.json()) as { id: string; key: string };
+  const plan = await page.request.post('/api/bff/internal/pricing-plans', {
+    data: {
+      name: `Quickstart plan ${suffix}`,
+      description: '',
+      features: [],
+      amount: '99000',
+      allowedGatewayIds: [],
+      successUrl: null,
+      cancelUrl: null,
+      expiryMinutes: 30,
+    },
+  });
+  const { id: planId } = (await plan.json()) as { id: string };
+  const table = await page.request.post('/api/bff/internal/pricing-tables', {
+    data: {
+      name: `Quickstart table ${suffix}`,
+      planIds: [planId],
+      recommendedPlanId: null,
+      mainColor: '#4f46e5',
+      theme: 'light',
+      language: 'en',
+      buttonText: 'Buy now',
+    },
+  });
+  const { id: tableId } = (await table.json()) as { id: string };
+
+  await page.goto(`/pricing-tables/${tableId}`);
+  const embed = page.getByRole('region', { name: 'Embed' });
+  await embed.getByRole('combobox', { name: 'Publishable Key' }).selectOption(keyId);
+  const screenSnippet = (await embed.getByLabel('Snippet', { exact: true }).innerText()).trim();
+  expect(screenSnippet).toContain(`data-key="${publishableKey}"`);
+
+  const placeholders = (text: string) =>
+    text.replace(/data-key="[^"]*"/, 'data-key="KEY"').replace(/data-table="[^"]*"/, 'data-table="TABLE"');
+  expect(placeholders(docsSnippet)).toBe(placeholders(screenSnippet));
+});

@@ -1,0 +1,40 @@
+The Checkout section of the sidebar holds what your Customers buy and how it appears on your page: **Pricing Plans** and **Pricing Tables**. Both belong to one Mode, so a Test Pricing Plan and a Live Pricing Plan are different records.
+
+## Pricing Plans
+
+A Pricing Plan is something you sell for a fixed Amount, in whole VND, with a name and a list of features. It is a one-off purchase, not a subscription. The list shows each Pricing Plan with its Amount and whether it is Active or Archived.
+
+<Screenshot src="/docs/reference-pricing-plans.png" alt="The Pricing Plans list" caption="Pricing Plans, in Live Mode, with sample data." />
+
+**Who can see it:** anyone with the pricing view Permission, which includes Operators. Creating, editing, archiving and copying need the pricing manage Permission, which Organization Admins and Super Admins hold.
+
+**Main actions**
+
+- Create a Pricing Plan with a name, an Amount and its features.
+- Open one to edit it. A Payment copies the Amount when it is created, so a later change never alters a Payment that already exists.
+- **Archive** a Pricing Plan to stop selling it. The Console first warns you about the Pricing Tables that show it. An archived Pricing Plan can no longer be bought, its Payments keep their history, and it is never deleted from your records. You can restore it later.
+- **Delete** is allowed only for a Pricing Plan that has never been paid for.
+- **Copy to Live**, in Test Mode only, creates a new Live Pricing Plan from a Test one. Later changes to either never reach the other. PaymentGateways that cannot run in Live, like the Test Gateway, are left out of the copy.
+
+<Callout type="note">
+Copy to Live is the way to move a tested Pricing Plan into Live Mode without typing it again.
+</Callout>
+
+## Pricing Tables
+
+A Pricing Table shows one to three Pricing Plans on your website through the checkout snippet. One of them can be marked as recommended. A Customer picks a Pricing Plan and pays in Embedded Checkout.
+
+<Screenshot src="/docs/reference-pricing-tables.png" alt="The Pricing Tables list" caption="Pricing Tables, in Live Mode, with sample data." />
+
+**Who can see it:** anyone with the pricing view Permission. Editing, copying and deleting need the pricing manage Permission. The snippet needs a Publishable Key, so it also asks for the Permission to manage Publishable Keys.
+
+**Main actions**
+
+- Create a Pricing Table: pick one to three Pricing Plans and choose the recommended one. A Pricing Plan can appear in several Pricing Tables. An archived Pricing Plan shows as not available.
+- Open a Pricing Table to see a preview and the **snippet** to paste into your page. Pick a Publishable Key and copy the snippet. A Publishable Key from the other Mode shows the Pricing Table as unavailable.
+- **Copy to Live**, in Test Mode only, creates a Live Pricing Table. Its Pricing Plans that have no Live copy yet are copied too. You then embed it with its Live id and a Live Publishable Key.
+- **Delete** a Pricing Table when you no longer need it.
+
+<Callout type="warning">
+Deleting a Pricing Table cannot be undone, and a page that still embeds it shows nothing for it. Remove the snippet from your page first, or replace its table id.
+</Callout>

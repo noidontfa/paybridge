@@ -1,0 +1,63 @@
+The Settings group of the sidebar is where an Organization Admin manages people, keys, PaymentGateways and the address that receives Webhooks. **Users** and **Invitations** are about people and are the same in both Modes. **API Keys**, **Publishable Keys**, **Gateway Connections** and **Webhook Endpoints** belong to one Mode each: switch the Console between Test Mode and Live Mode to see the other set.
+
+These sections need Permissions that Organization Admins and Super Admins hold, so Operators do not see them.
+
+## Users
+
+Users are the people who sign in to the Console for your Organization. The list shows each User's Role (Organization Admin or Operator) and whether the User is active.
+
+<Screenshot src="/docs/reference-users.png" alt="The Users list" caption="Users of the Organization, with sample data." />
+
+**Main actions:** change a User between Organization Admin and Operator, and deactivate a User who should no longer sign in. Access is decided by Permission, never by the Role's name, so changing the Role changes what the User can open. To add someone, send an Invitation.
+
+## Invitations
+
+An Invitation adds a new User to your Organization. Enter an email address and choose the Role. The person gets an email with a link to set their own password. The link works once and expires in 7 days.
+
+<Screenshot src="/docs/reference-invitations.png" alt="The Invitations page" caption="Inviting someone, with the Invitations that have not been accepted yet." />
+
+**Main actions:** send an Invitation, send it again, and revoke one that is still waiting. The list shows who has not joined yet.
+
+## API Keys
+
+An API Key is the secret your server uses to call the PayBridge API. The Organization and the Mode come from the key itself: a key created in Test Mode starts with `pb_test_` and a Live one with `pb_live_`.
+
+<Screenshot src="/docs/reference-api-keys.png" alt="A new API Key shown once, above the API Keys list" caption="A new API Key. The key shown here is a placeholder from the sample data." />
+
+**Main actions:** create an API Key with a label, and revoke one you no longer use. The list shows the label, the start of the key, when it was last used and whether it is revoked.
+
+<Callout type="warning">
+The full key is shown only once, right after you create it. Copy it into your server's secret store before you leave the page. The list never shows it again: if you lose it, revoke the API Key and create a new one. Never put an API Key in a web page.
+</Callout>
+
+## Publishable Keys
+
+A Publishable Key lets a web page load Embedded Checkout for a Pricing Table. It is public, so it can be copied again at any time. It belongs to one Mode and starts with `pb_pk_`.
+
+<Screenshot src="/docs/reference-publishable-keys.png" alt="The Publishable Keys list with allowed origins" caption="A Publishable Key and its allowed origins. The key is a placeholder from the sample data." />
+
+**Main actions:** create a Publishable Key with a label and its **allowed origins**, edit the origins later, and revoke the key.
+
+An allowed origin is the scheme, host and port of a page, such as `https://shop.example.com`, one per line. The key works only from these origins, and the same list decides which pages may frame the checkout. This applies in Test Mode too: a Test Publishable Key works on localhost, but only if that exact origin, port included, is in the list. If the checkout frame stays empty, check the origin first. Live Publishable Keys work only on secure websites.
+
+## Gateway Connections
+
+A Gateway Connection says how PayBridge reaches one PaymentGateway for your Organization, in one Mode. In Test Mode the Test Gateway is connected by default and needs no credentials, so you can pay without a real PaymentGateway.
+
+<Screenshot src="/docs/reference-gateway-connections.png" alt="The Gateway Connections list" caption="Gateway Connections in Live Mode, with sample data." />
+
+**Main actions:** connect a PaymentGateway with its credentials, enable or disable a connection, replace its credentials, and remove it. Credentials are typed once and sent to PayBridge. The Console never shows them again, only the names of the fields that are set.
+
+## Webhook Endpoints
+
+A Webhook Endpoint is the address of your server. PayBridge sends it a signed Webhook for the Payment Events you choose, such as a Payment that succeeded. Each Webhook Endpoint belongs to one Mode and has its own signing secret.
+
+<Screenshot src="/docs/reference-webhook-endpoints.png" alt="The Webhook Endpoints list" caption="Webhook Endpoints in Test Mode, with sample data." />
+
+**Main actions:** add a Webhook Endpoint with its URL and the event kinds it receives, send a test event, enable or disable it, **roll the signing secret** (the old secret keeps signing for a period you choose, so you can switch without missing a Webhook) and delete it. Every Webhook it received is listed under Webhook deliveries.
+
+<Callout type="note">
+The development seed already registers a Webhook Endpoint for the sample shop, pointing at `http://localhost:5175/webhooks`, with a fixed signing secret. The sample shop receives Webhooks with no Console setup. Add your own Webhook Endpoint when you build your own server.
+</Callout>
+
+Webhooks may arrive more than once and in any order, and a failed one is retried for days.

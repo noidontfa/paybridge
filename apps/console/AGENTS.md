@@ -22,7 +22,9 @@ All app code lives in `src/`, and `@/*` maps to `./src/*`. The app root holds on
 - `components/`: shared UI. `ui/` is shadcn (unchanged), `layout/` is the app shell (once per screen), `shared/` holds reusable blocks used inside pages (`shared/data-table/` holds the table and its URL state).
 - `services/`: the browser-to-BFF client (`request`, `ApiError`, pagination). `server/` is the opposite side: server-only BFF code (ADR 0004). Do not mix them.
 - `lib/environment.ts` is the only thing in `lib/`. `utils/` has `cn`, `format`, `decimal`. `hooks/` has shared hooks. `mocks/` is MSW (mock mode). `test/` has test helpers.
-- `proxy.ts` and `instrumentation.ts` live at the top of `src/`.
+- `proxy.ts` and `instrumentation.ts` live at the top of `src/`. So does `mdx-components.tsx`: Next requires it there to find the MDX component map.
+- Docs screenshot tooling lives in `e2e/docs-screenshots/` (run by hand, never in CI: `pnpm docs:screenshots` for the mock-mode shots, `pnpm docs:screenshots:all` to add the real-run Test Gateway shots once the real stack is up).
+- `NEXT_PUBLIC_PAYBRIDGE_API_URL` and `NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL` are deliberate public settings: the Docs guides show them as links and in code samples for the reader's own server. Everything else the Console reads from the environment stays server-side (see `.env.example`).
 
 Direction rule: `components/ui`, `components/shared`, `services/`, `utils/` and `lib/` never import from `features/`. `components/layout` and `app/` may. Features may import each other directly. Tests are exempt: a test in a shared folder may import feature vocabularies to check that shared code covers them (e.g. `components/shared/status-badges.test.ts`).
 
