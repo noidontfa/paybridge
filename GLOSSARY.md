@@ -121,7 +121,8 @@ One of the two separate worlds inside an Organization: Live, where real money mo
 _Avoid_: Environment, Sandbox, Livemode
 
 **API Key**:
-The secret an Organization's own system or tool uses to call PayBridge. The Organization and the Mode a request acts in are always the API Key's; nothing in the request can change them. An Organization can hold several API Keys in each Mode at once so it can rotate them. A key is either a Payments key, which creates and reads Payments, or an Agent key, which can only set up Test Mode (Pricing Plans, Pricing Tables, Publishable Keys, Webhook Endpoints, and read-only Test Gateway status) with a Permission list that PayBridge fixes. Changes an Agent key makes are shown with its label and the User who created it.
+The secret an Organization's own system uses to call PayBridge. The Organization and the Mode a request acts in are always the API Key's; nothing in the request can change them. An Organization can hold several API Keys in each Mode at once so it can rotate them.
+A key is either a Payments key, which creates and reads Payments, or an Agent key, which a tool such as an AI coding assistant uses and which can only set up Test Mode (Pricing Plans, Pricing Tables, Publishable Keys, Webhook Endpoints, and read-only Test Gateway status) with a Permission list that PayBridge fixes. Changes an Agent key makes are shown with its label and the User who created it.
 _Avoid_: Token, Client secret, Merchant key
 
 **Gateway Connection**:
