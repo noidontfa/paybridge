@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # Spec: Agent Setup
 
@@ -158,3 +158,16 @@ Still open while implementing (none changes the decisions above):
 1. The name of the new read-only Permission for gateway status. It is chosen when it is added to the code.
 2. The MCP tool names and descriptions. Decided during implementation, checked by the contract test.
 3. The exact Refund read. Today the Console shows Refunds inside a Payment's detail, under the Payments view Permission, and has no separate Refund list. The agent reads Refunds the same way. The response is confirmed when the code is built.
+
+## Comments
+
+Implemented on `feat/agent-setup-impl` (tickets 01 to 12, plus code review fixes). Where the result differs from the text above:
+
+- Refunds (story 55, open item 3): the code has no Refund read, so the agent has none. Ticket 08 keeps that box unticked.
+- The "$10 Pro plan" scenario uses a VND amount: Pricing Plans are VND only.
+- "The existing per-key limits apply": there is no per-API-Key rate limit, and none was added.
+- Creating and revoking Agent keys follows the `api-keys:manage` Permission, so a Super Admin can as well as an Organization Admin.
+- Story 16 is only partly met: no screen attributes the deletion of a Pricing Table or Webhook Endpoint, and a later edit by a User replaces the agent as last writer.
+- Story 19: the MCP server is not published, so the developer builds it from this repository and fills in its path in the configuration.
+- Ticket 12: the end-to-end test reads the API routes behind the Console screens; it does not drive the Console UI.
+- Delete all Test data does not exist yet, so there is nothing for an agent to be refused beyond having no route.

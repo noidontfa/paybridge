@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Widen the audit Actor), 03 (Agent key authentication and access rules)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Create, update and archive a Test Pricing Plan with a name, description, features and Amount.
 - [x] A Pricing Plan that has Payments is archived, not deleted.

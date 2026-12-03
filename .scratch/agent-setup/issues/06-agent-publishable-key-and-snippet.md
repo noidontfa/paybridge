@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Agent key authentication and access rules), 05 (Agent creates a Test Pricing Table)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Create, list and revoke a Test Publishable Key with allowed origins.
 - [x] `localhost` and `127.0.0.1` origins on any port are accepted for a Test key. A key with no origins is refused.

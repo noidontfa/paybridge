@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (Agent creates and updates a Test Pricing Plan)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Create, update and delete a Test Pricing Table with one to three Test Pricing Plans and at most one recommended plan.
 - [x] A table that includes a Live Pricing Plan is refused.

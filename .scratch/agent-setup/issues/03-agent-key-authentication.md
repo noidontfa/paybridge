@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Create, list and revoke Agent-kind API Keys in Test Mode)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] An Agent key is accepted on the agent-facing routes only. The Payments API, the operator routes and the checkout routes refuse it.
 - [x] A revoked key, an expired key, or a key of a suspended Organization is refused on the next request.

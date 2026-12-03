@@ -4,7 +4,7 @@
 
 **Blocked by:** 10 (MCP server), 11 (Console shows agent changes)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] An agent creates a $10 Test Pricing Plan, a Test Pricing Table, a Test Publishable Key for `localhost`, and a Test Webhook Endpoint, and returns the snippet.
 - [x] A test Payment through the Test Gateway succeeds from the snippet.

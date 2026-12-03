@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Widen the audit Actor), 04 (Agent creates and updates a Test Pricing Plan)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Each place that shows who made a change displays an agent's change in the "Agent *label* (created by *name*)" form.
 - [x] A Super Admin's change still shows as made by the platform.

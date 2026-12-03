@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 (Agent reads Payments, Refunds, Reviews and Webhook deliveries), 09 (Agent reads the setup status)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] One tool per agent operation. Tool names and descriptions are written for an AI agent and say that the tool acts in Test Mode (spec open item 2).
 - [x] Contract test: the tool list equals the allowed operations. No tool exists for a refused operation, and no tool description mentions one.

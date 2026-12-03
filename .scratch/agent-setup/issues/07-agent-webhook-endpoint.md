@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Agent key authentication and access rules)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Create, list and delete a Test Webhook Endpoint with a URL and the Payment Event kinds it wants.
 - [x] The signing secret is returned once, in the create response. Later list and read calls never return it.

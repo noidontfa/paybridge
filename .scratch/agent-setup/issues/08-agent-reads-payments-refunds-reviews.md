@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Agent key authentication and access rules)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Read-only access to Payments, Refunds, Reviews and Webhook deliveries in Test Mode, within the key's Organization. (Met for Payments, Reviews and Webhook deliveries. Not for Refunds: the code has no Refund read, see Comments.)
 - [x] These reads use the existing view Permissions. No new Permission is added for them.

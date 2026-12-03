@@ -4,7 +4,7 @@
 
 **Blocked by:** None (Test Mode tickets 01 to 09 are done)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The creation screen offers Test Mode only, asks for a label, and shows the fixed Permission list read-only.
 - [x] The full key is shown once with a copy button. Later views show only the label, kind, creator, last-used time and expiry date.

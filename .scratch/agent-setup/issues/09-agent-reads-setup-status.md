@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Agent creates a Test Pricing Table), 06 (Agent creates a Test Publishable Key and gets the snippet), 07 (Agent creates a Test Webhook Endpoint)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Returns a checklist: which steps are done, which are missing, and what the developer should do next.
 - [x] Includes the read-only Test Gateway Connection status.

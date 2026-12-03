@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Actor type accepts an Agent key (its id and label) and that key's creator (a User id and Role).
 - [x] Existing Actor values, a User with a Role and a Super Admin shown as the platform, are unchanged.
