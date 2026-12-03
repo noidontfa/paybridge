@@ -238,6 +238,29 @@ describe('an operator route spelt in another letter case', () => {
       expect(res.body.code).toBe('FORBIDDEN');
     },
   );
+
+  it('refuses a Payments key writes to API Keys, changing nothing', async () => {
+    const key = await createApiKey(prisma);
+    const before = await prisma.apiKey.findMany({ orderBy: { id: 'asc' } });
+    const target = before[0]!;
+
+    for (const path of [
+      '/Internal/api-keys',
+      `/INTERNAL/api-keys/${target.id}/revoke`,
+    ]) {
+      const res = await request(app.getHttpServer())
+        .post(path)
+        .set(bearer(key))
+        .send({ label: 'not allowed' })
+        .expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
+    }
+
+    const after = await prisma.apiKey.findMany({ orderBy: { id: 'asc' } });
+    expect(after.map((k) => [k.id, k.revokedAt])).toEqual(
+      before.map((k) => [k.id, k.revokedAt]),
+    );
+  });
 });
 
 describe('resolving a Review is a sensitive write', () => {
