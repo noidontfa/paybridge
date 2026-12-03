@@ -6,7 +6,14 @@ In this Quickstart you take an empty Organization to a paid Payment in Test Mode
 
 Nothing here needs gateway credentials, and no money moves.
 
-If you work with an AI coding agent, it can do part of the setup with its own credential. See **Let an AI agent set it up** near the end of this page.
+If you work with an AI coding agent such as Claude Code or Cursor, it can do part of the setup with its own credential. [Connect it to the PayBridge MCP server](/docs/ai-agents) with an Agent key, then give it this prompt:
+
+<Snippet
+  label="Setup prompt"
+  code={'Use the PayBridge MCP to set up\nEmbedded Checkout in this project,\nin Test Mode. Before creating the\nWebhook Endpoint, ask me for my\nwebhook URL.'}
+/>
+
+See **Let an AI agent set it up** near the end of this page for what the agent can do.
 
 <Callout type="note">
 The fastest way to see the whole flow is the sample shop, a small host page that the repository ships in `apps/sample-shop`. After `pnpm docker:up`, `pnpm db:seed` and `pnpm dev`, open `http://localhost:5175`. The seed has already created its Test Publishable Key, Pricing Table and Webhook Endpoint. Its [README](https://github.com/noidontfa/paybridge/blob/main/apps/sample-shop/README.md) explains the code. The steps below build the same pieces in the Console for your own page, and the pictures of the shop and of the Test Gateway page come from one real run of it.
