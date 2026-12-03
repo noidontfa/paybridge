@@ -10,7 +10,6 @@ import {
 } from '../../../payment-core/port/organization-scope.js';
 import type { PaymentEventKind } from '../../domain/entities/event-kinds.js';
 import type {
-  Actor,
   NewWebhookEndpoint,
   SecretRoll,
   SecretRollRecord,

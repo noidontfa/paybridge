@@ -26,7 +26,6 @@ import {
   type WebhookEndpoint,
 } from '../../domain/entities/webhook-endpoint.js';
 import { MapErrors } from '../../../common/http/map-errors.js';
-import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
 import { callerOf } from '../../../common/principal/caller.js';
 import { WEBHOOK_ERROR_RULES } from './webhook-errors.js';
 
