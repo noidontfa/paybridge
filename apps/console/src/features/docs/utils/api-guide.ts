@@ -88,18 +88,20 @@ export function readPaymentSample(apiUrl: string | undefined = PUBLIC_API_URL): 
   -H "Authorization: Bearer $PAYBRIDGE_API_KEY"`;
 }
 
+/** A `GET /api/agent/…` as curl, sent with the Agent key. */
+function agentGet(path: string, apiUrl: string | undefined): string {
+  return `curl ${apiBase(apiUrl)}/api/agent/${path} \\
+  -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
+}
+
 /** What an agent sends with its Agent key (ADR 0013), here to check the connection: `GET /api/agent/pricing-plans`. */
 export function agentListPlansSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
-  const base = apiBase(apiUrl);
-  return `curl ${base}/api/agent/pricing-plans \\
-  -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
+  return agentGet('pricing-plans', apiUrl);
 }
 
 /** What is set up in Test Mode and what is missing, as an agent asks for it: `GET /api/agent/setup-status`. */
 export function agentSetupStatusSample(apiUrl: string | undefined = PUBLIC_API_URL): string {
-  const base = apiBase(apiUrl);
-  return `curl ${base}/api/agent/setup-status \\
-  -H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"`;
+  return agentGet('setup-status', apiUrl);
 }
 
 /** The Embedded Checkout snippet an agent asks for: `GET /api/agent/pricing-tables/:id/snippet`. */
