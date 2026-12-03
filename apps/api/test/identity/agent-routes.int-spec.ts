@@ -1,10 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
+import { SwaggerModule } from '@nestjs/swagger';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { AGENT_KEY_PERMISSIONS } from '../../src/identity/domain/permissions.js';
 import { AGENT_OPERATION_REFUSED } from '../../src/identity/infrastructure/http/agent-endpoint.js';
+import { swaggerConfig } from '../../src/swagger.js';
 import { bearer, createApiKey } from '../setup/api-keys.js';
 import { discoverRoutes, isAgentRoute, type Route } from '../setup/routes.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
@@ -69,6 +71,27 @@ describe('every agent route', () => {
 
     expect(agentRoutes.length).toBeGreaterThan(0);
     expect(unclassified.map(describeRoute)).toEqual([]);
+  });
+
+  it('documents that it takes a key as a Bearer token', () => {
+    const { paths } = SwaggerModule.createDocument(app, swaggerConfig());
+    const operations = Object.entries(paths)
+      .filter(([path]) => path.startsWith('/api/agent/'))
+      .flatMap(([path, item]) =>
+        Object.entries(item).map(([method, operation]) => ({
+          name: `${method.toUpperCase()} ${path}`,
+          security: (operation as { security?: object[] }).security ?? [],
+        })),
+      );
+
+    expect(operations).toHaveLength(agentRoutes.length);
+    expect(
+      operations
+        .filter(
+          (o) => !o.security.some((requirement) => 'api-key' in requirement),
+        )
+        .map((o) => o.name),
+    ).toEqual([]);
   });
 
   it('is reached by an Agent key, ahead of the catch-all refusal', async () => {

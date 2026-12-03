@@ -1,5 +1,5 @@
 import { Get, Inject } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { OrganizationScope } from '../../../common/organization-scope.js';
 import { CurrentScope } from '../../../common/principal/caller.js';
 import {
@@ -12,7 +12,6 @@ import {
 } from '../../application/read-setup-status.js';
 
 /** The setup checklist of the Agent key's Organization in Test Mode. */
-@ApiBearerAuth('api-key')
 @AgentController('setup-status')
 export class AgentSetupStatusController {
   constructor(

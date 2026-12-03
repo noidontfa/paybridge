@@ -5,7 +5,7 @@ import {
   SetMetadata,
   type ExecutionContext,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AgentActor } from '../../../common/principal/actor.js';
 import {
   PRINCIPAL_REQUEST_KEY,
@@ -34,7 +34,11 @@ export interface AgentAccess {
 
 /** A controller of agent routes, served under `/api/agent/<resource>`. */
 export const AgentController = (resource: string): ClassDecorator =>
-  applyDecorators(Controller(`${AGENT_ROUTES}/${resource}`), ApiTags('agent'));
+  applyDecorators(
+    Controller(`${AGENT_ROUTES}/${resource}`),
+    ApiTags('agent'),
+    ApiBearerAuth('api-key'),
+  );
 
 /**
  * Marks a route of an `@AgentController` as an agent operation (ADR 0013): it
