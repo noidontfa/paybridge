@@ -9,12 +9,20 @@ import { join, relative, sep } from 'node:path';
 //    client, so repositories are the only place that sees Prisma types.
 
 const SRC = join(import.meta.dirname, '..');
-const MODULES = ['payment-core', 'identity', 'checkout', 'webhooks'] as const;
-const RUNNERS: readonly string[] = MODULES.map(
+/** The modules that own tables: each has a Prisma adapter and a runner. */
+const TABLE_MODULES = [
+  'payment-core',
+  'identity',
+  'checkout',
+  'webhooks',
+] as const;
+/** `setup-status` owns no table, so it never imports the database client. */
+const MODULES = [...TABLE_MODULES, 'setup-status'] as const;
+const RUNNERS: readonly string[] = TABLE_MODULES.map(
   (module) => `${module}/infrastructure/prisma/transaction-runner.ts`,
 );
 const RUNNER = RUNNERS[0] as string;
-const PRISMA_ADAPTER_DIRS: readonly string[] = MODULES.map(
+const PRISMA_ADAPTER_DIRS: readonly string[] = TABLE_MODULES.map(
   (module) => `${module}/infrastructure/prisma/`,
 );
 
@@ -253,6 +261,25 @@ describe('checkout follows the same rules', () => {
       'checkout/application/use-cases/x.ts',
     ]);
     expect(layerViolations(sources)).toEqual(['checkout/domain/entities/y.ts']);
+  });
+});
+
+describe('setup-status follows the same rules', () => {
+  it('flags setup-status code that imports Prisma or breaks the layers', () => {
+    const sources = [
+      {
+        path: 'setup-status/infrastructure/prisma/x.ts',
+        text: "import { PrismaService } from '../../../database/prisma.service.js';",
+      },
+      {
+        path: 'setup-status/domain/y.ts',
+        text: "import { z } from '../application/z.js';",
+      },
+    ];
+    expect(databaseClientImporters(sources)).toEqual([
+      'setup-status/infrastructure/prisma/x.ts',
+    ]);
+    expect(layerViolations(sources)).toEqual(['setup-status/domain/y.ts']);
   });
 });
 
