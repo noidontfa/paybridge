@@ -8,6 +8,7 @@ import {
   ReadWebhookDeliveries,
   SendWebhooksByHand,
 } from './application/use-cases/webhook-deliveries.js';
+import { ListWebhookEndpoints } from './application/use-cases/list-webhook-endpoints.js';
 import { ListWebhookEndpointsWithHealth } from './application/use-cases/webhook-endpoint-health.js';
 import { ManageWebhookEndpoints } from './application/use-cases/webhook-endpoints.js';
 import { WebhookDeliverySweep } from './application/sweeps/webhook-delivery-sweep.js';
@@ -128,9 +129,10 @@ import {
     FanOutPaymentEvent,
     ManageWebhookEndpoints,
     ListWebhookEndpointsWithHealth,
+    ListWebhookEndpoints,
     PaymentEventProcessor,
     WebhookDeliveryProcessor,
   ],
-  exports: [ManageWebhookEndpoints],
+  exports: [ListWebhookEndpoints],
 })
 export class WebhooksModule {}

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ManagePricingPlans,
-  ManagePricingTables,
+  ListPricingPlans,
+  ListPricingTables,
   ShowPricingTable,
 } from '../../checkout/port/index.js';
 import type { OrganizationScope } from '../../common/organization-scope.js';
@@ -11,7 +11,7 @@ import {
   TEST_GATEWAY_ID,
   type TestGatewayStatus,
 } from '../../payment-core/port/test-gateway-status.js';
-import { ManageWebhookEndpoints } from '../../webhooks/port/index.js';
+import { ListWebhookEndpoints } from '../../webhooks/port/index.js';
 import {
   ONLY_IN_CONSOLE,
   setupChecklist,
@@ -38,22 +38,22 @@ export class ReadSetupStatus {
   constructor(
     @Inject(ReadTestGatewayStatus)
     private readonly testGateway: ReadTestGatewayStatus,
-    @Inject(ManagePricingPlans) private readonly plans: ManagePricingPlans,
-    @Inject(ManagePricingTables) private readonly tables: ManagePricingTables,
+    @Inject(ListPricingPlans) private readonly plans: ListPricingPlans,
+    @Inject(ListPricingTables) private readonly tables: ListPricingTables,
     @Inject(ShowPricingTable) private readonly shown: ShowPricingTable,
     @Inject(ListPublishableKeys) private readonly keys: ListPublishableKeys,
-    @Inject(ManageWebhookEndpoints)
-    private readonly endpoints: ManageWebhookEndpoints,
+    @Inject(ListWebhookEndpoints)
+    private readonly endpoints: ListWebhookEndpoints,
   ) {}
 
   async execute(scope: OrganizationScope): Promise<SetupStatus> {
     const [testGateway, plans, pricingTables, keys, endpoints] =
       await Promise.all([
         this.testGateway.execute(scope),
-        this.plans.list(scope),
+        this.plans.execute(scope),
         this.pricingTables(scope),
         this.keys.execute(scope),
-        this.endpoints.list(scope),
+        this.endpoints.execute(scope),
       ]);
     return {
       mode: 'TEST',
@@ -75,7 +75,7 @@ export class ReadSetupStatus {
   private async pricingTables(
     scope: OrganizationScope,
   ): Promise<PricingTablesState> {
-    const tables = await this.tables.list(scope);
+    const tables = await this.tables.execute(scope);
     if (tables.length === 0) return 'NONE';
     let state: PricingTablesState = 'NO_ACTIVE_PRICING_PLAN';
     for (const table of tables) {
