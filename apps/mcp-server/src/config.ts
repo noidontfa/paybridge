@@ -1,7 +1,7 @@
-// The server's whole configuration: the Agent key and the API address, from the
-// environment variables an MCP host passes. No message here repeats a value,
-// since either variable may hold the secret (a value pasted in the wrong one).
+// The server's configuration comes from its environment and holds no secret.
+// The Agent key is not part of it: each agent sends its own with each request.
 
+/** What one agent's calls are made with. */
 export interface Config {
   /** The API's base address, without a trailing slash. */
   readonly apiUrl: string;
@@ -9,19 +9,34 @@ export interface Config {
   readonly agentKey: string;
 }
 
-/** An Agent key is always a Test key. */
-const AGENT_KEY = /^pb_test_[A-Za-z0-9_-]+$/;
-
-function required(
-  env: Record<string, string | undefined>,
-  name: string,
-): string {
-  const value = env[name]?.trim();
-  if (!value) throw new Error(`Set ${name} in the MCP server's environment.`);
-  return value;
+export interface ServiceConfig {
+  readonly apiUrl: string;
+  readonly host: string;
+  readonly port: number;
 }
 
-function apiAddress(value: string): string {
+export const DEFAULT_PORT = 9997;
+/** Reachable from this machine only, unless told otherwise. */
+export const DEFAULT_HOST = '127.0.0.1';
+
+/** An Agent key is always a Test key. */
+const BEARER_AGENT_KEY = /^Bearer +(pb_test_[A-Za-z0-9_-]+) *$/i;
+
+/** The Agent key of an `Authorization` header, if it carries one. */
+export function agentKeyFrom(
+  authorization: string | undefined,
+): string | undefined {
+  return BEARER_AGENT_KEY.exec(authorization ?? '')?.[1];
+}
+
+type Env = Record<string, string | undefined>;
+
+// No message here repeats a value: a secret pasted in the wrong variable must
+// not reach the logs.
+function apiAddress(value: string | undefined): string {
+  if (!value) {
+    throw new Error("Set PAYBRIDGE_API_URL in the MCP server's environment.");
+  }
   const url = URL.canParse(value) ? new URL(value) : null;
   if (
     !url ||
@@ -38,12 +53,19 @@ function apiAddress(value: string): string {
   return url.href.replace(/\/+$/, '');
 }
 
-export function loadConfig(env: Record<string, string | undefined>): Config {
-  const agentKey = required(env, 'PAYBRIDGE_AGENT_KEY');
-  if (!AGENT_KEY.test(agentKey)) {
-    throw new Error(
-      'PAYBRIDGE_AGENT_KEY is not an Agent key: it starts with pb_test_ and has no spaces. An Organization Admin creates one in the Console, in Test Mode, under Settings, API Keys.',
-    );
+function portNumber(value: string | undefined): number {
+  if (!value) return DEFAULT_PORT;
+  const port = /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!(port >= 0 && port <= 65_535)) {
+    throw new Error('PORT must be a port number.');
   }
-  return { agentKey, apiUrl: apiAddress(required(env, 'PAYBRIDGE_API_URL')) };
+  return port;
+}
+
+export function loadConfig(env: Env): ServiceConfig {
+  return {
+    apiUrl: apiAddress(env.PAYBRIDGE_API_URL?.trim()),
+    host: env.MCP_HOST?.trim() || DEFAULT_HOST,
+    port: portNumber(env.PORT?.trim()),
+  };
 }

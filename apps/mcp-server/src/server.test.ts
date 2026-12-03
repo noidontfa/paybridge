@@ -296,9 +296,9 @@ describe('calling a tool', () => {
     const result = await mcp.call('list_test_pricing_plans');
 
     expect(result.isError).toBe(true);
-    expect(result.text).toContain(
-      `Could not reach the PayBridge API at ${api.url}`,
-    );
+    expect(result.text).toContain('Could not reach the PayBridge API');
+    // The server's own address for the API may be private to where it runs.
+    expect(result.text).not.toContain(api.url);
     expect(result.text).not.toContain(AGENT_KEY);
   });
 

@@ -106,9 +106,9 @@ describe('creating an Agent key', () => {
     const banner = await screen.findByRole('status', { name: 'New API Key' });
     const key = banner.querySelector('code')!.textContent!;
     const config = within(banner).getByLabelText('MCP configuration').textContent!;
-    expect(JSON.parse(config).mcpServers.paybridge.env.PAYBRIDGE_AGENT_KEY).toBe(key);
-    expect(banner).toHaveTextContent('pnpm --filter @paybridge/mcp-server build');
-    expect(banner).toHaveTextContent('/path/to/paybridge');
+    expect(JSON.parse(config).mcpServers.paybridge.headers.Authorization).toBe(`Bearer ${key}`);
+    expect(within(banner).getByLabelText('Claude Code command')).toHaveTextContent(key);
+    expect(within(banner).getByRole('link', { name: 'Set up the MCP server' })).toHaveAttribute('href', '/docs/ai-agents');
     await user.click(within(banner).getByRole('button', { name: 'Copy MCP configuration' }));
     expect(await navigator.clipboard.readText()).toBe(config);
 

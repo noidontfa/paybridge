@@ -96,7 +96,7 @@ The first scenario this must support: a developer asks their agent in Cursor to 
 
 ### MCP server
 
-- A new package in the monorepo provides an MCP server. It is configured with one Agent key and the API's base address.
+- A new package in the monorepo provides an MCP server, run by PayBridge as a service over HTTP ([ADR 0015](../../docs/adr/0015-the-mcp-server-is-a-hosted-service-that-holds-no-key.md)). It is configured with the API's base address; an agent is configured with the server's address and one Agent key.
 - Its tools map one-to-one to the agent-facing operations. It has no tool for anything outside that list. Tool descriptions are written for an AI agent: what the tool does, what it refuses, and that it acts in Test Mode.
 - The server does not store the key or send it anywhere except the API.
 
@@ -168,6 +168,6 @@ Implemented on `feat/agent-setup-impl` (tickets 01 to 12, plus code review fixes
 - "The existing per-key limits apply": there is no per-API-Key rate limit, and none was added.
 - Creating and revoking Agent keys follows the `api-keys:manage` Permission, so a Super Admin can as well as an Organization Admin.
 - Story 16 is only partly met: no screen attributes the deletion of a Pricing Table or Webhook Endpoint, and a later edit by a User replaces the agent as last writer.
-- Story 19: the MCP server is not published, so the developer builds it from this repository and fills in its path in the configuration.
+- Story 19: met by ticket 13. The developer gives the agent a URL and a key. Deploying the MCP service is not yet part of `infrastructure/`.
 - Ticket 12: the end-to-end test reads the API routes behind the Console screens; it does not drive the Console UI.
 - Delete all Test data does not exist yet, so there is nothing for an agent to be refused beyond having no route.

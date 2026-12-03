@@ -33,6 +33,6 @@ export default defineConfig({
     timeout: 120_000,
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
-    env: { CONSOLE_API_MOCKS: 'true', CONSOLE_API_BASE_URL: 'http://api.test:3000', NEXT_PUBLIC_PAYBRIDGE_API_URL: 'http://api.test:9999', NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL: 'http://api.test:9999/docs' },
+    env: { CONSOLE_API_MOCKS: 'true', CONSOLE_API_BASE_URL: 'http://api.test:3000', NEXT_PUBLIC_PAYBRIDGE_API_URL: 'http://api.test:9999', NEXT_PUBLIC_PAYBRIDGE_API_DOCS_URL: 'http://api.test:9999/docs', NEXT_PUBLIC_PAYBRIDGE_MCP_URL: 'http://mcp.test:9997/mcp' },
   },
 });

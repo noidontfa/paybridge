@@ -1,61 +1,33 @@
-import { loadConfig } from './config.js';
+import { agentKeyFrom, loadConfig } from './config.js';
 
 const KEY = 'pb_test_abcdefghijklmnopqrstuvwxyz0123456789ABC';
 
 describe('loadConfig', () => {
-  it('needs only the Agent key and the API address', () => {
-    expect(
-      loadConfig({
-        PAYBRIDGE_AGENT_KEY: KEY,
-        PAYBRIDGE_API_URL: 'http://localhost:9999',
-      }),
-    ).toEqual({
-      agentKey: KEY,
+  it('needs only the API address, and listens on this machine', () => {
+    expect(loadConfig({ PAYBRIDGE_API_URL: 'http://localhost:9999' })).toEqual({
       apiUrl: 'http://localhost:9999',
+      host: '127.0.0.1',
+      port: 9997,
     });
   });
 
-  it('tolerates spaces around a pasted value and a trailing slash', () => {
+  it('takes the host and port to listen on', () => {
     expect(
       loadConfig({
-        PAYBRIDGE_AGENT_KEY: ` ${KEY}\n`,
-        PAYBRIDGE_API_URL: 'https://pay.example.com/base/ ',
+        PAYBRIDGE_API_URL: ' https://pay.example.com/base/ ',
+        MCP_HOST: '0.0.0.0',
+        PORT: '3000',
       }),
-    ).toEqual({ agentKey: KEY, apiUrl: 'https://pay.example.com/base' });
+    ).toEqual({
+      apiUrl: 'https://pay.example.com/base',
+      host: '0.0.0.0',
+      port: 3000,
+    });
   });
 
-  it.each(['PAYBRIDGE_AGENT_KEY', 'PAYBRIDGE_API_URL'])(
-    'names %s when it is missing',
-    (name) => {
-      const env = {
-        PAYBRIDGE_AGENT_KEY: KEY,
-        PAYBRIDGE_API_URL: 'http://localhost:9999',
-        [name]: undefined,
-      };
-
-      expect(() => loadConfig(env)).toThrow(name);
-    },
-  );
-
-  it.each([
-    'pb_live_abcdefghijklmnop',
-    'pb_pk_test_abcdefghijklmnop',
-    'pb_test_two words',
-    'pb_test_abc\ndef',
-    'sk_secret_value',
-  ])(
-    'refuses a value that is not an Agent key, without repeating it',
-    (value) => {
-      const load = () =>
-        loadConfig({
-          PAYBRIDGE_AGENT_KEY: value,
-          PAYBRIDGE_API_URL: 'http://localhost:9999',
-        });
-
-      expect(load).toThrow('PAYBRIDGE_AGENT_KEY');
-      expect(load).not.toThrow(value);
-    },
-  );
+  it('names PAYBRIDGE_API_URL when it is missing', () => {
+    expect(() => loadConfig({})).toThrow('PAYBRIDGE_API_URL');
+  });
 
   it.each([
     'localhost:9999',
@@ -64,14 +36,37 @@ describe('loadConfig', () => {
     'http://localhost:9999?a=1',
     'nope',
   ])('refuses %s as the API address', (url) => {
-    expect(() =>
-      loadConfig({ PAYBRIDGE_AGENT_KEY: KEY, PAYBRIDGE_API_URL: url }),
-    ).toThrow('PAYBRIDGE_API_URL');
+    expect(() => loadConfig({ PAYBRIDGE_API_URL: url })).toThrow(
+      'PAYBRIDGE_API_URL',
+    );
   });
 
   it('does not repeat a key pasted as the API address', () => {
+    expect(() => loadConfig({ PAYBRIDGE_API_URL: KEY })).not.toThrow(KEY);
+  });
+
+  it.each(['abc', '-1', '70000', '1.5'])('refuses %s as the port', (port) => {
     expect(() =>
-      loadConfig({ PAYBRIDGE_AGENT_KEY: KEY, PAYBRIDGE_API_URL: KEY }),
-    ).not.toThrow(KEY);
+      loadConfig({ PAYBRIDGE_API_URL: 'http://localhost:9999', PORT: port }),
+    ).toThrow('PORT');
+  });
+});
+
+describe('agentKeyFrom', () => {
+  it('reads the key of a Bearer header', () => {
+    expect(agentKeyFrom(`Bearer ${KEY}`)).toBe(KEY);
+    expect(agentKeyFrom(`bearer  ${KEY} `)).toBe(KEY);
+  });
+
+  it.each([
+    undefined,
+    '',
+    KEY,
+    'Bearer pb_live_abcdefghijklmnop',
+    'Bearer pb_pk_test_abcdefghijklmnop',
+    'Bearer pb_test_two words',
+    'Basic cGI6dGVzdA==',
+  ])('finds no Agent key in %s', (header) => {
+    expect(agentKeyFrom(header)).toBeUndefined();
   });
 });

@@ -32,7 +32,7 @@ function refusal(config: Config, status: number, body: unknown) {
   if (typeof body !== 'object' || body === null || !('message' in body)) {
     return {
       status,
-      message: `The PayBridge API at ${config.apiUrl} answered ${status} without saying why.`,
+      message: `The PayBridge API answered ${status} without saying why.`,
     };
   }
   const { code, message, details, requestId } = body as Record<string, unknown>;
@@ -72,8 +72,8 @@ async function send(
     return {
       ok: false,
       text: timedOut
-        ? `The PayBridge API at ${config.apiUrl} did not answer within ${timeoutMs / 1000} seconds.${unsure}`
-        : `Could not reach the PayBridge API at ${config.apiUrl}. Check PAYBRIDGE_API_URL and that the API is running.${unsure}`,
+        ? `The PayBridge API did not answer within ${timeoutMs / 1000} seconds.${unsure}`
+        : `Could not reach the PayBridge API. Whoever runs PayBridge should check that it is running and that the MCP server points at it.${unsure}`,
     };
   }
   if (status === 204) return { ok: true, text: JSON.stringify({ done: true }) };
@@ -83,7 +83,7 @@ async function send(
   if (body === undefined) {
     return {
       ok: false,
-      text: `The address ${config.apiUrl} did not answer with JSON. Check that PAYBRIDGE_API_URL is the PayBridge API.${unsure}`,
+      text: `The PayBridge API did not answer with JSON. Whoever runs PayBridge should check the address the MCP server points at.${unsure}`,
     };
   }
   return { ok: true, text: JSON.stringify(body) };

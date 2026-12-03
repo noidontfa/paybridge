@@ -1,0 +1,102 @@
+import { claudeCodeCommand, mcpConfig, mcpUrl } from '@/features/api-keys/utils/mcp-config';
+
+An AI coding agent such as Cursor or Claude Code can set up your Test Mode for you. It talks to the **PayBridge MCP server**, a service that PayBridge runs. You install and build nothing: you give your agent the server's address and an **Agent key**.
+
+<Callout type="note">
+This server's address is <code>{mcpUrl()}</code>. If that is a placeholder, ask whoever runs PayBridge for the address.
+</Callout>
+
+## Connect an agent
+
+<Step title="Create an Agent key">
+Use the **Test mode** switch in the top bar, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. Check the Permissions, which PayBridge fixes, enter a label that says which agent will use the key, and choose **Create Agent key**.
+
+<Screenshot src="/docs/mcp-create-agent-key.png" alt="The Create Agent key form with its fixed Permissions and a label" caption="Creating an Agent key in Test Mode." />
+</Step>
+
+<Step title="Copy the configuration">
+The new key is shown once, with the configuration ready to copy.
+
+<Screenshot src="/docs/mcp-agent-key-config.png" alt="A new Agent key with the MCP configuration and the Claude Code command" caption="The key and its configuration. The key shown is a placeholder." />
+</Step>
+
+<Step title="Add it to Cursor">
+Paste this into `~/.cursor/mcp.json`, or merge the `paybridge` entry into the servers already there. Put your key in place of `pb_test_YOUR_AGENT_KEY`.
+
+<Snippet code={mcpConfig('pb_test_YOUR_AGENT_KEY')} label="MCP configuration" />
+
+Then open Cursor's MCP settings and reload the `paybridge` server.
+</Step>
+
+<Step title="Or add it to Claude Code">
+Run this in a terminal:
+
+<Snippet code={claudeCodeCommand('pb_test_YOUR_AGENT_KEY')} label="Claude Code command" />
+</Step>
+
+<Step title="Check that it works">
+Ask your agent to "check the PayBridge setup". It calls `get_test_setup_status` and tells you what is set up and what is missing. Then ask for what you want, for example "add a 99,000 VND Pro plan to my page on `http://localhost:5175`". The [Quickstart](/docs/quickstart) follows that request to a paid test Payment.
+</Step>
+
+<Callout type="warning">
+An Agent key is a secret, and so is a configuration that holds it. Keep both out of your repository and your web page. The key stops working 90 days after you create it. Revoke it under API Keys when the agent no longer needs it.
+</Callout>
+
+## Run the MCP server
+
+This section is for whoever runs PayBridge. Developers who connect to a running PayBridge can skip it.
+
+The server is a service of its own, in `apps/mcp-server`. It holds no key and keeps no session: each request carries the agent's key, which the server passes to the PayBridge API and nowhere else.
+
+<Step title="On your own machine">
+`pnpm dev` in the repository starts it with the API and the Console, at `http://localhost:9997/mcp`. To start only the MCP server (the API must be running):
+
+<Snippet code="pnpm --filter @paybridge/mcp-server dev" label="Start the MCP server" />
+
+Check that it is up:
+
+<Snippet code="curl http://localhost:9997/health" label="MCP server health check" />
+</Step>
+
+<Step title="As a deployed service">
+Build its image from the repository root and run it next to the API:
+
+<Snippet
+  code={'docker build -f apps/mcp-server/Dockerfile -t paybridge-mcp .\ndocker run -e PAYBRIDGE_API_URL=https://YOUR_PAYBRIDGE_API -p 9997:9997 paybridge-mcp'}
+  label="Run the MCP server with Docker"
+/>
+
+| Setting | What it is |
+| --- | --- |
+| `PAYBRIDGE_API_URL` | Required. The address at which the MCP server reaches the PayBridge API. |
+| `PORT` | The port it listens on. `9997` unless set. |
+| `MCP_HOST` | The interface it listens on. `127.0.0.1` unless set; the image sets `0.0.0.0`. |
+
+Serve it over **HTTPS**, for example behind your load balancer: every request carries an Agent key. Then set the Console's `NEXT_PUBLIC_PAYBRIDGE_MCP_URL` to the public address ending in `/mcp`, and rebuild the Console, so that it shows developers the right configuration.
+</Step>
+
+## What the agent can do
+
+Every tool acts in Test Mode, on your Organization only.
+
+| What | What the agent can do |
+| --- | --- |
+| The setup checklist | read what is set up, what is missing and the status of the Test Gateway Connection |
+| Pricing Plans | list, create, update, archive |
+| Pricing Tables | list, create, update, delete |
+| Publishable Keys | list, create, revoke |
+| The checkout snippet | read it for a Pricing Table and a Publishable Key |
+| Webhook Endpoints | list, create, delete |
+| Payments, Reviews and Webhook deliveries | read only |
+
+It cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings. Connecting a PaymentGateway, going live and resolving a Review stay with a person in the Console.
+
+## If it does not work
+
+| What you see | What to do |
+| --- | --- |
+| The agent cannot connect | Check the address, including `/mcp`. Open the same address with `/health` in place of `/mcp`: it answers `ok` when the server is up. |
+| `401` when connecting | The `Authorization` header is missing, or does not hold a `pb_test_` key. |
+| It connects, but every tool answers `INVALID_API_KEY` | The key has expired or was revoked, or it is a Payments key. Create a new Agent key. |
+| A tool says the PayBridge API cannot be reached | The MCP server is up but cannot reach the API. Whoever runs PayBridge should check `PAYBRIDGE_API_URL`. |
+| A tool answers `FORBIDDEN` | The key may not do that. Do it yourself in the Console. |

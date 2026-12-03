@@ -1,5 +1,5 @@
 import { agentListPlansSample, agentSetupStatusSample, agentSnippetSample } from '@/features/docs/utils/api-guide';
-import { mcpBuildCommand, mcpConfig } from '@/features/api-keys/utils/mcp-config';
+import { mcpConfig } from '@/features/api-keys/utils/mcp-config';
 import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
 
 In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
@@ -146,21 +146,11 @@ Switch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choo
 </Step>
 
 <Step title="Connect your agent">
-Your agent reaches PayBridge through an MCP server that is part of the PayBridge repository, in `apps/mcp-server`. It is not published to a package registry, so you run it from your own copy, on the machine where your agent runs, with Node.js 26. Build it once, and again after you update the copy:
-
-<Snippet code={mcpBuildCommand} label="Build the MCP server" />
-
-Then add this to your agent's MCP configuration, for Cursor the file `~/.cursor/mcp.json`:
+Your agent reaches PayBridge through the PayBridge MCP server. PayBridge runs it as a service, so you install and build nothing: you give your agent its address and your Agent key. For Cursor, add this to the file `~/.cursor/mcp.json`, with your key in place of `pb_test_YOUR_AGENT_KEY`. The Console shows this configuration with the key filled in when you create it.
 
 <Snippet code={mcpConfig('pb_test_YOUR_AGENT_KEY')} label="MCP configuration" />
 
-| Replace | With |
-| --- | --- |
-| `/path/to/paybridge` | the full path of your copy of the repository |
-| `pb_test_YOUR_AGENT_KEY` | your Agent key. The Console shows this configuration with the key filled in when you create it. |
-| `PAYBRIDGE_API_URL` | the address of the PayBridge API, if the one shown is not yours. A local copy of the repository serves it at `http://localhost:9999`. |
-
-Those two settings are all the server needs. If your agent cannot start it, or its `node` is an older one, put the full path of Node.js 26 in `command` (`which node` prints it). Reload the agent's MCP servers, then ask it to "check the PayBridge setup". It has one tool for each thing the key can do, such as `get_test_setup_status` and `create_test_pricing_plan`, and every one acts in Test Mode. The server sends the key to the API address and nowhere else, and never shows it to the agent.
+Reload the agent's MCP servers, then ask it to "check the PayBridge setup". It has one tool for each thing the key can do, such as `get_test_setup_status` and `create_test_pricing_plan`, and every one acts in Test Mode. For Claude Code, for running the server yourself and for what to do when it does not connect, see [Set up the MCP server](/docs/ai-agents).
 
 <Callout type="warning">
 An Agent key is a secret, and so is a configuration that holds it. Keep both out of your repository and your web page. Revoke the key under API Keys when the agent no longer needs it.

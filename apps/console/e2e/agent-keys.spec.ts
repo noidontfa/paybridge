@@ -35,7 +35,7 @@ test('shows the fixed Permissions, then the key once, and lists its kind, creato
 
   await banner.getByRole('button', { name: 'Copy MCP configuration' }).click();
   const config = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
-  expect(config.mcpServers.paybridge.env).toEqual({ PAYBRIDGE_API_URL: 'http://api.test:9999', PAYBRIDGE_AGENT_KEY: full });
+  expect(config.mcpServers.paybridge).toEqual({ url: 'http://mcp.test:9997/mcp', headers: { Authorization: `Bearer ${full}` } });
 
   const row = page.getByRole('row').filter({ hasText: LABEL });
   await expect(row).toContainText('Agent');

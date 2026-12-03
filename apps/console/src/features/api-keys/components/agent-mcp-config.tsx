@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { CopyButton } from '@/components/shared/copy-button';
-import { MCP_REPOSITORY_PLACEHOLDER, mcpBuildCommand, mcpConfig } from '@/features/api-keys/utils/mcp-config';
+import { claudeCodeCommand, mcpConfig } from '@/features/api-keys/utils/mcp-config';
 
 function Block({ label, value }: { label: string; value: string }) {
   return (
@@ -20,18 +20,20 @@ export function AgentMcpConfig({ agentKey }: { agentKey: string }) {
   return (
     <div className="mt-4 flex max-w-3xl flex-col gap-2 text-sm">
       <p className="font-medium">Connect your agent with MCP</p>
-      <p>In your copy of the PayBridge repository, build the MCP server:</p>
-      <Block label="MCP server build commands" value={mcpBuildCommand} />
       <p>
-        Then add this to your agent&apos;s MCP configuration (for Cursor, <span className="font-mono">~/.cursor/mcp.json</span>),
-        replacing <span className="font-mono">{MCP_REPOSITORY_PLACEHOLDER}</span> with where that copy is. It holds the key, so keep it
-        out of source control. The{' '}
-        <Link href="/docs/quickstart" className="underline">
-          Quickstart
-        </Link>{' '}
-        shows each step.
+        Add this to your agent&apos;s MCP configuration (for Cursor, <span className="font-mono">~/.cursor/mcp.json</span>). There is
+        nothing to install or build.
       </p>
       <Block label="MCP configuration" value={mcpConfig(agentKey)} />
+      <p>Or, for Claude Code, run:</p>
+      <Block label="Claude Code command" value={claudeCodeCommand(agentKey)} />
+      <p>
+        Both hold the key, so keep them out of source control.{' '}
+        <Link href="/docs/ai-agents" className="underline">
+          Set up the MCP server
+        </Link>{' '}
+        explains each step.
+      </p>
     </div>
   );
 }

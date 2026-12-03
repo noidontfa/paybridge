@@ -116,6 +116,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     content: 'api-integration',
   },
   {
+    slug: 'ai-agents',
+    title: 'AI agents (MCP)',
+    group: 'Guides',
+    description: 'Set up the PayBridge MCP server and connect an AI coding agent to your Test Mode.',
+    content: 'ai-agents',
+  },
+  {
     slug: 'go-live',
     title: 'Go live',
     group: 'Guides',

@@ -28,7 +28,7 @@ apps/
       hooks/                shared React hooks
       mocks/                MSW mock API and seed data
       test/                 unit-test helpers
-  mcp-server/               MCP server: an AI agent's Test Mode setup tools, over stdio (@paybridge/mcp-server)
+  mcp-server/               MCP server on :9997: an AI agent's Test Mode setup tools, over HTTP (@paybridge/mcp-server)
   sample-shop/              reference shop on :5175: the snippet + a Webhook receiver (@paybridge/sample-shop)
 packages/
   typescript-config/        shared tsconfig presets
@@ -144,30 +144,28 @@ pnpm --filter @paybridge/console dev        # Console on :8888
 
 ## AI agents (MCP)
 
-`apps/mcp-server` gives an AI agent the Test Mode setup operations of an Agent key (ADR 0013), one MCP tool per
-route under `/api/agent`. It is published to no registry: build it here, and point the agent's MCP configuration at
-the built file.
-
-```bash
-pnpm install
-pnpm --filter @paybridge/mcp-server build
-```
+`apps/mcp-server` is a service that gives an AI agent the Test Mode setup operations of an Agent key (ADR 0013),
+one MCP tool per route under `/api/agent`. `pnpm dev` starts it at `http://localhost:9997/mcp`. A developer builds
+nothing: the agent connects by URL and sends its key (ADR 0015).
 
 ```json
 {
   "mcpServers": {
     "paybridge": {
-      "command": "node",
-      "args": ["/path/to/paybridge/apps/mcp-server/dist/main.js"],
-      "env": { "PAYBRIDGE_API_URL": "http://localhost:9999", "PAYBRIDGE_AGENT_KEY": "pb_test_YOUR_AGENT_KEY" }
+      "url": "http://localhost:9997/mcp",
+      "headers": { "Authorization": "Bearer pb_test_YOUR_AGENT_KEY" }
     }
   }
 }
 ```
 
 An Organization Admin creates the Agent key in the Console (Test Mode, Settings, API Keys), which shows this
-configuration with the key filled in. Those two variables are all the server needs. `node` must be Node 26. The
-tools are tested against the running API in `apps/api/test/mcp` (`pnpm test:int`).
+configuration with the key filled in. The Console's Docs page **AI agents (MCP)** covers Claude Code and what to do
+when it does not connect.
+
+To deploy it, build `apps/mcp-server/Dockerfile` from the repository root, set `PAYBRIDGE_API_URL`, serve it over
+HTTPS, and build the Console with `NEXT_PUBLIC_PAYBRIDGE_MCP_URL` set to its public `/mcp` address. The server holds
+no key. Its tools are tested against the running API in `apps/api/test/mcp` (`pnpm test:int`).
 
 ## Integrations
 
