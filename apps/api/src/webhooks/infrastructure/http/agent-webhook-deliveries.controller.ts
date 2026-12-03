@@ -10,7 +10,7 @@ import {
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
 import { ReadWebhookDeliveries } from '../../application/use-cases/webhook-deliveries.js';
 import {
-  detailView,
+  agentDetailView,
   listItemView,
   type ListQuery,
   listQuerySchema,
@@ -51,6 +51,6 @@ export class AgentWebhookDeliveriesController {
     @CurrentScope() scope: OrganizationScope,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.deliveries.get(scope, id));
+    return agentDetailView(await this.deliveries.get(scope, id));
   }
 }

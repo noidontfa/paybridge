@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { RequireSensitivePermission } from '../../../common/principal/access-policy.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
-import { ReadWebhookDeliveries } from '../../application/use-cases/webhook-deliveries.js';
+import { ListWebhookEndpointsWithHealth } from '../../application/use-cases/webhook-endpoint-health.js';
 import { ManageWebhookEndpoints } from '../../application/use-cases/webhook-endpoints.js';
 import { PAYMENT_EVENT_KINDS } from '../../domain/entities/event-kinds.js';
 import { actorLabel, userBehind } from '../../../common/principal/actor.js';
@@ -47,8 +47,11 @@ export type WebhookEndpointBody = z.output<typeof webhookEndpointSchema>;
 type RollBody = z.output<typeof rollSchema>;
 type UpdateBody = z.output<typeof updateSchema>;
 
-/** What a read shows of an endpoint: never the secret, only its prefix. */
-export const webhookEndpointView = (endpoint: WebhookEndpoint) => ({
+/**
+ * What a read shows an agent of an endpoint: never the secret, only its
+ * prefix, and no User who made or changed it.
+ */
+export const agentWebhookEndpointView = (endpoint: WebhookEndpoint) => ({
   id: endpoint.id,
   url: endpoint.url,
   eventKinds: endpoint.eventKinds,
@@ -59,31 +62,17 @@ export const webhookEndpointView = (endpoint: WebhookEndpoint) => ({
     endpoint.previousSecret?.expiresAt.toISOString() ?? null,
   createdAt: endpoint.createdAt.toISOString(),
   updatedAt: endpoint.updatedAt.toISOString(),
+});
+
+/** What a read shows the Console of an endpoint. */
+export const webhookEndpointView = (endpoint: WebhookEndpoint) => ({
+  ...agentWebhookEndpointView(endpoint),
   updatedBy: {
     name: userBehind(endpoint.updatedBy).name,
     role: userBehind(endpoint.updatedBy).role,
     label: actorLabel(endpoint.updatedBy),
   },
 });
-
-/** The Organization's endpoints, each marked when it is failing. */
-export async function webhookEndpointList(
-  scope: OrganizationScope,
-  endpoints: ManageWebhookEndpoints,
-  deliveries: ReadWebhookDeliveries,
-) {
-  const items = await endpoints.list(scope);
-  const failing = await deliveries.failingEndpoints(
-    scope,
-    items.map((e) => e.id),
-  );
-  return {
-    items: items.map((e) => ({
-      ...webhookEndpointView(e),
-      failing: failing.has(e.id),
-    })),
-  };
-}
 
 /**
  * Webhook Endpoint management. Every route is a sensitive write or gated like
@@ -98,8 +87,8 @@ export class WebhookEndpointsController {
   constructor(
     @Inject(ManageWebhookEndpoints)
     private readonly endpoints: ManageWebhookEndpoints,
-    @Inject(ReadWebhookDeliveries)
-    private readonly deliveries: ReadWebhookDeliveries,
+    @Inject(ListWebhookEndpointsWithHealth)
+    private readonly withHealth: ListWebhookEndpointsWithHealth,
   ) {}
 
   @Post()
@@ -127,8 +116,13 @@ export class WebhookEndpointsController {
       "List the Organization's Webhook Endpoints (never the secret), each marked failing when its latest attempts all failed",
   })
   async list(@Req() request: Record<string, unknown>) {
-    const { scope } = callerOf(request);
-    return webhookEndpointList(scope, this.endpoints, this.deliveries);
+    const items = await this.withHealth.execute(callerOf(request).scope);
+    return {
+      items: items.map(({ endpoint, failing }) => ({
+        ...webhookEndpointView(endpoint),
+        failing,
+      })),
+    };
   }
 
   @Post(':id')

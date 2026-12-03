@@ -342,10 +342,14 @@ describe('an agent setting up a shop through the MCP server', () => {
         {
           amount: '300000',
           description: 'Everything',
-          updatedBy: { label: by },
         },
       ],
     });
+    const inConsole = await admin
+      .get('/internal/pricing-plans')
+      .set('X-Mode', 'test')
+      .expect(200);
+    expect(inConsole.body.items[0].updatedBy.label).toBe(by);
     await ok('update_test_pricing_table', {
       pricingTableId: table.id,
       name: 'Home page',

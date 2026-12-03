@@ -16,7 +16,6 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
-import { actorLabel, userBehind } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
@@ -29,6 +28,7 @@ import {
   type PricingTable,
 } from '../../domain/entities/pricing-table.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
+import { editorView } from './editor-view.js';
 import {
   CurrentActor,
   CurrentScope,
@@ -47,14 +47,8 @@ export const tableSchema = z.object({
 });
 export type TableBody = z.output<typeof tableSchema>;
 
-/** The accountable User (an Agent key's creator), and how the writer is named. */
-const editorView = (by: Actor) => {
-  const { userId, role, name } = userBehind(by);
-  return { userId, role, name, label: actorLabel(by) };
-};
-
-/** A Pricing Table as the Console and agents read it. */
-export const pricingTableView = (table: PricingTable) => ({
+/** A Pricing Table as an agent reads it: no User who made or changed it. */
+export const agentPricingTableView = (table: PricingTable) => ({
   id: table.id,
   name: table.name,
   planIds: table.planIds,
@@ -63,9 +57,14 @@ export const pricingTableView = (table: PricingTable) => ({
   theme: table.theme,
   language: table.language,
   buttonText: table.buttonText,
-  updatedBy: editorView(table.updatedBy),
   createdAt: table.createdAt,
   updatedAt: table.updatedAt,
+});
+
+/** A Pricing Table as the Console reads it. */
+export const pricingTableView = (table: PricingTable) => ({
+  ...agentPricingTableView(table),
+  updatedBy: editorView(table.updatedBy),
 });
 
 /**

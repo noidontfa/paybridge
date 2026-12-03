@@ -7,7 +7,9 @@ import type { Mode } from '../../src/common/organization-scope.js';
 import { MODE_HEADER } from '../../src/common/principal/principal.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { AGENT_OPERATION_REFUSED } from '../../src/identity/infrastructure/http/agent-endpoint.js';
+import { z } from 'zod';
 import {
+  webhookDeliveryAttemptSchema,
   webhookDeliveryDetailSchema,
   webhookDeliveryListSchema,
 } from '../contract/console/webhook-deliveries.js';
@@ -22,6 +24,11 @@ import { signedInHttp, type SignedInHttp } from '../setup/users.js';
 // PostgreSQL.
 
 const DELIVERIES = '/api/agent/webhook-deliveries';
+
+/** A delivery as an agent reads it: without the User who asked for an attempt. */
+const agentDetailSchema = webhookDeliveryDetailSchema.extend({
+  history: z.array(webhookDeliveryAttemptSchema.omit({ triggeredBy: true })),
+});
 
 const prisma = createTestPrismaClient();
 let app: INestApplication;
@@ -156,7 +163,7 @@ describe('reading Webhook deliveries with an Agent key', () => {
   it('shows a delivery with what the receiver answered', async () => {
     const res = await asAgent(`${DELIVERIES}/${own.id}`).expect(200);
 
-    expect(webhookDeliveryDetailSchema.parse(res.body)).toMatchObject({
+    expect(agentDetailSchema.parse(res.body)).toMatchObject({
       id: own.id,
       history: [
         { httpStatus: 500, responseBody: 'Internal error', error: 'HTTP 500' },
