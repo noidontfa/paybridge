@@ -1,7 +1,7 @@
 import {
-  actorFromRecord,
-  recordActor,
-} from '../../../common/principal/actor.js';
+  actorColumns,
+  actorFromColumns,
+} from '../../../common/principal/actor-columns.js';
 import type { PricingPlan as PricingPlanRow } from '../../../generated/prisma/client.js';
 import {
   scopeData,
@@ -36,13 +36,7 @@ function toPlan(row: PricingPlanRow): PricingPlan {
     cancelUrl: row.cancelUrl,
     expiryMinutes: row.expiryMinutes,
     status: row.status,
-    updatedBy: actorFromRecord({
-      userId: row.updatedByUserId,
-      role: row.updatedByRole,
-      name: row.updatedByName,
-      apiKeyId: row.updatedByApiKeyId,
-      apiKeyLabel: row.updatedByApiKeyLabel,
-    }),
+    updatedBy: actorFromColumns('updatedBy', row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -66,13 +60,8 @@ function termColumns(terms: PricingPlanTerms) {
 }
 
 function editorColumns(by: Actor, at: Date) {
-  const record = recordActor(by);
   return {
-    updatedByUserId: record.userId,
-    updatedByRole: record.role,
-    updatedByName: record.name,
-    updatedByApiKeyId: record.apiKeyId,
-    updatedByApiKeyLabel: record.apiKeyLabel,
+    ...actorColumns('updatedBy', by),
     updatedAt: at,
   };
 }

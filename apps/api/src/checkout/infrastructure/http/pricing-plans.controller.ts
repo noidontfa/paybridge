@@ -16,7 +16,6 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
-import { actorLabel, userBehind } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
@@ -27,6 +26,7 @@ import {
 } from '../../application/use-cases/pricing-plans.js';
 import type { PricingPlan, Actor } from '../../domain/entities/pricing-plan.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
+import { editorView } from './editor-view.js';
 import {
   CurrentActor,
   CurrentScope,
@@ -49,14 +49,8 @@ export const planSchema = z.object({
 });
 export type PlanBody = z.output<typeof planSchema>;
 
-/** The accountable User (an Agent key's creator), and how the writer is named. */
-const editorView = (by: Actor) => {
-  const { userId, role, name } = userBehind(by);
-  return { userId, role, name, label: actorLabel(by) };
-};
-
-/** A Pricing Plan as the Console and agents read it. */
-export const pricingPlanView = (plan: PricingPlan) => ({
+/** A Pricing Plan as an agent reads it: no User who made or changed it. */
+export const agentPricingPlanView = (plan: PricingPlan) => ({
   id: plan.id,
   name: plan.name,
   description: plan.description,
@@ -68,12 +62,26 @@ export const pricingPlanView = (plan: PricingPlan) => ({
   cancelUrl: plan.cancelUrl,
   expiryMinutes: plan.expiryMinutes,
   status: plan.status,
-  updatedBy: editorView(plan.updatedBy),
   createdAt: plan.createdAt,
   updatedAt: plan.updatedAt,
 });
 
-/** A Pricing Plan with the Pricing Tables that show it. */
+/** A Pricing Plan as the Console reads it. */
+export const pricingPlanView = (plan: PricingPlan) => ({
+  ...agentPricingPlanView(plan),
+  updatedBy: editorView(plan.updatedBy),
+});
+
+/** A Pricing Plan with the Pricing Tables that show it, for an agent. */
+export const agentPricingPlanDetailView = ({
+  plan,
+  pricingTables,
+}: PricingPlanDetail) => ({
+  ...agentPricingPlanView(plan),
+  pricingTables,
+});
+
+/** A Pricing Plan with the Pricing Tables that show it, for the Console. */
 export const pricingPlanDetailView = ({
   plan,
   pricingTables,

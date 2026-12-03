@@ -27,7 +27,7 @@ import {
 import { PUBLISHABLE_KEY_ERROR_RULES } from './publishable-key-errors.js';
 import {
   publishableKeySchema,
-  publishableKeyView,
+  agentPublishableKeyView,
   type PublishableKeyBody,
 } from './publishable-keys.controller.js';
 
@@ -57,7 +57,9 @@ export class AgentPublishableKeysController {
     @CurrentAgent() agent: AgentActor,
     @Body(new ZodValidationPipe(publishableKeySchema)) body: PublishableKeyBody,
   ) {
-    return publishableKeyView(await this.createKey.execute(scope, body, agent));
+    return agentPublishableKeyView(
+      await this.createKey.execute(scope, body, agent),
+    );
   }
 
   @Get()
@@ -65,7 +67,7 @@ export class AgentPublishableKeysController {
   @ApiOperation({ summary: "List the Organization's Test Publishable Keys" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.listKeys.execute(scope);
-    return { items: items.map(publishableKeyView) };
+    return { items: items.map(agentPublishableKeyView) };
   }
 
   @Post(':id/revoke')

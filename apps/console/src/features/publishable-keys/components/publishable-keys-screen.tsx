@@ -229,7 +229,11 @@ function publishableKeyColumns({
       header: 'Status',
       cell: ({ row }) =>
         row.original.revokedAt ? (
-          <Badge variant="outline">Revoked {when(row.original.revokedAt)}</Badge>
+          <>
+            <Badge variant="outline">Revoked {when(row.original.revokedAt)}</Badge>
+            {/* A revoked key takes no further change, so its last writer revoked it. */}
+            {row.original.updatedBy.label && <span className="block text-muted-foreground">by {row.original.updatedBy.label}</span>}
+          </>
         ) : (
           <Badge variant="secondary">Active</Badge>
         ),

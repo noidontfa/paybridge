@@ -119,3 +119,24 @@ describe.each(WRITERS)('a Publishable Key created by %s', (_who, label) => {
     expect(within(row).getByText(`by ${label}`)).toBeInTheDocument();
   });
 });
+
+describe.each(WRITERS)('a Publishable Key revoked by %s', (_who, label) => {
+  it('says who revoked it, apart from who created it', async () => {
+    const creator = { name: 'Ana', role: 'ORGANIZATION_ADMIN', label: 'Ana' };
+    store.publishableKeys.push({
+      id: 'pk-1',
+      label: 'Old site',
+      key: 'pb_pk_test_123',
+      allowedOrigins: ['http://localhost:3000'],
+      createdAt: store.now.toISOString(),
+      updatedAt: store.now.toISOString(),
+      revokedAt: store.now.toISOString(),
+      createdBy: creator,
+      updatedBy: { name: 'Jane', role: 'ORGANIZATION_ADMIN', label },
+    });
+    renderScreen(admin);
+    const row = (await screen.findByText('Old site')).closest('tr')!;
+    expect(within(row).getByText(/^Revoked/).closest('td')).toHaveTextContent(`by ${label}`);
+    expect(within(row).getByText('by Ana')).toBeInTheDocument();
+  });
+});

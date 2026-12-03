@@ -22,7 +22,7 @@ import type { OrganizationScope } from '../../../payment-core/port/organization-
 import { ManagePricingTables } from '../../application/use-cases/pricing-tables.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
 import {
-  pricingTableView,
+  agentPricingTableView,
   tableSchema,
   type TableBody,
 } from './pricing-tables.controller.js';
@@ -40,7 +40,7 @@ export class AgentPricingTablesController {
   @ApiOperation({ summary: "List the Organization's Test Pricing Tables" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.tables.list(scope);
-    return { items: items.map(pricingTableView) };
+    return { items: items.map(agentPricingTableView) };
   }
 
   @Post()
@@ -51,7 +51,7 @@ export class AgentPricingTablesController {
     @CurrentAgent() agent: AgentActor,
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
-    return pricingTableView(await this.tables.create(scope, body, agent));
+    return agentPricingTableView(await this.tables.create(scope, body, agent));
   }
 
   @Post(':id')
@@ -64,7 +64,9 @@ export class AgentPricingTablesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
-    return pricingTableView(await this.tables.update(scope, id, body, agent));
+    return agentPricingTableView(
+      await this.tables.update(scope, id, body, agent),
+    );
   }
 
   @Delete(':id')

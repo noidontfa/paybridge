@@ -91,7 +91,11 @@ export function publishableKeysHandlers(
     http.post(`${base}/internal/publishable-keys/:id/revoke`, ({ request, params }) => {
       const found = store.publishableKeys.find((k) => k.id === String(params.id));
       if (!found) return notFound(request);
-      found.revokedAt ??= store.clock().toISOString();
+      if (!found.revokedAt) {
+        found.revokedAt = store.clock().toISOString();
+        found.updatedAt = found.revokedAt;
+        found.updatedBy = writer;
+      }
       return HttpResponse.json({ revoked: true });
     }),
   ];

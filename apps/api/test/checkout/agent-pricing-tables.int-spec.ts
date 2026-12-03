@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import {
@@ -139,6 +140,9 @@ async function consoleTables(mode: 'test' | 'live') {
   return res.body.items as unknown[];
 }
 
+/** A Pricing Table as an agent reads it: without the User who changed it. */
+const agentTableSchema = pricingTableSchema.omit({ updatedBy: true });
+
 const writtenByAgent = () => ({
   userId: admin.user.id,
   role: 'ORGANIZATION_ADMIN',
@@ -171,12 +175,17 @@ describe('creating a Pricing Table with an Agent key', () => {
 
     const res = await asAgent.post(TABLES, body).expect(201);
 
-    expect(res.body).toMatchObject({ ...body, updatedBy: writtenByAgent() });
-    pricingTableSchema.parse(res.body);
+    expect(res.body).toMatchObject(body);
+    agentTableSchema.parse(res.body);
     const listed = await asAgent.get(TABLES).expect(200);
     expect(listed.body.items).toEqual([res.body]);
-    pricingTableListSchema.parse(listed.body);
-    expect(await inConsole(res.body.id)).toEqual(res.body);
+    pricingTableListSchema
+      .extend({ items: z.array(agentTableSchema) })
+      .parse(listed.body);
+    expect(await inConsole(res.body.id)).toEqual({
+      ...res.body,
+      updatedBy: writtenByAgent(),
+    });
     expect(await auditColumns(res.body.id)).toEqual(recordedForAgent());
   });
 
@@ -253,13 +262,12 @@ describe('updating a Pricing Table with an Agent key', () => {
 
     const res = await asAgent.post(`${TABLES}/${id}`, edited).expect(200);
 
-    expect(res.body).toMatchObject({
-      id,
-      ...edited,
+    expect(res.body).toMatchObject({ id, ...edited });
+    agentTableSchema.parse(res.body);
+    expect(await inConsole(id)).toEqual({
+      ...res.body,
       updatedBy: writtenByAgent(),
     });
-    pricingTableSchema.parse(res.body);
-    expect(await inConsole(id)).toEqual(res.body);
     expect(await auditColumns(id)).toEqual(recordedForAgent());
     const shown = await onThePage(key, id);
     expect(shown.status).toBe(200);

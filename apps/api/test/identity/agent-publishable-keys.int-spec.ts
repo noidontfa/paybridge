@@ -114,13 +114,13 @@ describe('creating a Publishable Key with an Agent key', () => {
       label: 'My machine',
       allowedOrigins,
       revokedAt: null,
-      createdBy: writtenByAgent(),
-      updatedBy: writtenByAgent(),
     });
     expect(res.body.key).toMatch(/^pb_pk_test_/);
     const listed = await asAgent.get(KEYS).expect(200);
     expect(listed.body.items).toEqual([res.body]);
-    expect(await consoleKeys()).toEqual([res.body]);
+    expect(await consoleKeys()).toEqual([
+      { ...res.body, createdBy: writtenByAgent(), updatedBy: writtenByAgent() },
+    ]);
     expect(await consoleKeys('live')).toEqual([]);
     expect(await auditColumns(res.body.id)).toMatchObject({
       createdByApiKeyId: agentKey.id,
@@ -160,7 +160,8 @@ describe('revoking a Publishable Key with an Agent key', () => {
 
     expect(res.body).toEqual({ revoked: true });
     const listed = await asAgent.get(KEYS).expect(200);
-    expect(listed.body.items).toMatchObject([
+    expect(listed.body.items).toMatchObject([{ id }]);
+    expect(await consoleKeys()).toMatchObject([
       { id, updatedBy: writtenByAgent() },
     ]);
     expect(listed.body.items[0].revokedAt).not.toBeNull();

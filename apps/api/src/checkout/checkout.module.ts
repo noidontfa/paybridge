@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { resolveCheckoutAppUrl, type Env } from '../config/env.schema.js';
 import { IdentityModule } from '../identity/port/index.js';
 import { CopyToLive } from './application/use-cases/copy-to-live.js';
+import {
+  ListPricingPlans,
+  ListPricingTables,
+} from './application/use-cases/list-pricing.js';
 import { ManagePricingPlans } from './application/use-cases/pricing-plans.js';
 import { LiveGateways } from './domain/services/live-gateways.js';
 import { CoreLiveGateways } from './infrastructure/references/core-live-gateways.js';
@@ -72,8 +76,10 @@ import { CheckoutPricingTablesController } from './infrastructure/http/checkout-
     ManagePricingTables,
     CopyToLive,
     ShowPricingTable,
+    ListPricingPlans,
+    ListPricingTables,
     ...checkoutPaymentsProviders,
   ],
-  exports: [ManagePricingPlans, ManagePricingTables, ShowPricingTable],
+  exports: [ListPricingPlans, ListPricingTables, ShowPricingTable],
 })
 export class CheckoutModule {}

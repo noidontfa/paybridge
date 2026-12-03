@@ -231,37 +231,60 @@ describe('the MCP tools and the agent routes', () => {
     );
   });
 
+  // The tools state the API's choices for themselves (the MCP server is a
+  // separate program), so every list of choices a tool offers is held to the
+  // API's here. One that is added to a tool and not below fails too.
   it('offer the same choices', async () => {
-    const tools = await toolsByName();
-    const choices = (name: string, field: string) => {
-      const property = tools.get(name)!.inputSchema.properties![field] as {
-        enum?: string[];
-        items?: { enum: string[] };
-      };
-      return [...(property.enum ?? property.items!.enum)].sort();
+    const tables = {
+      theme: PRICING_TABLE_THEMES,
+      language: PRICING_TABLE_LANGUAGES,
     };
-    const sorted = (values: readonly string[]) => [...values].sort();
+    const payments = paymentsListQuerySchema.in.shape;
+    const reviews = reviewsListQuerySchema.in.shape;
+    const deliveries = deliveriesListQuerySchema.in.shape;
+    const api: Record<string, readonly string[]> = {
+      'create_test_pricing_table.theme': tables.theme,
+      'create_test_pricing_table.language': tables.language,
+      'update_test_pricing_table.theme': tables.theme,
+      'update_test_pricing_table.language': tables.language,
+      'create_test_webhook_endpoint.eventKinds': PAYMENT_EVENT_KINDS,
+      'list_test_payments.status': PAYMENT_STATUSES,
+      'list_test_payments.sort': choicesOf(payments.sort),
+      'list_test_payments.order': choicesOf(payments.order),
+      'list_test_reviews.reason': REVIEW_REASONS,
+      'list_test_reviews.state': choicesOf(reviews.state),
+      'list_test_reviews.order': choicesOf(reviews.order),
+      'list_test_webhook_deliveries.status': choicesOf(deliveries.status),
+      'list_test_webhook_deliveries.kind': DELIVERY_KINDS,
+    };
 
-    expect(choices('create_test_webhook_endpoint', 'eventKinds')).toEqual(
-      sorted(PAYMENT_EVENT_KINDS),
-    );
-    expect(choices('list_test_webhook_deliveries', 'kind')).toEqual(
-      sorted(DELIVERY_KINDS),
-    );
-    expect(choices('list_test_payments', 'status')).toEqual(
-      sorted(PAYMENT_STATUSES),
-    );
-    expect(choices('list_test_reviews', 'reason')).toEqual(
-      sorted(REVIEW_REASONS),
-    );
-    expect(choices('create_test_pricing_table', 'theme')).toEqual(
-      sorted(PRICING_TABLE_THEMES),
-    );
-    expect(choices('create_test_pricing_table', 'language')).toEqual(
-      sorted(PRICING_TABLE_LANGUAGES),
+    const offered: Record<string, string[]> = {};
+    for (const [name, tool] of await toolsByName()) {
+      for (const [field, schema] of Object.entries(
+        tool.inputSchema.properties ?? {},
+      )) {
+        const property = schema as {
+          enum?: string[];
+          items?: { enum?: string[] };
+        };
+        const values = property.enum ?? property.items?.enum;
+        if (values) offered[`${name}.${field}`] = [...values].sort();
+      }
+    }
+
+    expect(offered).toEqual(
+      Object.fromEntries(
+        Object.entries(api).map(([key, values]) => [key, [...values].sort()]),
+      ),
     );
   });
 });
+
+/** The choices of an optional list filter, read from the API's query schema. */
+function choicesOf(param: unknown): string[] {
+  const { out } = param as { out: z.ZodOptional<z.ZodEnum> };
+  return out.unwrap().options.map(String);
+}
 
 /** Calls a tool that is expected to succeed and returns what the API answered. */
 async function ok<T = Record<string, unknown>>(
@@ -342,10 +365,14 @@ describe('an agent setting up a shop through the MCP server', () => {
         {
           amount: '300000',
           description: 'Everything',
-          updatedBy: { label: by },
         },
       ],
     });
+    const inConsole = await admin
+      .get('/internal/pricing-plans')
+      .set('X-Mode', 'test')
+      .expect(200);
+    expect(inConsole.body.items[0].updatedBy.label).toBe(by);
     await ok('update_test_pricing_table', {
       pricingTableId: table.id,
       name: 'Home page',

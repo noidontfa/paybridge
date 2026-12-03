@@ -54,7 +54,8 @@ const writerView = (writer: Actor | null) => {
   };
 };
 
-export const publishableKeyView = (key: PublishableKey) => ({
+/** A Publishable Key as an agent reads it: no User who made or changed it. */
+export const agentPublishableKeyView = (key: PublishableKey) => ({
   id: key.id,
   label: key.label,
   key: key.key,
@@ -62,6 +63,11 @@ export const publishableKeyView = (key: PublishableKey) => ({
   createdAt: key.createdAt,
   updatedAt: key.updatedAt,
   revokedAt: key.revokedAt,
+});
+
+/** A Publishable Key as the Console reads it. */
+export const publishableKeyView = (key: PublishableKey) => ({
+  ...agentPublishableKeyView(key),
   createdBy: writerView(key.createdBy),
   updatedBy: writerView(key.updatedBy),
 });

@@ -20,13 +20,12 @@ import {
   CurrentAgent,
 } from '../../../identity/port/index.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
-import { ReadWebhookDeliveries } from '../../application/use-cases/webhook-deliveries.js';
+import { ListWebhookEndpointsWithHealth } from '../../application/use-cases/webhook-endpoint-health.js';
 import { ManageWebhookEndpoints } from '../../application/use-cases/webhook-endpoints.js';
 import { WEBHOOK_ERROR_RULES } from './webhook-errors.js';
 import {
-  webhookEndpointList,
+  agentWebhookEndpointView,
   webhookEndpointSchema,
-  webhookEndpointView,
   type WebhookEndpointBody,
 } from './webhook-endpoints.controller.js';
 
@@ -41,8 +40,8 @@ export class AgentWebhookEndpointsController {
   constructor(
     @Inject(ManageWebhookEndpoints)
     private readonly endpoints: ManageWebhookEndpoints,
-    @Inject(ReadWebhookDeliveries)
-    private readonly deliveries: ReadWebhookDeliveries,
+    @Inject(ListWebhookEndpointsWithHealth)
+    private readonly withHealth: ListWebhookEndpointsWithHealth,
   ) {}
 
   @Post()
@@ -62,7 +61,7 @@ export class AgentWebhookEndpointsController {
       body,
       agent,
     );
-    return { ...webhookEndpointView(endpoint), secret };
+    return { ...agentWebhookEndpointView(endpoint), secret };
   }
 
   @Get()
@@ -71,8 +70,14 @@ export class AgentWebhookEndpointsController {
     summary:
       "List the Organization's Test Webhook Endpoints (never the secret), each marked failing when its latest attempts all failed",
   })
-  list(@CurrentScope() scope: OrganizationScope) {
-    return webhookEndpointList(scope, this.endpoints, this.deliveries);
+  async list(@CurrentScope() scope: OrganizationScope) {
+    const items = await this.withHealth.execute(scope);
+    return {
+      items: items.map(({ endpoint, failing }) => ({
+        ...agentWebhookEndpointView(endpoint),
+        failing,
+      })),
+    };
   }
 
   @Delete(':id')

@@ -22,8 +22,8 @@ import { ManagePricingPlans } from '../../application/use-cases/pricing-plans.js
 import { MapCheckoutErrors } from './checkout-errors.js';
 import {
   planSchema,
-  pricingPlanDetailView,
-  pricingPlanView,
+  agentPricingPlanDetailView,
+  agentPricingPlanView,
   type PlanBody,
 } from './pricing-plans.controller.js';
 
@@ -40,7 +40,7 @@ export class AgentPricingPlansController {
   @ApiOperation({ summary: "List the Organization's Test Pricing Plans" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.plans.list(scope);
-    return { items: items.map(pricingPlanView) };
+    return { items: items.map(agentPricingPlanView) };
   }
 
   @Post()
@@ -51,7 +51,7 @@ export class AgentPricingPlansController {
     @CurrentAgent() agent: AgentActor,
     @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
   ) {
-    return pricingPlanView(await this.plans.create(scope, body, agent));
+    return agentPricingPlanView(await this.plans.create(scope, body, agent));
   }
 
   @Post(':id')
@@ -67,7 +67,9 @@ export class AgentPricingPlansController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
   ) {
-    return pricingPlanView(await this.plans.update(scope, id, body, agent));
+    return agentPricingPlanView(
+      await this.plans.update(scope, id, body, agent),
+    );
   }
 
   @Post(':id/archive')
@@ -82,6 +84,8 @@ export class AgentPricingPlansController {
     @CurrentAgent() agent: AgentActor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return pricingPlanDetailView(await this.plans.archive(scope, id, agent));
+    return agentPricingPlanDetailView(
+      await this.plans.archive(scope, id, agent),
+    );
   }
 }
