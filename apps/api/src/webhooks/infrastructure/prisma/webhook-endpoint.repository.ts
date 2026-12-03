@@ -1,3 +1,7 @@
+import {
+  actorColumns,
+  actorFromColumns,
+} from '../../../common/principal/actor-columns.js';
 import { roleOf } from '../../../common/principal/actor.js';
 import type { WebhookEndpoint as Row } from '../../../generated/prisma/client.js';
 import {
@@ -6,7 +10,6 @@ import {
 } from '../../../payment-core/port/organization-scope.js';
 import type { PaymentEventKind } from '../../domain/entities/event-kinds.js';
 import type {
-  Actor,
   NewWebhookEndpoint,
   SecretRoll,
   SecretRollRecord,
@@ -37,21 +40,11 @@ function toEndpoint(row: Row): WebhookEndpoint {
             expiresAt: row.previousSecretExpiresAt,
           }
         : null,
-    updatedBy: {
-      userId: row.updatedByUserId,
-      role: roleOf(row.updatedByRole),
-      name: row.updatedByName,
-    },
+    updatedBy: actorFromColumns('updatedBy', row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
-
-const writer = (actor: Actor) => ({
-  updatedByUserId: actor.userId,
-  updatedByRole: actor.role,
-  updatedByName: actor.name,
-});
 
 /** Webhook Endpoints in `wh_endpoints`. Deleted rows stay, invisible. */
 export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
@@ -72,7 +65,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
         secretCiphertext: endpoint.secretCiphertext,
         secretKeyId: endpoint.secretKeyId,
         secretPrefix: endpoint.secretPrefix,
-        ...writer(endpoint.updatedBy),
+        ...actorColumns('updatedBy', endpoint.updatedBy),
       },
     });
     return toEndpoint(row);
@@ -107,7 +100,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
         url: changes.url,
         eventKinds: changes.eventKinds && [...changes.eventKinds],
         status: changes.status,
-        ...writer(changes.updatedBy),
+        ...actorColumns('updatedBy', changes.updatedBy),
       },
     });
     return count === 0 ? null : this.findById(scope, id);
@@ -121,7 +114,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
   ): Promise<boolean> {
     const { count } = await this.ctx.db.webhookEndpoint.updateMany({
       where: { id, ...scopeData(scope), deletedAt: null },
-      data: { deletedAt: at, ...writer(changes.updatedBy) },
+      data: { deletedAt: at, ...actorColumns('updatedBy', changes.updatedBy) },
     });
     return count > 0;
   }
@@ -141,7 +134,7 @@ export class PrismaWebhookEndpointRepository extends WebhookEndpointRepository {
         previousSecretCiphertext: roll.previousSecret?.ciphertext ?? null,
         previousSecretKeyId: roll.previousSecret?.keyId ?? null,
         previousSecretExpiresAt: roll.previousSecret?.expiresAt ?? null,
-        ...writer(roll.rolledBy),
+        ...actorColumns('updatedBy', roll.rolledBy),
       },
     });
     if (count === 0) return null;

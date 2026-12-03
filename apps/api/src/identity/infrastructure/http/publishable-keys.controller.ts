@@ -16,12 +16,12 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
+import { MapErrors } from '../../../common/http/map-errors.js';
 import {
-  errorRule,
-  MapErrors,
-  type ErrorRule,
-} from '../../../common/http/map-errors.js';
-import { actorLabel, type Actor } from '../../../common/principal/actor.js';
+  actorLabel,
+  userBehind,
+  type Actor,
+} from '../../../common/principal/actor.js';
 import type { OrganizationScope } from '../../../common/organization-scope.js';
 import { callerOf } from '../../../common/principal/caller.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
@@ -32,31 +32,30 @@ import {
   RevokePublishableKey,
   SetPublishableKeyOrigins,
 } from '../../application/use-cases/publishable-keys.js';
-import {
-  InvalidAllowedOriginsError,
-  InvalidPublishableKeyLabelError,
-  PublishableKeyNotFoundError,
-  PublishableKeyRevokedError,
-  type PublishableKey,
-} from '../../domain/entities/publishable-key.js';
+import type { PublishableKey } from '../../domain/entities/publishable-key.js';
+import { PUBLISHABLE_KEY_ERROR_RULES } from './publishable-key-errors.js';
 
 const origins = z.array(z.string().max(1000)).max(100);
-const createSchema = z.object({
+export const publishableKeySchema = z.object({
   label: z.string().max(1000),
   allowedOrigins: origins,
 });
-type CreateBody = z.output<typeof createSchema>;
+export type PublishableKeyBody = z.output<typeof publishableKeySchema>;
 const originsSchema = z.object({ allowedOrigins: origins });
 type OriginsBody = z.output<typeof originsSchema>;
 
 /** How the Console names a writer; a Super Admin acts for the platform. */
-const writerView = (writer: Actor | null) => ({
-  name: writer?.name || null,
-  role: writer?.role ?? null,
-  label: writer ? (actorLabel(writer) ?? (writer.name || null)) : null,
-});
+const writerView = (writer: Actor | null) => {
+  const user = writer && userBehind(writer);
+  return {
+    name: user?.name || null,
+    role: user?.role ?? null,
+    label: writer ? (actorLabel(writer) ?? (user?.name || null)) : null,
+  };
+};
 
-const view = (key: PublishableKey) => ({
+/** A Publishable Key as an agent reads it: no User who made or changed it. */
+export const agentPublishableKeyView = (key: PublishableKey) => ({
   id: key.id,
   label: key.label,
   key: key.key,
@@ -64,6 +63,11 @@ const view = (key: PublishableKey) => ({
   createdAt: key.createdAt,
   updatedAt: key.updatedAt,
   revokedAt: key.revokedAt,
+});
+
+/** A Publishable Key as the Console reads it. */
+export const publishableKeyView = (key: PublishableKey) => ({
+  ...agentPublishableKeyView(key),
   createdBy: writerView(key.createdBy),
   updatedBy: writerView(key.updatedBy),
 });
@@ -75,30 +79,6 @@ const scopeOf = (request: Record<string, unknown>): OrganizationScope =>
 /** The signed-in writer; a sensitive write has re-read their name. */
 const writerOf = (request: Record<string, unknown>): Actor =>
   callerOf(request).actor;
-
-/** How Publishable Key errors are answered. */
-const PUBLISHABLE_KEY_ERROR_RULES: readonly ErrorRule[] = [
-  errorRule({
-    error: InvalidPublishableKeyLabelError,
-    status: HttpStatus.BAD_REQUEST,
-    code: 'INVALID_PUBLISHABLE_KEY_LABEL',
-  }),
-  errorRule({
-    error: InvalidAllowedOriginsError,
-    status: HttpStatus.BAD_REQUEST,
-    code: 'INVALID_ALLOWED_ORIGINS',
-  }),
-  errorRule({
-    error: PublishableKeyNotFoundError,
-    status: HttpStatus.NOT_FOUND,
-    code: 'PUBLISHABLE_KEY_NOT_FOUND',
-  }),
-  errorRule({
-    error: PublishableKeyRevokedError,
-    status: HttpStatus.CONFLICT,
-    code: 'PUBLISHABLE_KEY_REVOKED',
-  }),
-];
 
 /**
  * Publishable Key management (ADR 0009). Creating, editing and revoking are
@@ -126,10 +106,13 @@ export class PublishableKeysController {
   })
   async create(
     @Req() request: Record<string, unknown>,
-    @Body(new ZodValidationPipe(createSchema)) body: CreateBody,
+    @Body(new ZodValidationPipe(publishableKeySchema))
+    body: PublishableKeyBody,
   ) {
     const scope = scopeOf(request);
-    return view(await this.createKey.execute(scope, body, writerOf(request)));
+    return publishableKeyView(
+      await this.createKey.execute(scope, body, writerOf(request)),
+    );
   }
 
   @Get()
@@ -137,7 +120,7 @@ export class PublishableKeysController {
   @ApiOperation({ summary: "List the Organization's Publishable Keys" })
   async list(@Req() request: Record<string, unknown>) {
     const items = await this.listKeys.execute(scopeOf(request));
-    return { items: items.map(view) };
+    return { items: items.map(publishableKeyView) };
   }
 
   @Post(':id/allowed-origins')
@@ -150,7 +133,7 @@ export class PublishableKeysController {
     @Body(new ZodValidationPipe(originsSchema)) body: OriginsBody,
   ) {
     const scope = scopeOf(request);
-    return view(
+    return publishableKeyView(
       await this.setOrigins.execute(
         scope,
         id,

@@ -27,6 +27,24 @@ test.describe('Docs as an Admin', () => {
     await expect(page.locator('pre[aria-label="Create a Payment (curl)"]')).toContainText('"upstreamReference"');
   });
 
+  test('the AI agents guide shows how to set up the MCP server and connect an agent', async ({ page }) => {
+    await page.goto('/docs');
+    const toc = page.getByRole('navigation', { name: 'Docs contents' });
+    await toc.getByRole('link', { name: 'AI agents (MCP)' }).click();
+    await expect(page).toHaveURL(/\/docs\/ai-agents$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'AI agents (MCP)' })).toBeVisible();
+    for (const name of ['Connect an agent', 'Run the MCP server', 'What the agent can do', 'If it does not work']) {
+      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    }
+    await expect(page.locator('pre[aria-label="MCP configuration"]')).toContainText('http://mcp.test:9997/mcp');
+    await expect(page.locator('pre[aria-label="Claude Code command"]')).toContainText('--transport http');
+    const images = page.locator('article img');
+    await expect(images).toHaveCount(2);
+    await expect
+      .poll(() => images.evaluateAll((imgs) => (imgs as HTMLImageElement[]).filter((img) => !img.complete || img.naturalWidth === 0).length))
+      .toBe(0);
+  });
+
   test('every image on the overview loads', async ({ page }) => {
     await page.goto('/docs');
     const images = page.locator('article img');

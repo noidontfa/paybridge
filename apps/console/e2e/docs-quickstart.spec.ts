@@ -24,6 +24,32 @@ test('the Quickstart opens from the table of contents with every step and image'
   expect(broken).toEqual([]);
 });
 
+test('the Quickstart shows how to create an Agent key and connect an agent with it', async ({ page }) => {
+  await page.goto('/docs/quickstart');
+  const article = page.locator('article');
+  await expect(article.getByRole('heading', { level: 2, name: 'Let an AI agent set it up' })).toBeVisible();
+  await expect(article.getByRole('heading', { level: 3, name: 'Create an Agent key' })).toBeVisible();
+  await expect(article.getByRole('heading', { level: 3, name: 'Connect your agent' })).toBeVisible();
+  const config = JSON.parse(await article.locator('pre[aria-label="MCP configuration"]').innerText());
+  expect(config.mcpServers.paybridge).toEqual({
+    url: 'http://mcp.test:9997/mcp',
+    headers: { Authorization: 'Bearer pb_test_YOUR_AGENT_KEY' },
+  });
+  await expect(article.getByRole('link', { name: 'Set up the MCP server' })).toHaveAttribute('href', '/docs/ai-agents');
+  await expect(article.locator('pre[aria-label="List Pricing Plans with the Agent key (curl)"]')).toContainText(
+    'http://api.test:9999/api/agent/pricing-plans',
+  );
+  await expect(article.getByRole('heading', { level: 3, name: 'Let it check what is set up' })).toBeVisible();
+  await expect(article.locator('pre[aria-label="Read the setup status with the Agent key (curl)"]')).toContainText(
+    'http://api.test:9999/api/agent/setup-status',
+  );
+  await expect(article.getByRole('heading', { level: 3, name: 'Let it build the checkout' })).toBeVisible();
+  await expect(article.locator('pre[aria-label="Get the Test snippet with the Agent key (curl)"]')).toContainText(
+    'http://api.test:9999/api/agent/pricing-tables/$PRICING_TABLE_ID/snippet',
+  );
+  await expect(article.getByRole('heading', { level: 3, name: 'Let it check the test Payment' })).toBeVisible();
+});
+
 test('the snippet in the Quickstart is what the Pricing Table screen generates', async ({ page }) => {
   await page.goto('/docs/quickstart');
   const docsSnippet = (await page.getByLabel('snippet', { exact: true }).first().innerText()).trim();

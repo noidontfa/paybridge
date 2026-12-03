@@ -2,7 +2,7 @@ import type {
   OrganizationScope,
   ReadScope,
 } from '../../../common/organization-scope.js';
-import type { ApiKey, NewApiKey } from '../entities/api-key.js';
+import type { ApiKey, ApiKeyCounts, NewApiKey } from '../entities/api-key.js';
 
 /**
  * Persistence port for API Keys. Every method takes the Organization scope
@@ -21,6 +21,14 @@ export abstract class ApiKeyRepository {
   ): Promise<ApiKey | null>;
   /** The Organization's keys in the scope's Mode, newest first. */
   abstract list(scope: OrganizationScope): Promise<ApiKey[]>;
+  /**
+   * Keys neither revoked nor expired at `at`, in both Modes, counted by kind
+   * for each Organization of the scope that has any (the platform's view).
+   */
+  abstract countWorkingByKind(
+    scope: ReadScope,
+    at: Date,
+  ): Promise<ReadonlyMap<string, ApiKeyCounts>>;
   /** Revokes a key of the scope; false when it has no such key. */
   abstract revoke(
     scope: OrganizationScope,

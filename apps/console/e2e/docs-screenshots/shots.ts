@@ -35,6 +35,11 @@ export function shotFile(shot: Pick<Shot, 'name'>): string {
   return `${shot.name}.png`;
 }
 
+async function openAgentKeyForm(page: Page) {
+  await page.getByRole('button', { name: 'Create Agent key' }).click();
+  await page.getByRole('form', { name: 'Create Agent key' }).getByLabel('Agent key label').fill('Cursor on my laptop');
+}
+
 export const SHOTS: readonly Shot[] = [
   // Docs overview: the Console's own landing screen.
   {
@@ -96,6 +101,20 @@ export const SHOTS: readonly Shot[] = [
       await page.getByText('http://localhost:5175/webhooks').first().waitFor();
     },
   },
+  // AI agents (MCP) guide.
+  { name: 'mcp-create-agent-key', route: '/settings/api-keys', mode: 'test', setup: (page) => openAgentKeyForm(page) },
+  {
+    name: 'mcp-agent-key-config',
+    route: '/settings/api-keys',
+    mode: 'test',
+    setup: async (page) => {
+      await openAgentKeyForm(page);
+      const form = page.getByRole('form', { name: 'Create Agent key' });
+      await form.getByRole('button', { name: 'Create Agent key' }).click();
+      await page.getByRole('status', { name: 'New API Key' }).waitFor();
+    },
+    locator: (page) => page.getByRole('status', { name: 'New API Key' }),
+  },
   // Go-live guide (ticket 08).
   { name: 'go-live-gateway-connections', route: '/settings/gateway-connections' },
   {
@@ -103,7 +122,7 @@ export const SHOTS: readonly Shot[] = [
     route: '/settings/api-keys',
     setup: async (page) => {
       await page.getByLabel('Label').fill('Production server');
-      await page.getByRole('button', { name: /create/i }).click();
+      await page.getByRole('button', { name: 'Create API Key' }).click();
       await page.getByRole('status', { name: 'New API Key' }).waitFor();
     },
   },

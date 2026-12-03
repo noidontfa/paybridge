@@ -1,8 +1,19 @@
+import { agentListPlansSample, agentSetupStatusSample, agentSnippetSample } from '@/features/docs/utils/api-guide';
+import { mcpConfig } from '@/features/api-keys/utils/mcp-config';
 import { buildSnippet } from '@/features/pricing-tables/utils/checkout-snippet';
 
 In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.
 
 Nothing here needs gateway credentials, and no money moves.
+
+If you work with an AI coding agent such as Claude Code or Cursor, it can do part of the setup with its own credential. [Connect it to the PayBridge MCP server](/docs/ai-agents) with an Agent key, then give it this prompt:
+
+<Snippet
+  label="Setup prompt"
+  code={'Use the PayBridge MCP to set up\nEmbedded Checkout in this project,\nin Test Mode. Before creating the\nWebhook Endpoint, ask me for my\nwebhook URL.'}
+/>
+
+See **Let an AI agent set it up** near the end of this page for what the agent can do.
 
 <Callout type="note">
 The fastest way to see the whole flow is the sample shop, a small host page that the repository ships in `apps/sample-shop`. After `pnpm docker:up`, `pnpm db:seed` and `pnpm dev`, open `http://localhost:5175`. The seed has already created its Test Publishable Key, Pricing Table and Webhook Endpoint. Its [README](https://github.com/noidontfa/paybridge/blob/main/apps/sample-shop/README.md) explains the code. The steps below build the same pieces in the Console for your own page, and the pictures of the shop and of the Test Gateway page come from one real run of it.
@@ -117,6 +128,89 @@ Pay again, then open **Webhook deliveries** (`/webhooks/deliveries`). Each Webho
 Your server verifies the `paybridge-signature` header before it trusts a Webhook: it is `t=<unix seconds>,v1=<hex>`, where the hex is an HMAC-SHA256 of `<t>.<raw body>` with the signing secret, and the timestamp must be within five minutes. Every payload carries its Mode. Webhooks may arrive more than once and in any order, so record each event id and ignore repeats. The sample shop's result page shows both Webhooks of a Payment, `payment.created` and `payment.succeeded`, each verified, and unlocks the plan only on the verified `payment.succeeded`:
 
 <Screenshot src="/docs/sample-shop-result.png" alt="The sample shop's result page showing the Payment SUCCEEDED, two verified Webhooks and the plan unlocked" caption="The sample shop's result page after paying. Its source is in apps/sample-shop." />
+</Step>
+
+## Let an AI agent set it up
+
+This part is optional. An AI coding agent can work in your Test Mode with an **Agent key**, a kind of API Key, so you never give it your own login. The key cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings.
+
+With the key an agent can do most of this Quickstart for you, in Test Mode:
+
+| What | What the agent can do |
+| --- | --- |
+| The setup checklist | read what is set up, what is missing and the status of the Test Gateway Connection |
+| Pricing Plans | list, create, update, archive |
+| Pricing Tables | list, create, update, delete |
+| Publishable Keys | list, create, revoke |
+| The checkout snippet | read it for a Pricing Table and a Publishable Key |
+| Webhook Endpoints | list, create, delete |
+| Payments, Reviews and Webhook deliveries | read only |
+
+Some steps stay with a person. Connecting a PaymentGateway, going live and resolving a Review are done in the Console, and you pay the test Payment yourself in the browser. The Test Gateway is already connected in Test Mode, so you need to connect nothing first.
+
+<Step title="Create an Agent key">
+Switch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. The form lists the key's Permissions, which PayBridge fixes. Enter a label that says which agent will use it, such as `Cursor on my laptop`, and choose **Create Agent key**. The key starts with `pb_test_` and is shown only once, so copy it now. It stops working 90 days after you create it, or as soon as you revoke it.
+</Step>
+
+<Step title="Connect your agent">
+Your agent reaches PayBridge through the PayBridge MCP server. PayBridge runs it as a service, so you install and build nothing: you give your agent its address and your Agent key. For Cursor, add this to the file `~/.cursor/mcp.json`, with your key in place of `pb_test_YOUR_AGENT_KEY`. The Console shows this configuration with the key filled in when you create it.
+
+<Snippet code={mcpConfig('pb_test_YOUR_AGENT_KEY')} label="MCP configuration" />
+
+Reload the agent's MCP servers, then ask it to "check the PayBridge setup". It has one tool for each thing the key can do, such as `get_test_setup_status` and `create_test_pricing_plan`, and every one acts in Test Mode. For Claude Code, for running the server yourself and for what to do when it does not connect, see [Set up the MCP server](/docs/ai-agents).
+
+<Callout type="warning">
+An Agent key is a secret, and so is a configuration that holds it. Keep both out of your repository and your web page. Revoke the key under API Keys when the agent no longer needs it.
+</Callout>
+
+An agent without MCP can call the same operations itself: they are the routes under `/api/agent`, with the key sent as `Authorization: Bearer pb_test_...`. With the key in an environment variable named `PAYBRIDGE_AGENT_KEY`, this request lists your Test Pricing Plans, so it also checks the key and the API address:
+
+<Snippet code={agentListPlansSample()} label="List Pricing Plans with the Agent key (curl)" />
+
+A request under `/api/agent` for something the key cannot do is refused with a message that says so.
+</Step>
+
+<Step title="Let it check what is set up">
+The agent can ask what your Test Mode already has and what is missing, with the tool `get_test_setup_status`. The request behind it is:
+
+<Snippet code={agentSetupStatusSample()} label="Read the setup status with the Agent key (curl)" />
+
+| In the answer | What it says |
+| --- | --- |
+| `testGateway.status` | `ENABLED`, `DISABLED` or `NOT_CONNECTED`. Nothing else about any Gateway Connection is returned. |
+| `steps` | The Test Gateway Connection, a Pricing Plan, a Pricing Table, a Publishable Key and a Webhook Endpoint, each `done` or not, with the `nextAction`. |
+| `next` | The first step that is not done and what to do about it. When all are done, it says to get the snippet and pay a test Payment. |
+| `needsPersonInConsole` | On a step and on `next`: `true` means the agent cannot do it and tells you to do it in the Console. |
+| `onlyInConsole` | What always needs a person in the Console: Gateway Connections, going Live, API Keys and resolving a Review. |
+
+Only what still works counts: an archived Pricing Plan, a revoked Publishable Key and a disabled or deleted Webhook Endpoint do not. A Pricing Table counts when a Customer could pay for at least one of its Pricing Plans. The checklist cannot tell whether you pasted the snippet into your page.
+</Step>
+
+<Step title="Let it build the checkout">
+Ask for what you want, for example "add a 99,000 VND Pro plan to my page on `http://localhost:5175`". Through MCP the agent uses tools such as `create_test_pricing_plan`, `create_test_pricing_table` and `get_test_checkout_snippet`; these are the requests behind them. Their fields are those of the Console's forms, and Amounts are VND.
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/agent/pricing-plans` | Creates a Pricing Plan. `POST /api/agent/pricing-plans/{id}` updates it, and `POST /api/agent/pricing-plans/{id}/archive` archives it. |
+| `POST /api/agent/pricing-tables` | Creates a Pricing Table from one to three Pricing Plans (`planIds`), one of which may be recommended (`recommendedPlanId`). `POST /api/agent/pricing-tables/{id}` updates it, and `DELETE` on the same path deletes it. |
+| `POST /api/agent/publishable-keys` | Creates a Publishable Key with a `label` and `allowedOrigins`. At least one origin is needed. A Test key also works from `http://localhost` and `http://127.0.0.1` on any port. `POST /api/agent/publishable-keys/{id}/revoke` revokes it. |
+| `POST /api/agent/webhook-endpoints` | Creates a Webhook Endpoint from a `url` and `eventKinds` and returns its signing secret, only that once. `DELETE /api/agent/webhook-endpoints/{id}` deletes it. |
+
+A `GET` on `pricing-plans`, `pricing-tables`, `publishable-keys` or `webhook-endpoints` lists what is already there. An update replaces every field, so a field left out goes back to its default.
+
+Then the agent asks for the snippet to paste into your page:
+
+<Snippet code={agentSnippetSample()} label="Get the Test snippet with the Agent key (curl)" />
+
+The answer's `snippet` is the script tag of step 3, under a comment line that says it is a Test snippet. `mode` and `notice` say the same. Neither a revoked Publishable Key nor anything from Live Mode gets a snippet.
+</Step>
+
+<Step title="Let it check the test Payment">
+Open your page and pay with the Test Gateway, as in step 4. The agent can then confirm the result: `GET /api/agent/payments` and `GET /api/agent/payments/{id}` show the Payment and its attempts, `GET /api/agent/webhook-deliveries` and `GET /api/agent/webhook-deliveries/{id}` show whether your server received each Webhook, and `GET /api/agent/reviews` lists the Reviews that say which Payment needs attention. It cannot change any of them.
+</Step>
+
+<Step title="Check what the agent changed">
+What an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans**, **Checkout, Pricing Tables**, **Settings, Publishable Keys** or **Settings, Webhook Endpoints**: where the Console shows who made a change, an agent's reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key. The Publishable Keys list names who created a key, not who revoked it.
 </Step>
 
 ## Where next

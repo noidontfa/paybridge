@@ -1,6 +1,6 @@
 import type { ReadScope } from '../../../payment-core/port/organization-scope.js';
 import type { WebhookDeliveryStatus } from '../entities/webhook-delivery.js';
-import type { Actor } from '../entities/webhook-endpoint.js';
+import type { UserActor } from '../entities/webhook-endpoint.js';
 
 export interface WebhookDeliveryFilters {
   readonly endpointId?: string;
@@ -39,7 +39,7 @@ export interface WebhookDeliveryAttemptRow {
   readonly responseBody: string | null;
   readonly error: string | null;
   /** Who resent or test-sent it; null for an automatic attempt. */
-  readonly triggeredBy: Actor | null;
+  readonly triggeredBy: UserActor | null;
 }
 
 export interface WebhookDeliveryDetailRow extends WebhookDeliveryListRow {

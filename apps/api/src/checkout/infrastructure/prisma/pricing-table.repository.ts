@@ -1,4 +1,7 @@
-import { roleOf } from '../../../common/principal/actor.js';
+import {
+  actorColumns,
+  actorFromColumns,
+} from '../../../common/principal/actor-columns.js';
 import type {
   PricingTable as PricingTableRow,
   PricingTablePlan as PricingTablePlanRow,
@@ -37,11 +40,7 @@ function toTable(row: Row): PricingTable {
     theme: row.theme,
     language: row.language,
     buttonText: row.buttonText,
-    updatedBy: {
-      userId: row.updatedByUserId,
-      role: roleOf(row.updatedByRole),
-      name: row.updatedByName,
-    },
+    updatedBy: actorFromColumns('updatedBy', row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -54,9 +53,7 @@ function lookColumns(terms: PricingTableTerms, by: Actor, at: Date) {
     theme: terms.theme,
     language: terms.language,
     buttonText: terms.buttonText,
-    updatedByUserId: by.userId,
-    updatedByRole: by.role,
-    updatedByName: by.name,
+    ...actorColumns('updatedBy', by),
     updatedAt: at,
   };
 }

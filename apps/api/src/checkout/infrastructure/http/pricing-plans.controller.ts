@@ -16,7 +16,6 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
-import { actorLabel } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
@@ -27,6 +26,7 @@ import {
 } from '../../application/use-cases/pricing-plans.js';
 import type { PricingPlan, Actor } from '../../domain/entities/pricing-plan.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
+import { editorView } from './editor-view.js';
 import {
   CurrentActor,
   CurrentScope,
@@ -34,7 +34,7 @@ import {
 
 // Shapes only; the Pricing Plan rules (lengths, Amount, URLs, Payment Expiry)
 // are checked by the domain so every caller gets the same answers.
-const planSchema = z.object({
+export const planSchema = z.object({
   name: z.string(),
   description: z.string().optional(),
   features: z
@@ -47,16 +47,10 @@ const planSchema = z.object({
   cancelUrl: z.string().nullable().optional(),
   expiryMinutes: z.number().optional(),
 });
-type PlanBody = z.output<typeof planSchema>;
+export type PlanBody = z.output<typeof planSchema>;
 
-const editorView = (by: Actor) => ({
-  userId: by.userId,
-  role: by.role,
-  name: by.name,
-  label: actorLabel(by),
-});
-
-const view = (plan: PricingPlan) => ({
+/** A Pricing Plan as an agent reads it: no User who made or changed it. */
+export const agentPricingPlanView = (plan: PricingPlan) => ({
   id: plan.id,
   name: plan.name,
   description: plan.description,
@@ -68,13 +62,31 @@ const view = (plan: PricingPlan) => ({
   cancelUrl: plan.cancelUrl,
   expiryMinutes: plan.expiryMinutes,
   status: plan.status,
-  updatedBy: editorView(plan.updatedBy),
   createdAt: plan.createdAt,
   updatedAt: plan.updatedAt,
 });
 
-const detailView = ({ plan, pricingTables }: PricingPlanDetail) => ({
-  ...view(plan),
+/** A Pricing Plan as the Console reads it. */
+export const pricingPlanView = (plan: PricingPlan) => ({
+  ...agentPricingPlanView(plan),
+  updatedBy: editorView(plan.updatedBy),
+});
+
+/** A Pricing Plan with the Pricing Tables that show it, for an agent. */
+export const agentPricingPlanDetailView = ({
+  plan,
+  pricingTables,
+}: PricingPlanDetail) => ({
+  ...agentPricingPlanView(plan),
+  pricingTables,
+});
+
+/** A Pricing Plan with the Pricing Tables that show it, for the Console. */
+export const pricingPlanDetailView = ({
+  plan,
+  pricingTables,
+}: PricingPlanDetail) => ({
+  ...pricingPlanView(plan),
   pricingTables,
 });
 
@@ -97,7 +109,7 @@ export class PricingPlansController {
   @ApiOperation({ summary: "List the Organization's Pricing Plans" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.plans.list(scope);
-    return { items: items.map(view) };
+    return { items: items.map(pricingPlanView) };
   }
 
   @Get(':id')
@@ -109,7 +121,7 @@ export class PricingPlansController {
     @CurrentScope() scope: OrganizationScope,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.plans.get(scope, id));
+    return pricingPlanDetailView(await this.plans.get(scope, id));
   }
 
   @Post()
@@ -120,7 +132,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
   ) {
-    return view(await this.plans.create(scope, body, editor));
+    return pricingPlanView(await this.plans.create(scope, body, editor));
   }
 
   @Post(':id')
@@ -133,7 +145,7 @@ export class PricingPlansController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(planSchema)) body: PlanBody,
   ) {
-    return view(await this.plans.update(scope, id, body, editor));
+    return pricingPlanView(await this.plans.update(scope, id, body, editor));
   }
 
   @Post(':id/archive')
@@ -148,7 +160,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.plans.archive(scope, id, editor));
+    return pricingPlanDetailView(await this.plans.archive(scope, id, editor));
   }
 
   @Post(':id/restore')
@@ -160,7 +172,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return detailView(await this.plans.restore(scope, id, editor));
+    return pricingPlanDetailView(await this.plans.restore(scope, id, editor));
   }
 
   @Post(':id/copy-to-live')
@@ -174,7 +186,7 @@ export class PricingPlansController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return view(await this.copy.plan(scope, id, editor));
+    return pricingPlanView(await this.copy.plan(scope, id, editor));
   }
 
   @Delete(':id')

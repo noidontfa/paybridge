@@ -38,7 +38,7 @@ import { actorLabel } from '../../../common/principal/actor.js';
 import { callerOf, readScopeOf } from '../../../common/principal/caller.js';
 import { WEBHOOK_ERROR_RULES } from './webhook-errors.js';
 
-const listQuerySchema = z
+export const listQuerySchema = z
   .object({
     ...pagingShape,
     endpointId: optionalParam(z.uuid()),
@@ -60,7 +60,7 @@ const listQuerySchema = z
       },
     };
   });
-type ListQuery = z.output<typeof listQuerySchema>;
+export type ListQuery = z.output<typeof listQuerySchema>;
 
 /** The Console's `webhookDeliveryListItemSchema`. */
 export const listItemView = (row: WebhookDeliveryListRow) => ({
@@ -76,25 +76,46 @@ export const listItemView = (row: WebhookDeliveryListRow) => ({
   createdAt: row.createdAt.toISOString(),
 });
 
-/** The Console's `webhookDeliveryDetailSchema`. */
-export const detailView = (row: WebhookDeliveryDetailRow) => ({
-  ...listItemView(row),
-  eventCreatedAt: row.eventCreatedAt.toISOString(),
-  history: row.history.map((attempt) => ({
-    id: attempt.id,
-    attemptedAt: attempt.attemptedAt.toISOString(),
-    succeeded: attempt.succeeded,
-    httpStatus: attempt.httpStatus,
-    durationMs: attempt.durationMs,
-    responseBody: attempt.responseBody,
-    error: attempt.error,
-    triggeredBy: attempt.triggeredBy && {
-      name: attempt.triggeredBy.name,
-      role: attempt.triggeredBy.role,
-      label: actorLabel(attempt.triggeredBy),
-    },
-  })),
+type AttemptRow = WebhookDeliveryDetailRow['history'][number];
+
+/** One attempt as an agent reads it: not the User who asked for it. */
+const agentAttemptView = (attempt: AttemptRow) => ({
+  id: attempt.id,
+  attemptedAt: attempt.attemptedAt.toISOString(),
+  succeeded: attempt.succeeded,
+  httpStatus: attempt.httpStatus,
+  durationMs: attempt.durationMs,
+  responseBody: attempt.responseBody,
+  error: attempt.error,
 });
+
+const attemptView = (attempt: AttemptRow) => ({
+  ...agentAttemptView(attempt),
+  triggeredBy: attempt.triggeredBy && {
+    name: attempt.triggeredBy.name,
+    role: attempt.triggeredBy.role,
+    label: actorLabel(attempt.triggeredBy),
+  },
+});
+
+function deliveryView<A>(
+  row: WebhookDeliveryDetailRow,
+  attempt: (row: AttemptRow) => A,
+) {
+  return {
+    ...listItemView(row),
+    eventCreatedAt: row.eventCreatedAt.toISOString(),
+    history: row.history.map(attempt),
+  };
+}
+
+/** A delivery with its attempts, as an agent reads it. */
+export const agentDetailView = (row: WebhookDeliveryDetailRow) =>
+  deliveryView(row, agentAttemptView);
+
+/** The Console's `webhookDeliveryDetailSchema`. */
+export const detailView = (row: WebhookDeliveryDetailRow) =>
+  deliveryView(row, attemptView);
 
 /**
  * Each Payment Event delivered (or tried) to the Organization's Webhook

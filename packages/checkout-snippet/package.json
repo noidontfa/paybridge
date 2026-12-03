@@ -2,7 +2,7 @@
   "name": "@paybridge/checkout-snippet",
   "version": "0.0.0",
   "private": true,
-  "description": "The Embedded Checkout snippet contract: the script tag's data-* attribute names and the SDK path, shared by the Console (which writes the snippet) and the checkout app's SDK (which reads it)",
+  "description": "The Embedded Checkout snippet contract: the script tag's data-* attribute names, the SDK path and the script tag itself, shared by the Console and the API (which write the snippet) and the checkout app's SDK (which reads it)",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

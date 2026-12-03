@@ -9,12 +9,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { API_KEY_LABEL_MAX_LENGTH, type ApiKey, type CreatedApiKey } from '@/features/api-keys/api';
+import { AgentKeysSection } from '@/features/api-keys/components/agent-keys-section';
+import { AgentMcpConfig } from '@/features/api-keys/components/agent-mcp-config';
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '@/features/api-keys/hooks/queries';
+import { apiKeyStatus } from '@/features/api-keys/utils/api-key-status';
 import { useCan } from '@/features/auth/hooks/use-operator';
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
 
-/** API Keys of the current Organization: create (shown once), list, revoke. */
+/** API Keys of the current Organization and Mode: create (shown once), list, revoke. */
 export function ApiKeysScreen() {
   const canManage = useCan('api-keys:manage');
   const { data, error, isPending, refetch } = useApiKeys();
@@ -34,7 +37,7 @@ export function ApiKeysScreen() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!label.trim()) return;
-    const result = await create.mutateAsync(label.trim());
+    const result = await create.mutateAsync({ label: label.trim(), kind: 'PAYMENTS' });
     setCreated(result);
     setLabel('');
   }
@@ -62,6 +65,8 @@ export function ApiKeysScreen() {
         )}
       </form>
 
+      <AgentKeysSection onCreated={setCreated} />
+
       {created && (
         <div role="status" aria-label="New API Key" className="rounded-xl border border-primary p-4">
           <p className="mb-2 text-sm font-medium">Copy this key now. It will not be shown again.</p>
@@ -72,6 +77,7 @@ export function ApiKeysScreen() {
               Done
             </Button>
           </div>
+          {created.kind === 'AGENT' && <AgentMcpConfig agentKey={created.key} />}
         </div>
       )}
 
@@ -111,9 +117,19 @@ function apiKeyColumns(actions: (key: ApiKey) => ReactNode): DataTableColumns<Ap
       cell: ({ row }) => <span className="font-medium">{row.original.label}</span>,
     }),
     column.display({
+      id: 'kind',
+      header: 'Kind',
+      cell: ({ row }) => <Badge variant="outline">{row.original.kind === 'AGENT' ? 'Agent' : 'Payments'}</Badge>,
+    }),
+    column.display({
       id: 'prefix',
       header: 'Prefix',
       cell: ({ row }) => <span className="font-mono text-xs">{row.original.prefix}…</span>,
+    }),
+    column.display({
+      id: 'createdBy',
+      header: 'Created by',
+      cell: ({ row }) => row.original.createdBy?.label ?? <span className="text-muted-foreground">Not recorded</span>,
     }),
     column.display({
       id: 'createdAt',
@@ -131,16 +147,30 @@ function apiKeyColumns(actions: (key: ApiKey) => ReactNode): DataTableColumns<Ap
         ),
     }),
     column.display({
+      id: 'expiresAt',
+      header: 'Expires',
+      cell: ({ row }) =>
+        row.original.expiresAt ? (
+          <span className="whitespace-nowrap" title={when(row.original.expiresAt)}>
+            {new Date(row.original.expiresAt).toLocaleDateString()}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Never</span>
+        ),
+    }),
+    column.display({
       id: 'status',
       header: 'Status',
-      cell: ({ row }) =>
-        row.original.revokedAt ? (
+      cell: ({ row }) => {
+        const status = apiKeyStatus(row.original, new Date());
+        if (status === 'active') return <Badge variant="secondary">Active</Badge>;
+        if (status === 'expired') return <Badge variant="outline">Expired</Badge>;
+        return (
           <Badge variant="outline" title={`Revoked ${when(row.original.revokedAt)}`}>
             Revoked {when(row.original.revokedAt)}
           </Badge>
-        ) : (
-          <Badge variant="secondary">Active</Badge>
-        ),
+        );
+      },
     }),
     column.display({
       id: 'actions',

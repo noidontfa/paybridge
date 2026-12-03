@@ -16,7 +16,6 @@ import {
   RequirePermission,
   RequireSensitivePermission,
 } from '../../../common/principal/access-policy.js';
-import { actorLabel } from '../../../common/principal/actor.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
 import type { OrganizationScope } from '../../../payment-core/port/organization-scope.js';
@@ -29,6 +28,7 @@ import {
   type PricingTable,
 } from '../../domain/entities/pricing-table.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
+import { editorView } from './editor-view.js';
 import {
   CurrentActor,
   CurrentScope,
@@ -36,7 +36,7 @@ import {
 
 // Shapes only; the Pricing Table rules (plan count, recommended plan, colour,
 // button text) are checked by the domain so every caller gets the same answers.
-const tableSchema = z.object({
+export const tableSchema = z.object({
   name: z.string(),
   planIds: z.array(z.uuid()).max(10),
   recommendedPlanId: z.uuid().nullable().optional(),
@@ -45,9 +45,10 @@ const tableSchema = z.object({
   language: z.enum(PRICING_TABLE_LANGUAGES),
   buttonText: z.string(),
 });
-type TableBody = z.output<typeof tableSchema>;
+export type TableBody = z.output<typeof tableSchema>;
 
-const view = (table: PricingTable) => ({
+/** A Pricing Table as an agent reads it: no User who made or changed it. */
+export const agentPricingTableView = (table: PricingTable) => ({
   id: table.id,
   name: table.name,
   planIds: table.planIds,
@@ -56,14 +57,14 @@ const view = (table: PricingTable) => ({
   theme: table.theme,
   language: table.language,
   buttonText: table.buttonText,
-  updatedBy: {
-    userId: table.updatedBy.userId,
-    role: table.updatedBy.role,
-    name: table.updatedBy.name,
-    label: actorLabel(table.updatedBy),
-  },
   createdAt: table.createdAt,
   updatedAt: table.updatedAt,
+});
+
+/** A Pricing Table as the Console reads it. */
+export const pricingTableView = (table: PricingTable) => ({
+  ...agentPricingTableView(table),
+  updatedBy: editorView(table.updatedBy),
 });
 
 /**
@@ -85,7 +86,7 @@ export class PricingTablesController {
   @ApiOperation({ summary: "List the Organization's Pricing Tables" })
   async list(@CurrentScope() scope: OrganizationScope) {
     const items = await this.tables.list(scope);
-    return { items: items.map(view) };
+    return { items: items.map(pricingTableView) };
   }
 
   @Get(':id')
@@ -95,7 +96,7 @@ export class PricingTablesController {
     @CurrentScope() scope: OrganizationScope,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return view(await this.tables.get(scope, id));
+    return pricingTableView(await this.tables.get(scope, id));
   }
 
   @Post()
@@ -106,7 +107,7 @@ export class PricingTablesController {
     @CurrentActor() editor: Actor,
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
-    return view(await this.tables.create(scope, body, editor));
+    return pricingTableView(await this.tables.create(scope, body, editor));
   }
 
   @Post(':id')
@@ -119,7 +120,7 @@ export class PricingTablesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(tableSchema)) body: TableBody,
   ) {
-    return view(await this.tables.update(scope, id, body, editor));
+    return pricingTableView(await this.tables.update(scope, id, body, editor));
   }
 
   @Post(':id/copy-to-live')
@@ -133,7 +134,7 @@ export class PricingTablesController {
     @CurrentActor() editor: Actor,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return view(await this.copy.table(scope, id, editor));
+    return pricingTableView(await this.copy.table(scope, id, editor));
   }
 
   @Delete(':id')

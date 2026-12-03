@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   'publishable-keys:manage',
   'webhook-deliveries:view',
   'webhook-deliveries:resend',
+  'test-gateway:view',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -45,6 +46,22 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'super-admins:manage',
   ],
 };
+
+/**
+ * What an Agent key may do, in Test Mode only (ADR 0013). PayBridge fixes the
+ * list and no Organization can change it; adding to it needs a new ADR.
+ */
+export const AGENT_KEY_PERMISSIONS = [
+  'pricing:view',
+  'pricing:manage',
+  'publishable-keys:manage',
+  'webhook-endpoints:manage',
+  'payments:view',
+  'webhook-deliveries:view',
+  // Read-only: the status of the Test Gateway Connection. No Role holds it.
+  'test-gateway:view',
+] as const satisfies readonly Permission[];
+export type AgentPermission = (typeof AGENT_KEY_PERMISSIONS)[number];
 
 export function permissionsOf(role: UserRole): readonly Permission[] {
   return ROLE_PERMISSIONS[role];

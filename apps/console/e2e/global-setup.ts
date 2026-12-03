@@ -44,6 +44,8 @@ const ROUTES = [
   '/pricing-tables/warm-up',
   '/settings/webhook-endpoints',
   '/settings/publishable-keys',
+  '/settings/api-keys',
+  '/platform/organizations',
   // The BFF route handler and the mock API behind it.
   '/api/bff/internal/reviews/summary',
   '/api/bff/internal/gateways',

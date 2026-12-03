@@ -1,4 +1,7 @@
-import { roleOf } from '../../../common/principal/actor.js';
+import {
+  actorColumns,
+  actorFromColumns,
+} from '../../../common/principal/actor-columns.js';
 import type { PricingPlan as PricingPlanRow } from '../../../generated/prisma/client.js';
 import {
   scopeData,
@@ -33,11 +36,7 @@ function toPlan(row: PricingPlanRow): PricingPlan {
     cancelUrl: row.cancelUrl,
     expiryMinutes: row.expiryMinutes,
     status: row.status,
-    updatedBy: {
-      userId: row.updatedByUserId,
-      role: roleOf(row.updatedByRole),
-      name: row.updatedByName,
-    },
+    updatedBy: actorFromColumns('updatedBy', row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -62,9 +61,7 @@ function termColumns(terms: PricingPlanTerms) {
 
 function editorColumns(by: Actor, at: Date) {
   return {
-    updatedByUserId: by.userId,
-    updatedByRole: by.role,
-    updatedByName: by.name,
+    ...actorColumns('updatedBy', by),
     updatedAt: at,
   };
 }

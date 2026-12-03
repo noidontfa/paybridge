@@ -5,7 +5,7 @@ import { runSeed, SeedRefusedError } from '../../seed/seed.js';
 import { DEVELOPMENT_CREDENTIAL_KEYS } from '../../src/config/env.schema.js';
 import { AesCredentialCipher } from '../../src/payment-core/infrastructure/crypto/credential-cipher.js';
 import { testDatabaseUrl } from '../setup/test-database.js';
-import { resetDatabase } from '../setup/reset-db.js';
+import { resetToFreshInstall } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { DEFAULT_ORGANIZATION_ID } from '../setup/organizations.js';
 
@@ -17,7 +17,8 @@ const prisma = createTestPrismaClient();
 const DATABASE_URL = testDatabaseUrl();
 const NOW = new Date('2026-06-15T12:00:00.000Z');
 
-beforeEach(() => resetDatabase(prisma));
+// The seed is judged by the whole database, `iam_*` rows included.
+beforeEach(() => resetToFreshInstall(prisma));
 afterAll(() => prisma.$disconnect());
 
 describe('seed safety', () => {

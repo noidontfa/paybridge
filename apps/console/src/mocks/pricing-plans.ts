@@ -11,6 +11,9 @@ type ErrorInit = { status: number; error: string; code: string; message: string;
 
 const MOCK_EDITOR: PricingPlan['updatedBy'] = { userId: 'dana', role: 'ORGANIZATION_ADMIN', name: 'Dana Admin', label: null };
 
+/** A change made with an Agent key, as the API reports it: under the key's creator, labelled with both (ADR 0014). */
+const MOCK_AGENT_EDITOR: PricingPlan['updatedBy'] = { ...MOCK_EDITOR, label: 'Agent Cursor dev (created by Dana Admin)' };
+
 /** PayBridge's Test Gateway (Test Mode only): a Live copy leaves it out. */
 const TEST_GATEWAY_ID = 'test';
 
@@ -109,6 +112,27 @@ export function seedPricingPlans(store: MockStore): void {
     }),
     plan('plan-legacy', 7, { name: 'Legacy Starter', amount: '49000', status: 'ARCHIVED' }),
   );
+}
+
+/** The one record in the mock's Test store: a Pricing Plan an agent created. */
+export function seedAgentPricingPlan(store: MockStore): void {
+  const at = new Date(store.now.getTime() - 86_400_000).toISOString();
+  store.pricingPlans.push({
+    id: 'plan-agent',
+    name: 'Agent starter',
+    description: 'Set up by a coding agent.',
+    features: [{ text: '1 project', included: true }],
+    amount: '99000',
+    currency: 'VND',
+    allowedGatewayIds: [],
+    successUrl: null,
+    cancelUrl: null,
+    expiryMinutes: 30,
+    status: 'ACTIVE',
+    updatedBy: MOCK_AGENT_EDITOR,
+    createdAt: at,
+    updatedAt: at,
+  });
 }
 
 /** The first broken rule as `[field, message]`, or null. */

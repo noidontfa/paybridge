@@ -72,6 +72,24 @@ export class ListPublishableKeys {
   }
 }
 
+/** A key of the Organization that still works: not revoked. */
+@Injectable()
+export class GetActivePublishableKey {
+  constructor(
+    @Inject(TransactionRunner) private readonly runner: TransactionRunner,
+  ) {}
+
+  async execute(scope: OrganizationScope, id: string): Promise<PublishableKey> {
+    const key = await this.runner.repositories.publishableKeys.findById(
+      scope,
+      id,
+    );
+    if (!key) throw new PublishableKeyNotFoundError(id);
+    if (key.revokedAt) throw new PublishableKeyRevokedError(id);
+    return key;
+  }
+}
+
 /** Replaces a key's allowed origins. A revoked key cannot be edited. */
 @Injectable()
 export class SetPublishableKeyOrigins {

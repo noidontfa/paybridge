@@ -119,7 +119,7 @@ export function createHandlers({ baseUrl, store, liveStore }: HandlerOptions): H
         apiError(request, { status: 404, error: 'Not Found', code: 'CALLBACK_NOT_FOUND', message }, store.now),
     ),
     ...platformHandlers(base, store, (request, init) => apiError(request, init, store.now)),
-    ...apiKeysHandlers(base, store, (request, init) => apiError(request, init, store.now)),
+    ...apiKeysHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore ? 'test' : 'live'),
     ...pricingPlansHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore),
     ...pricingTablesHandlers(base, store, (request, init) => apiError(request, init, store.now), liveStore),
     ...publishableKeysHandlers(base, store, (request, init) => apiError(request, init, store.now)),

@@ -24,7 +24,10 @@ WORKDIR /repo
 FROM base AS manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/api/package.json apps/api/package.json
+# A dev dependency of the API, whose int tests run its tools on the agent routes.
+COPY apps/mcp-server/package.json apps/mcp-server/package.json
 COPY packages/typescript-config/package.json packages/typescript-config/package.json
+COPY packages/checkout-snippet/package.json packages/checkout-snippet/package.json
 
 # ---- deps: full install (dev deps included) for build / migrate --------------
 FROM manifests AS deps
@@ -34,6 +37,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 # ---- build: prisma generate + nest build -------------------------------------
 FROM deps AS build
 COPY packages/typescript-config packages/typescript-config
+COPY packages/checkout-snippet packages/checkout-snippet
 COPY apps/api apps/api
 WORKDIR /repo/apps/api
 # prisma.config.ts requires DATABASE_URL to be set, but generate never connects.
@@ -60,6 +64,8 @@ COPY --from=prod-deps --chown=node:node /repo/node_modules /repo/node_modules
 COPY --from=prod-deps --chown=node:node /repo/apps/api/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/api/dist ./dist
 COPY --chown=node:node apps/api/package.json ./package.json
+# A workspace dependency shipped as TypeScript source, which node_modules links to.
+COPY --chown=node:node packages/checkout-snippet /repo/packages/checkout-snippet
 
 USER node
 EXPOSE 3000

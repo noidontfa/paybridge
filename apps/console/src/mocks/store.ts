@@ -120,9 +120,9 @@ export class MockStore {
 
   /** Every Organization, for the Platform area. */
   readonly organizations: OrganizationSummary[] = [
-    { id: 'org-default', name: 'Default Organization', status: 'ACTIVE', createdAt: '2026-01-01T09:00:00.000Z' },
-    { id: 'org-acme', name: 'Acme Retail', status: 'ACTIVE', createdAt: '2026-02-01T09:00:00.000Z' },
-    { id: 'org-dormant', name: 'Dormant Goods', status: 'SUSPENDED', createdAt: '2026-03-01T09:00:00.000Z' },
+    { id: 'org-default', name: 'Default Organization', status: 'ACTIVE', createdAt: '2026-01-01T09:00:00.000Z', apiKeys: { payments: 2, agent: 1 } },
+    { id: 'org-acme', name: 'Acme Retail', status: 'ACTIVE', createdAt: '2026-02-01T09:00:00.000Z', apiKeys: { payments: 1, agent: 0 } },
+    { id: 'org-dormant', name: 'Dormant Goods', status: 'SUSPENDED', createdAt: '2026-03-01T09:00:00.000Z', apiKeys: { payments: 0, agent: 0 } },
   ];
 
   /** The platform team, for the Platform area. */

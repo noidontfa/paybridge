@@ -1,0 +1,36 @@
+{
+  "name": "@paybridge/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PayBridge MCP server: gives an AI agent the Test Mode setup operations of an Agent key, over HTTP",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./testing": "./src/test-support/harness.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch --env-file=.env.development src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint --type-aware src/",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@paybridge/typescript-config": "workspace:*",
+    "@types/node": "^26.6.6",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2008",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.6.7"
+  }
+}

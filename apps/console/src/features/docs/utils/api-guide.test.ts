@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { apiBase, createPaymentSamples, swaggerUrl, verifyFunctionSource } from './api-guide';
+import { agentListPlansSample, agentSetupStatusSample, agentSnippetSample, apiBase, createPaymentSamples, swaggerUrl, verifyFunctionSource } from './api-guide';
 
 describe('the public API URL', () => {
   it('links Swagger from its own configured URL, without assuming a path', () => {
@@ -30,6 +30,31 @@ describe('the create-Payment samples', () => {
       expect(sample).toContain('Bearer');
     }
     expect(curl).toContain('"currency": "VND"');
+  });
+});
+
+describe('the Agent key sample', () => {
+  it('asks for the snippet of a Pricing Table and a Publishable Key with the Agent key', () => {
+    const sample = agentSnippetSample('http://localhost:9999');
+
+    expect(sample).toContain(
+      'curl "http://localhost:9999/api/agent/pricing-tables/$PRICING_TABLE_ID/snippet?publishableKeyId=$PUBLISHABLE_KEY_ID"',
+    );
+    expect(sample).toContain('-H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"');
+  });
+
+  it('asks for the setup status with the Agent key', () => {
+    const sample = agentSetupStatusSample('http://localhost:9999');
+
+    expect(sample).toContain('curl http://localhost:9999/api/agent/setup-status');
+    expect(sample).toContain('-H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"');
+  });
+
+  it('calls the agent route with the Agent key as a Bearer token', () => {
+    const sample = agentListPlansSample('http://localhost:9999');
+
+    expect(sample).toContain('curl http://localhost:9999/api/agent/pricing-plans');
+    expect(sample).toContain('-H "Authorization: Bearer $PAYBRIDGE_AGENT_KEY"');
   });
 });
 

@@ -16,10 +16,10 @@ import { z } from 'zod';
 import { RequireSensitivePermission } from '../../../common/principal/access-policy.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { INTERNAL_PREFIX } from '../../../constants.js';
-import { ReadWebhookDeliveries } from '../../application/use-cases/webhook-deliveries.js';
+import { ListWebhookEndpointsWithHealth } from '../../application/use-cases/webhook-endpoint-health.js';
 import { ManageWebhookEndpoints } from '../../application/use-cases/webhook-endpoints.js';
 import { PAYMENT_EVENT_KINDS } from '../../domain/entities/event-kinds.js';
-import { actorLabel } from '../../../common/principal/actor.js';
+import { actorLabel, userBehind } from '../../../common/principal/actor.js';
 import {
   SECRET_OVERLAPS,
   type SecretOverlap,
@@ -31,7 +31,7 @@ import { WEBHOOK_ERROR_RULES } from './webhook-errors.js';
 
 const url = z.string().trim().min(1).max(2048);
 const eventKinds = z.array(z.enum(PAYMENT_EVENT_KINDS)).min(1).max(20);
-const createSchema = z.object({ url, eventKinds });
+export const webhookEndpointSchema = z.object({ url, eventKinds });
 const updateSchema = z
   .object({ url: url.optional(), eventKinds: eventKinds.optional() })
   .refine((b) => b.url !== undefined || b.eventKinds !== undefined, {
@@ -42,12 +42,15 @@ const rollSchema = z.object({
     Object.keys(SECRET_OVERLAPS) as [SecretOverlap, ...SecretOverlap[]],
   ),
 });
-type CreateBody = z.output<typeof createSchema>;
+export type WebhookEndpointBody = z.output<typeof webhookEndpointSchema>;
 type RollBody = z.output<typeof rollSchema>;
 type UpdateBody = z.output<typeof updateSchema>;
 
-/** What the Console sees of an endpoint: never the secret, only its prefix. */
-const view = (endpoint: WebhookEndpoint) => ({
+/**
+ * What a read shows an agent of an endpoint: never the secret, only its
+ * prefix, and no User who made or changed it.
+ */
+export const agentWebhookEndpointView = (endpoint: WebhookEndpoint) => ({
   id: endpoint.id,
   url: endpoint.url,
   eventKinds: endpoint.eventKinds,
@@ -58,9 +61,14 @@ const view = (endpoint: WebhookEndpoint) => ({
     endpoint.previousSecret?.expiresAt.toISOString() ?? null,
   createdAt: endpoint.createdAt.toISOString(),
   updatedAt: endpoint.updatedAt.toISOString(),
+});
+
+/** What a read shows the Console of an endpoint. */
+export const webhookEndpointView = (endpoint: WebhookEndpoint) => ({
+  ...agentWebhookEndpointView(endpoint),
   updatedBy: {
-    name: endpoint.updatedBy.name,
-    role: endpoint.updatedBy.role,
+    name: userBehind(endpoint.updatedBy).name,
+    role: userBehind(endpoint.updatedBy).role,
     label: actorLabel(endpoint.updatedBy),
   },
 });
@@ -78,8 +86,8 @@ export class WebhookEndpointsController {
   constructor(
     @Inject(ManageWebhookEndpoints)
     private readonly endpoints: ManageWebhookEndpoints,
-    @Inject(ReadWebhookDeliveries)
-    private readonly deliveries: ReadWebhookDeliveries,
+    @Inject(ListWebhookEndpointsWithHealth)
+    private readonly withHealth: ListWebhookEndpointsWithHealth,
   ) {}
 
   @Post()
@@ -89,7 +97,8 @@ export class WebhookEndpointsController {
   })
   async create(
     @Req() request: Record<string, unknown>,
-    @Body(new ZodValidationPipe(createSchema)) body: CreateBody,
+    @Body(new ZodValidationPipe(webhookEndpointSchema))
+    body: WebhookEndpointBody,
   ) {
     const { scope, actor } = callerOf(request);
     const { endpoint, secret } = await this.endpoints.create(
@@ -97,7 +106,7 @@ export class WebhookEndpointsController {
       body,
       actor,
     );
-    return { ...view(endpoint), secret };
+    return { ...webhookEndpointView(endpoint), secret };
   }
 
   @Get()
@@ -106,14 +115,12 @@ export class WebhookEndpointsController {
       "List the Organization's Webhook Endpoints (never the secret), each marked failing when its latest attempts all failed",
   })
   async list(@Req() request: Record<string, unknown>) {
-    const { scope } = callerOf(request);
-    const items = await this.endpoints.list(scope);
-    const failing = await this.deliveries.failingEndpoints(
-      scope,
-      items.map((e) => e.id),
-    );
+    const items = await this.withHealth.execute(callerOf(request).scope);
     return {
-      items: items.map((e) => ({ ...view(e), failing: failing.has(e.id) })),
+      items: items.map(({ endpoint, failing }) => ({
+        ...webhookEndpointView(endpoint),
+        failing,
+      })),
     };
   }
 
@@ -126,7 +133,9 @@ export class WebhookEndpointsController {
     @Body(new ZodValidationPipe(updateSchema)) body: UpdateBody,
   ) {
     const { scope, actor } = callerOf(request);
-    return view(await this.endpoints.update(scope, id, body, actor));
+    return webhookEndpointView(
+      await this.endpoints.update(scope, id, body, actor),
+    );
   }
 
   @Post(':id/disable')
@@ -167,7 +176,7 @@ export class WebhookEndpointsController {
       body.previousSecretValidFor,
       actor,
     );
-    return { ...view(endpoint), secret };
+    return { ...webhookEndpointView(endpoint), secret };
   }
 
   @Get(':id/secret-rolls')
@@ -210,6 +219,8 @@ export class WebhookEndpointsController {
     status: 'ENABLED' | 'DISABLED',
   ) {
     const { scope, actor } = callerOf(request);
-    return view(await this.endpoints.setStatus(scope, id, status, actor));
+    return webhookEndpointView(
+      await this.endpoints.setStatus(scope, id, status, actor),
+    );
   }
 }

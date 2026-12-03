@@ -7,8 +7,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import {
+  AuthenticateAgentKey,
   AuthenticateApiKey,
+  CountApiKeys,
   CreateApiKey,
+  FindPresentedApiKey,
   ListApiKeys,
   RevokeApiKey,
 } from './application/use-cases/api-keys.js';
@@ -16,11 +19,13 @@ import { ApiKeysController } from './infrastructure/http/api-keys.controller.js'
 import {
   AuthenticatePublishableKey,
   CreatePublishableKey,
+  GetActivePublishableKey,
   ListPublishableKeys,
   RevokePublishableKey,
   SetPublishableKeyOrigins,
 } from './application/use-cases/publishable-keys.js';
 import { PublishableKeysController } from './infrastructure/http/publishable-keys.controller.js';
+import { AgentPublishableKeysController } from './infrastructure/http/agent-publishable-keys.controller.js';
 import { CheckoutCorsMiddleware } from './infrastructure/http/checkout-cors.middleware.js';
 import { PublishableKeyRules } from './domain/services/publishable-key-rules.js';
 import {
@@ -54,7 +59,10 @@ import {
 } from './application/use-cases/manage-organizations.js';
 import { ManageSuperAdmins } from './application/use-cases/manage-super-admins.js';
 import { AccessGuard } from './infrastructure/http/access.guard.js';
-import { AuthController, JwksController } from './infrastructure/http/auth.controller.js';
+import {
+  AuthController,
+  JwksController,
+} from './infrastructure/http/auth.controller.js';
 import { HttpPrincipalResolver } from './infrastructure/http/http-principal.resolver.js';
 import { OrganizationsController } from './infrastructure/http/organizations.controller.js';
 import { PrincipalGuard } from './infrastructure/http/principal.guard.js';
@@ -84,6 +92,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     InvitationsController,
     ApiKeysController,
     PublishableKeysController,
+    AgentPublishableKeysController,
     UsersController,
     SuperAdminsController,
   ],
@@ -122,7 +131,10 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     CreateApiKey,
     ListApiKeys,
     RevokeApiKey,
+    FindPresentedApiKey,
     AuthenticateApiKey,
+    AuthenticateAgentKey,
+    CountApiKeys,
     {
       provide: PublishableKeyRules,
       inject: [ConfigService],
@@ -139,6 +151,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     },
     CreatePublishableKey,
     ListPublishableKeys,
+    GetActivePublishableKey,
     SetPublishableKeyOrigins,
     RevokePublishableKey,
     AuthenticatePublishableKey,
@@ -160,7 +173,13 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     SetOrganizationSuspension,
     ManageSuperAdmins,
   ],
-  exports: [EmailSender, GetOrganization, PrincipalResolver],
+  exports: [
+    EmailSender,
+    GetActivePublishableKey,
+    GetOrganization,
+    ListPublishableKeys,
+    PrincipalResolver,
+  ],
 })
 export class IdentityModule implements NestModule {
   /** CORS for the checkout endpoints; the middleware ignores every other path. */

@@ -152,3 +152,27 @@ describe('creating a Pricing Table', () => {
     expect(await within(form).findByRole('alert')).toHaveTextContent('planIds');
   });
 });
+
+// How the API labels a writer that is not shown by their own name (ADR 0014).
+const WRITERS = [
+  ['an agent', 'Agent Cursor dev (created by Jane)'],
+  ['a Super Admin', 'Super Admin (PayBridge)'],
+] as const;
+
+describe.each(WRITERS)('a Pricing Table changed by %s', (_who, label) => {
+  beforeEach(() => {
+    const table = store.pricingTables[0]!;
+    table.updatedBy = { ...table.updatedBy, name: 'Jane', label };
+  });
+
+  it('says so in the list', async () => {
+    renderWith(operator, <PricingTablesScreen />);
+    const row = (await screen.findByRole('link', { name: 'Home page pricing' })).closest('tr')!;
+    expect(within(row).getByText(label)).toBeInTheDocument();
+  });
+
+  it('says so on the Pricing Table', async () => {
+    renderWith(operator, <PricingTableEditorScreen id="table-home" />);
+    expect(await screen.findByText(`Last changed by ${label}`)).toBeInTheDocument();
+  });
+});

@@ -8,6 +8,8 @@ import {
   ReadWebhookDeliveries,
   SendWebhooksByHand,
 } from './application/use-cases/webhook-deliveries.js';
+import { ListWebhookEndpoints } from './application/use-cases/list-webhook-endpoints.js';
+import { ListWebhookEndpointsWithHealth } from './application/use-cases/webhook-endpoint-health.js';
 import { ManageWebhookEndpoints } from './application/use-cases/webhook-endpoints.js';
 import { WebhookDeliverySweep } from './application/sweeps/webhook-delivery-sweep.js';
 import {
@@ -30,10 +32,12 @@ import {
   WebhookUrlGuard,
 } from './domain/services/ports.js';
 import { webhookDeliveryOptionsProvider } from './infrastructure/config/delivery-options.js';
+import { AgentWebhookEndpointsController } from './infrastructure/http/agent-webhook-endpoints.controller.js';
 import {
   HttpWebhookSender,
   PolicyWebhookUrlGuard,
 } from './infrastructure/delivery/http-webhook-sender.js';
+import { AgentWebhookDeliveriesController } from './infrastructure/http/agent-webhook-deliveries.controller.js';
 import { WebhookDeliveriesController } from './infrastructure/http/webhook-deliveries.controller.js';
 import { WebhookEndpointTestsController } from './infrastructure/http/webhook-endpoint-tests.controller.js';
 import { WebhookEndpointsController } from './infrastructure/http/webhook-endpoints.controller.js';
@@ -68,6 +72,8 @@ import {
     WebhookEndpointsController,
     WebhookEndpointTestsController,
     WebhookDeliveriesController,
+    AgentWebhookEndpointsController,
+    AgentWebhookDeliveriesController,
   ],
   providers: [
     {
@@ -122,8 +128,11 @@ import {
     DeliverWebhook,
     FanOutPaymentEvent,
     ManageWebhookEndpoints,
+    ListWebhookEndpointsWithHealth,
+    ListWebhookEndpoints,
     PaymentEventProcessor,
     WebhookDeliveryProcessor,
   ],
+  exports: [ListWebhookEndpoints],
 })
 export class WebhooksModule {}

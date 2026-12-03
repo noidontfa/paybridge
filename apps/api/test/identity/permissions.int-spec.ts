@@ -18,6 +18,7 @@ import {
 } from '../../src/payment-core/domain/value-objects/organization-scope.js';
 import { TransactionRunner } from '../../src/payment-core/domain/repositories/transaction-runner.js';
 import { apiErrorBodySchema } from '../contract/console/schemas.js';
+import { bearer, createApiKey } from '../setup/api-keys.js';
 import { createOrganization, defaultScope } from '../setup/organizations.js';
 import { resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
@@ -222,6 +223,43 @@ describe('refusals', () => {
       .send(resolveBody(attemptId))
       .expect(403);
     expect(await attemptStatus(attemptId)).toBe('REQUIRES_REVIEW');
+  });
+});
+
+describe('an operator route spelt in another letter case', () => {
+  it.each(['/Internal/payments', '/INTERNAL/api-keys'])(
+    'refuses a Payments key on %s',
+    async (path) => {
+      const key = await createApiKey(prisma);
+      const res = await request(app.getHttpServer())
+        .get(path)
+        .set(bearer(key))
+        .expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
+    },
+  );
+
+  it('refuses a Payments key writes to API Keys, changing nothing', async () => {
+    const key = await createApiKey(prisma);
+    const before = await prisma.apiKey.findMany({ orderBy: { id: 'asc' } });
+    const target = before[0]!;
+
+    for (const path of [
+      '/Internal/api-keys',
+      `/INTERNAL/api-keys/${target.id}/revoke`,
+    ]) {
+      const res = await request(app.getHttpServer())
+        .post(path)
+        .set(bearer(key))
+        .send({ label: 'not allowed' })
+        .expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
+    }
+
+    const after = await prisma.apiKey.findMany({ orderBy: { id: 'asc' } });
+    expect(after.map((k) => [k.id, k.revokedAt])).toEqual(
+      before.map((k) => [k.id, k.revokedAt]),
+    );
   });
 });
 

@@ -41,6 +41,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 FROM deps AS build
 ARG NEXT_PUBLIC_PAYBRIDGE_CHECKOUT_URL=http://localhost:3200
 ENV NEXT_PUBLIC_PAYBRIDGE_CHECKOUT_URL=$NEXT_PUBLIC_PAYBRIDGE_CHECKOUT_URL
+# Shown to developers who connect an AI agent; empty shows placeholders.
+ARG NEXT_PUBLIC_PAYBRIDGE_API_URL=
+ENV NEXT_PUBLIC_PAYBRIDGE_API_URL=$NEXT_PUBLIC_PAYBRIDGE_API_URL
+ARG NEXT_PUBLIC_PAYBRIDGE_MCP_URL=
+ENV NEXT_PUBLIC_PAYBRIDGE_MCP_URL=$NEXT_PUBLIC_PAYBRIDGE_MCP_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY packages/typescript-config packages/typescript-config
 COPY packages/checkout-snippet packages/checkout-snippet

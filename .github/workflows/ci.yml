@@ -47,5 +47,6 @@ jobs:
       - run: pnpm turbo run test:e2e --filter=@paybridge/console
       # The checkout app (SDK + checkout page): Playwright against the real API
       # (its own migrated, seeded database on the Postgres service) and plain
-      # HTML host pages on an allowed and a disallowed origin.
+      # HTML host pages on an allowed and a disallowed origin. It includes an
+      # agent setting up a shop through the built MCP server, then a Test Payment.
       - run: pnpm turbo run test:e2e --filter=@paybridge/checkout

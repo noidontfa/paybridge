@@ -106,6 +106,15 @@ function organizationColumns({
       },
     }),
     orgColumn.display({
+      id: 'apiKeys',
+      header: 'Working API Keys',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap">
+          {row.original.apiKeys.payments} Payments, {row.original.apiKeys.agent} Agent
+        </span>
+      ),
+    }),
+    orgColumn.display({
       id: 'actions',
       header: 'Actions',
       meta: { align: 'right' },
