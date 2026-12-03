@@ -7,7 +7,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'pricing:manage': 'Create and change Pricing Plans and Pricing Tables',
   'publishable-keys:manage': 'Create and revoke Publishable Keys',
   'webhook-endpoints:manage': 'Create and delete Webhook Endpoints',
-  'payments:view': 'See Payments, Refunds and Reviews (it cannot resolve a Review)',
+  'payments:view': 'See Payments and Reviews (it cannot resolve a Review)',
   'webhook-deliveries:view': 'See Webhook deliveries',
   'test-gateway:view': 'See the setup checklist, with the status of the Test Gateway Connection (it cannot change it)',
 };
