@@ -1,7 +1,7 @@
 import {
-  actorFromRecord,
-  recordActor,
-} from '../../../common/principal/actor.js';
+  actorColumns,
+  actorFromColumns,
+} from '../../../common/principal/actor-columns.js';
 import type {
   PricingTable as PricingTableRow,
   PricingTablePlan as PricingTablePlanRow,
@@ -40,31 +40,20 @@ function toTable(row: Row): PricingTable {
     theme: row.theme,
     language: row.language,
     buttonText: row.buttonText,
-    updatedBy: actorFromRecord({
-      userId: row.updatedByUserId,
-      role: row.updatedByRole,
-      name: row.updatedByName,
-      apiKeyId: row.updatedByApiKeyId,
-      apiKeyLabel: row.updatedByApiKeyLabel,
-    }),
+    updatedBy: actorFromColumns('updatedBy', row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
 function lookColumns(terms: PricingTableTerms, by: Actor, at: Date) {
-  const record = recordActor(by);
   return {
     name: terms.name,
     mainColor: terms.mainColor,
     theme: terms.theme,
     language: terms.language,
     buttonText: terms.buttonText,
-    updatedByUserId: record.userId,
-    updatedByRole: record.role,
-    updatedByName: record.name,
-    updatedByApiKeyId: record.apiKeyId,
-    updatedByApiKeyLabel: record.apiKeyLabel,
+    ...actorColumns('updatedBy', by),
     updatedAt: at,
   };
 }
