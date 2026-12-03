@@ -1,9 +1,7 @@
 import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { expect } from '@playwright/test';
 import { API_URL } from './env.js';
 
@@ -41,7 +39,7 @@ export async function startAgent(agentKey: string) {
   return {
     /** Calls a tool that is expected to succeed and returns what the API answered. */
     async use<T = unknown>(tool: string, args: Record<string, unknown> = {}): Promise<T> {
-      const result = (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
+      const result = await client.callTool({ name: tool, arguments: args });
       const text = result.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n');
       expect(result.isError ?? false, `${tool}: ${text}`).toBe(false);
       expect(text).not.toContain(agentKey);

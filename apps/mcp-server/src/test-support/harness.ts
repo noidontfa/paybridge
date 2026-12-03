@@ -4,9 +4,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import type { Config } from '../config.js';
 import { createPayBridgeMcpServer, type ServerOptions } from '../server.js';
 
@@ -74,10 +72,7 @@ export async function connect(config: Config, options?: ServerOptions) {
   return {
     client,
     call: async (name: string, args: Record<string, unknown> = {}) => {
-      const result = (await client.callTool({
-        name,
-        arguments: args,
-      })) as CallToolResult;
+      const result = await client.callTool({ name, arguments: args });
       const text = result.content
         .map((c) => (c.type === 'text' ? c.text : ''))
         .join('\n');

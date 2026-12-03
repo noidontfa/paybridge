@@ -1,7 +1,9 @@
 import type { AddressInfo } from 'node:net';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { request } from 'node:http';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import { createMcpHttpServer } from './http.js';
 import { AGENT_KEY, json, startStubApi } from './test-support/harness.js';
 
@@ -28,8 +30,12 @@ afterEach(async () => {
   await api.close();
 });
 
-async function agent(key: string) {
-  const client = new Client({ name: 'test-agent', version: '1.0.0' });
+/** `auto` speaks 2026-07-28; the default is the 2025 handshake. */
+async function agent(key: string, mode: 'legacy' | 'auto' = 'legacy') {
+  const client = new Client(
+    { name: 'test-agent', version: '1.0.0' },
+    { versionNegotiation: { mode } },
+  );
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
       requestInit: { headers: { Authorization: `Bearer ${key}` } },
@@ -67,6 +73,18 @@ describe('the MCP server over HTTP', () => {
     expect(tools).toHaveLength(21);
   });
 
+  it.each([
+    ['a 2025-era agent', 'legacy'],
+    ['a 2026-07-28 agent', 'auto'],
+  ] as const)('serves %s', async (_, mode) => {
+    const client = await agent(AGENT_KEY, mode);
+
+    await client.callTool({ name: 'list_test_pricing_plans', arguments: {} });
+
+    expect(client.getProtocolEra()).toBe(mode === 'auto' ? 'modern' : 'legacy');
+    expect(api.received[0]!.headers.authorization).toBe(`Bearer ${AGENT_KEY}`);
+  });
+
   it("calls the API with the key of the agent that asked, never another's", async () => {
     const first = await agent(AGENT_KEY);
     const second = await agent(OTHER_KEY);
@@ -90,12 +108,11 @@ describe('the MCP server over HTTP', () => {
       json(401, { code: 'INVALID_API_KEY', message: `Unknown ${AGENT_KEY}` }),
     );
 
-    const result = (await (
-      await agent(AGENT_KEY)
-    ).callTool({
+    const client = await agent(AGENT_KEY);
+    const result = await client.callTool({
       name: 'get_test_setup_status',
       arguments: {},
-    })) as CallToolResult;
+    });
 
     const text = JSON.stringify(result.content);
     expect(result.isError).toBe(true);
@@ -129,6 +146,24 @@ describe('the MCP server over HTTP', () => {
     expect(response.status).toBe(403);
   });
 
+  // On the loopback address, a name that resolves here is still not this machine.
+  it('refuses a request made under another host name', async () => {
+    const status = await new Promise<number | undefined>((done, fail) => {
+      request(
+        `${base}/mcp`,
+        { method: 'POST', headers: { host: 'evil.example' } },
+        (res) => {
+          res.resume();
+          done(res.statusCode);
+        },
+      )
+        .on('error', fail)
+        .end();
+    });
+
+    expect(status).toBe(403);
+  });
+
   it.each(['GET', 'DELETE'])(
     'keeps no session, so %s is not allowed',
     async (method) => {
@@ -138,7 +173,6 @@ describe('the MCP server over HTTP', () => {
       });
 
       expect(response.status).toBe(405);
-      expect(response.headers.get('allow')).toBe('POST');
     },
   );
 

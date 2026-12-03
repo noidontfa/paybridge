@@ -15,3 +15,5 @@ PayBridge runs the MCP server (`apps/mcp-server`) as a service of its own, spoke
 - The server does not authenticate: the API does, on each tool call. A revoked or expired key can still connect and list tools, and every tool then answers the API's refusal.
 - Requests carrying an `Origin` header are refused: agents' hosts are not web pages.
 - It is one more thing to deploy, with its public address given to the Console as `NEXT_PUBLIC_PAYBRIDGE_MCP_URL`.
+
+The protocol is served by the official MCP TypeScript SDK, v2 (`createMcpHandler` from `@modelcontextprotocol/server`), which answers both 2026-07-28 clients and 2025-era ones without a session. The server's own code is the tools, the call to the API, and reading the Agent key from the request.

@@ -19,6 +19,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "@paybridge/typescript-config": "workspace:*",
     "@types/node": "^26.6.6",
     "oxlint": "^1.94.0",
@@ -28,7 +29,8 @@
     "vitest": "^5.1.1"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "zod": "^4.6.7"
   }
 }
