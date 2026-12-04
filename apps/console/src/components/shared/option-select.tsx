@@ -22,7 +22,8 @@ export function OptionSelect<T extends string>({ value, options, onChange, class
       items={options}
       value={shown ?? null}
       onValueChange={(next) => {
-        if (next !== null) onChange(next);
+        // Base UI also reports picking the current option again; that is not a change.
+        if (next !== null && next !== value) onChange(next);
       }}
     >
       {/* An empty value ("All …", "None") is a real choice here, not a placeholder. */}

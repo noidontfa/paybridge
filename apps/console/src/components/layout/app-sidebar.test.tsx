@@ -191,6 +191,16 @@ describe('Console sidebar', () => {
       vi.unstubAllGlobals();
     });
 
+    it('does not reload when the current choice is picked again', async () => {
+      const reload = vi.fn();
+      vi.stubGlobal('location', { ...window.location, reload });
+      document.cookie = 'pb_org=all; path=/';
+      renderShell('/', null, superAdmin, organizations);
+      await chooseOption(userEvent.setup(), screen.getByRole('combobox', { name: 'Organization' }), 'All Organizations');
+      expect(reload).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
     it('is not offered to anyone else', () => {
       renderShell('/', null, { id: 'u', name: 'Una', role: 'ORGANIZATION_ADMIN', organization: 'Acme Retail', permissions: ['payments:view', 'users:manage'] }, organizations);
       expect(screen.queryByRole('combobox', { name: 'Organization' })).not.toBeInTheDocument();

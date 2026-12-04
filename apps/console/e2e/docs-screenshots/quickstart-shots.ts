@@ -57,6 +57,8 @@ export const quickstartShots: readonly Shot[] = [
       await form.getByRole('checkbox', { name: /^Basic/ }).check();
       await form.getByRole('checkbox', { name: /^Pro/ }).check();
       await chooseOption(form.getByLabel('Recommended'), 'Pro');
+      // Opening the list scrolls to it; the shot is of the top of the form.
+      await page.evaluate(() => window.scrollTo(0, 0));
     },
   },
   {
