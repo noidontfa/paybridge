@@ -151,7 +151,7 @@ describe('WebhookEndpointsScreen', () => {
     renderScreen(admin);
     await screen.findByText('No Webhook Endpoints yet.');
     await register(user, 'https://erp.example.com/hook');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
 
     await user.click(await screen.findByRole('button', { name: 'Roll secret https://erp.example.com/hook' }));
     const form = screen.getByRole('form', { name: 'Roll signing secret' });
