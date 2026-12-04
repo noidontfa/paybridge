@@ -98,7 +98,7 @@ export function RecentPayments({ payments }: { payments: Overview['recentPayment
             <li key={payment.id}>
               <Link
                 href={`/payments/${encodeURIComponent(payment.id)}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-1 py-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-1 py-2 text-sm hover:bg-muted"
               >
                 <span className="font-mono">{payment.upstreamReference}</span>
                 <span className="tabular-nums">{formatMoney(payment.amount)}</span>

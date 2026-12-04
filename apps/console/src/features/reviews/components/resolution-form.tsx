@@ -33,8 +33,7 @@ const OPTIONS: { action: ResolutionAction; label: string; verdict: (actions: Rev
   { action: 'NOTE', label: 'Add note only', verdict: (a) => a.note },
 ];
 
-const fieldClass =
-  'w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30';
+const fieldClass = 'field w-full';
 
 /**
  * Resolve a Review or add a note to it. `actions` (from the rules module)
@@ -85,7 +84,7 @@ export function ResolutionForm({
       aria-label="Resolve Review"
       noValidate
       onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
-      className="flex flex-col gap-3 border-t border-amber-500/30 pt-3"
+      className="flex flex-col gap-3 border-t border-warning-border pt-3"
     >
       <fieldset className="flex flex-col gap-1.5" disabled={!anyAllowed}>
         <legend className="mb-1 font-medium">Resolution</legend>
@@ -94,7 +93,7 @@ export function ResolutionForm({
           const hintId = `resolution-${attempt.id}-${value}-hint`;
           return (
             <div key={value} className="flex flex-col gap-0.5">
-              <label className={cn('flex items-center gap-2', !result.allowed && 'text-muted-foreground')}>
+              <label className={cn('flex min-h-control-sm items-center gap-2', !result.allowed && 'text-muted-foreground')}>
                 <input
                   type="radio"
                   value={value}
@@ -105,7 +104,7 @@ export function ResolutionForm({
                 {label}
               </label>
               {!result.allowed && !actions.locked && (
-                <p id={hintId} className="pl-6 text-xs text-muted-foreground">
+                <p id={hintId} className="pl-7 text-xs text-muted-foreground">
                   {result.reason}
                 </p>
               )}

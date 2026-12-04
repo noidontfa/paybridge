@@ -30,11 +30,11 @@ export function OrganizationSwitcher() {
   if (!canSwitch) return null;
   const choice = typeof document === 'undefined' ? ALL : readChoice();
   return (
-    <div className="flex flex-col gap-1 px-2 text-xs text-sidebar-foreground/70">
+    <div className="flex flex-col gap-1 px-2 text-xs text-sidebar-foreground">
       <label htmlFor={id}>Organization</label>
       <OptionSelect
         id={id}
-        className="w-full border-sidebar-border bg-sidebar text-sidebar-foreground dark:bg-sidebar"
+        className="w-full border-input bg-sidebar text-sidebar-foreground"
         value={choice}
         options={[{ value: ALL, label: 'All Organizations' }, ...(data?.items ?? []).map((o) => ({ value: o.id, label: o.name }))]}
         onChange={(organizationId) => {

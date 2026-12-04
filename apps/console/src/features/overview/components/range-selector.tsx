@@ -18,8 +18,8 @@ export function RangeSelector({ value, onChange }: { value: OverviewRange; onCha
             aria-label={RANGE_LABELS[range]}
             onClick={() => onChange(range)}
             className={cn(
-              'rounded-md px-3 py-1 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              checked && 'bg-background text-foreground shadow-sm',
+              'min-h-control-sm min-w-control-sm cursor-pointer rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
+              checked && 'bg-background font-semibold text-foreground shadow-sm ring-1 ring-input',
             )}
           >
             {range}

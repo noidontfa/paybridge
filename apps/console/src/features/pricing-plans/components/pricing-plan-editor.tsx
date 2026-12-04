@@ -28,8 +28,7 @@ import {
 import { CopyToLive } from './copy-to-live';
 import { editorLabel, PRICING_MANAGE } from './pricing-plans-screen';
 
-const textareaClass =
-  'min-h-20 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm disabled:opacity-50';
+const textareaClass = 'field min-h-24';
 
 function ErrorMessage({ error }: { error: unknown }) {
   if (!error) return null;
@@ -159,7 +158,7 @@ function PricingPlanForm({
                 value={feature.text}
                 onChange={(e) => setFeature(i, { text: e.target.value })}
               />
-              <label className="flex items-center gap-1 text-sm whitespace-nowrap">
+              <label className="flex min-h-control-sm items-center gap-2 text-sm whitespace-nowrap">
                 <input
                   type="checkbox"
                   aria-label={`Included: Feature ${i + 1}`}
@@ -201,7 +200,7 @@ function PricingPlanForm({
           <p className="text-xs text-muted-foreground">None checked: every gateway the Organization has enabled.</p>
           <div className="flex flex-wrap gap-4">
             {gatewayIds.map((id) => (
-              <label key={id} className="flex items-center gap-1 text-sm">
+              <label key={id} className="flex min-h-control-sm items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={values.allowedGatewayIds.includes(id)}

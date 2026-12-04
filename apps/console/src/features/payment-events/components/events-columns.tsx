@@ -48,7 +48,7 @@ export const eventColumns: DataTableColumns<PaymentEventSummary> = column.column
       row.original.publishedAt ? (
         <TimeText iso={row.original.publishedAt} />
       ) : (
-        <span className="inline-flex rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+        <span className="inline-flex rounded-md bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning">
           Unpublished
         </span>
       ),

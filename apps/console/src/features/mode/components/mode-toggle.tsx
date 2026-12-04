@@ -21,8 +21,8 @@ export function ModeToggle() {
     window.location.reload();
   };
   return (
-    <label className="flex items-center gap-2 text-sm font-medium">
-      <span className={cn(isTest ? 'text-violet-700 dark:text-violet-300' : 'text-muted-foreground')}>Test mode</span>
+    <label className="flex min-h-control cursor-pointer items-center gap-2 text-sm font-medium">
+      <span className={cn(isTest ? 'text-test' : 'text-muted-foreground')}>Test mode</span>
       <button
         type="button"
         role="switch"
@@ -30,15 +30,15 @@ export function ModeToggle() {
         aria-label="Test mode"
         onClick={() => choose(isTest ? 'live' : 'test')}
         className={cn(
-          'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          isTest ? 'bg-violet-600' : 'bg-input',
+          'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border px-0.5 transition-colors',
+          isTest ? 'border-test bg-test' : 'border-input bg-input',
         )}
       >
         <span
           aria-hidden
           className={cn(
-            'pointer-events-none block size-4 rounded-full bg-background shadow-sm transition-transform',
-            isTest ? 'translate-x-4' : 'translate-x-0',
+            'pointer-events-none block size-5 rounded-full bg-background shadow-sm transition-transform',
+            isTest ? 'translate-x-5' : 'translate-x-0',
           )}
         />
       </button>

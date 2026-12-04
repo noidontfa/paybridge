@@ -19,7 +19,7 @@ export function DocsNavSelect({ currentSlug, permissions }: { currentSlug: strin
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Docs pages"
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-control w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-sm hover:border-foreground"
       >
         <span className="truncate">{current?.title ?? 'Docs'}</span>
         <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -33,7 +33,7 @@ export function DocsNavSelect({ currentSlug, permissions }: { currentSlug: strin
               <DropdownMenuItem
                 key={page.slug}
                 render={<Link href={docsHref(page.slug)} />}
-                className={page.slug === currentSlug ? 'bg-muted font-medium' : undefined}
+                className={page.slug === currentSlug ? 'bg-muted font-semibold shadow-indicator' : undefined}
               >
                 {page.title}
               </DropdownMenuItem>

@@ -118,7 +118,7 @@ function EndpointForm({
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <legend className="mb-1">Payment Events to receive</legend>
         {WEBHOOK_EVENT_KINDS.map((kind) => (
-          <label key={kind} className="flex items-center gap-1 font-mono">
+          <label key={kind} className="flex min-h-control-sm items-center gap-1 font-mono">
             <input type="checkbox" checked={kinds.has(kind)} onChange={() => toggle(kind)} />
             {kind}
           </label>

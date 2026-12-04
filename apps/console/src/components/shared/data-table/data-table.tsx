@@ -153,7 +153,7 @@ export function DataTable<Row extends RowData>({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className={cn('-mx-2 h-8', align === 'right' && 'flex-row-reverse')}
+                            className={cn('-mx-2', align === 'right' && 'flex-row-reverse')}
                             onClick={header.column.getToggleSortingHandler()}
                           >
                             <table.FlexRender header={header} />

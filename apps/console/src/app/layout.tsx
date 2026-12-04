@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Lexend } from 'next/font/google';
 import { ThemeProvider } from 'next-themes';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { MockBanner } from '@/components/layout/mock-banner';
@@ -17,6 +18,9 @@ import { getEnvironment } from '@/lib/environment';
 import { PRODUCT_NAME } from '@/components/layout/navigation';
 import './globals.css';
 
+// Lexend is drawn for reading ease and covers Vietnamese, which names and Pricing Plans use.
+const font = Lexend({ subsets: ['latin', 'latin-ext', 'vietnamese'], variable: '--font-inclusive', display: 'swap' });
+
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s | ${PRODUCT_NAME}` },
   description: 'Operator console for PayBridge.',
@@ -32,7 +36,7 @@ export default async function RootLayout({ children, modal }: { children: React.
   // The page proxy has set it for a signed-in User; the BFF forwards the same cookie.
   const mode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? API_DEFAULT_MODE;
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={font.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>

@@ -39,7 +39,7 @@ export function ReviewPanel({
     new Date(),
   );
   return (
-    <div role="group" aria-label="Review" className="flex flex-col gap-2 rounded-lg bg-amber-500/10 p-3 text-sm">
+    <div role="group" aria-label="Review" className="flex flex-col gap-2 rounded-lg border border-warning-border bg-warning-subtle p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <StatusBadge kind="review" value={attempt.reviewReason} />
         {attempt.reviewOpenedAt && <span>{open ? 'Open for' : 'Opened'} {formatOpenFor(attempt.reviewOpenedAt)}{open ? '' : ' ago'}</span>}

@@ -13,7 +13,7 @@ export function GatewayModeBadge({ mode }: { mode: GatewayMode }) {
     <Badge
       data-mode={mode}
       variant="ghost"
-      className={cn(live ? 'bg-red-600 font-semibold text-white dark:bg-red-500' : TONE_CLASSES.neutral)}
+      className={cn(live ? 'bg-destructive font-semibold text-destructive-foreground' : TONE_CLASSES.neutral)}
     >
       <Icon aria-hidden />
       {live ? 'Live' : 'Test'}

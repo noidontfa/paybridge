@@ -10,16 +10,16 @@ import { statusBadge } from '@/components/shared/status-badges';
 
 const COMPACT = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
 
-/** Each colour has a light and a dark value, so both themes keep their contrast. */
+/** Chart colours are theme tokens, each with a light and a dark value (globals.css). */
 const volumeConfig = {
-  volume: { label: 'Volume', theme: { light: 'oklch(0.55 0.17 255)', dark: 'oklch(0.72 0.14 255)' } },
+  volume: { label: 'Volume', color: 'var(--chart-1)' },
 } satisfies ChartConfig;
 
 const statusConfig = {
-  PENDING: { label: statusBadge('payment', 'PENDING').label, theme: { light: 'oklch(0.55 0.17 240)', dark: 'oklch(0.74 0.13 240)' } },
-  SUCCEEDED: { label: statusBadge('payment', 'SUCCEEDED').label, theme: { light: 'oklch(0.55 0.15 160)', dark: 'oklch(0.75 0.15 160)' } },
-  CANCELLED: { label: statusBadge('payment', 'CANCELLED').label, theme: { light: 'oklch(0.55 0.02 260)', dark: 'oklch(0.7 0.02 260)' } },
-  EXPIRED: { label: statusBadge('payment', 'EXPIRED').label, theme: { light: 'oklch(0.65 0.15 70)', dark: 'oklch(0.78 0.14 75)' } },
+  PENDING: { label: statusBadge('payment', 'PENDING').label, color: 'var(--chart-1)' },
+  SUCCEEDED: { label: statusBadge('payment', 'SUCCEEDED').label, color: 'var(--chart-2)' },
+  CANCELLED: { label: statusBadge('payment', 'CANCELLED').label, color: 'var(--chart-3)' },
+  EXPIRED: { label: statusBadge('payment', 'EXPIRED').label, color: 'var(--chart-4)' },
 } satisfies ChartConfig;
 
 function bucketLabel(iso: string, range: Overview['range']): string {
