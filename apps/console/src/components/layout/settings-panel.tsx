@@ -47,7 +47,7 @@ function RadioChoice<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            className="flex min-h-control cursor-pointer items-center gap-2 rounded-md border border-input px-4 text-sm hover:border-foreground has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:font-semibold"
           >
             <input
               type="radio"
@@ -55,7 +55,6 @@ function RadioChoice<T extends string>({
               value={option.value}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
-              className="accent-primary"
             />
             {option.label}
           </label>

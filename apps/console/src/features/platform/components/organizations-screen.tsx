@@ -35,7 +35,7 @@ export function OrganizationsScreen() {
   }
 
   return (
-    <div className="grid gap-6 px-4 pb-6">
+    <div className="grid grid-cols-1 gap-6 px-4 pb-6">
       <form
         aria-label="Create Organization"
         className="flex flex-wrap items-end gap-3"

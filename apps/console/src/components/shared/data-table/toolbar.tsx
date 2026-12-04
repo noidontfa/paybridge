@@ -10,10 +10,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { OptionSelect } from '@/components/shared/option-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/utils/cn';
-
-const CONTROL =
-  'h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30';
 
 export function DataTableToolbar({ children }: { children: ReactNode }) {
   return (
@@ -68,7 +64,7 @@ export function SearchInput({
         placeholder={placeholder}
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className="pl-8"
+        className="pl-9"
       />
     </div>
   );
@@ -95,7 +91,7 @@ export function DateFilter({ label, value, onChange }: { label: string; value: s
   return (
     <label className="flex items-center gap-2 text-sm text-muted-foreground">
       {label}
-      <input type="date" value={value} onChange={(event) => onChange(event.target.value)} className={cn(CONTROL, 'text-foreground')} />
+      <input type="date" value={value} onChange={(event) => onChange(event.target.value)} className="field h-control text-foreground" />
     </label>
   );
 }

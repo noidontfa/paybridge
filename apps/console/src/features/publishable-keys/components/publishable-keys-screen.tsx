@@ -26,8 +26,7 @@ const parseOrigins = (text: string) =>
     .map((o) => o.trim())
     .filter(Boolean);
 
-const textareaClass =
-  'min-h-16 w-96 max-w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50';
+const textareaClass = 'field min-h-20 w-96 max-w-full font-mono';
 
 function OriginsEditor({ publishableKey, onDone }: { publishableKey: PublishableKey; onDone: () => void }) {
   const save = useSetPublishableKeyOrigins();
@@ -119,7 +118,7 @@ export function PublishableKeysScreen() {
             className="w-64"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex max-w-full min-w-0 flex-col gap-1 text-sm">
           Allowed origins
           <textarea
             value={origins}

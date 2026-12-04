@@ -20,7 +20,7 @@ export async function DocsScreen({ segments }: { segments?: string[] }) {
   return (
     <>
       <PageHeader title={page.title} description={page.description} />
-      <div className="grid gap-6 px-4 pb-8 md:grid-cols-[14rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 px-4 pb-8 md:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="md:sticky md:top-4 md:self-start">
           <div className="md:hidden">
             <DocsNavSelect currentSlug={page.slug} permissions={permissions} />
@@ -29,7 +29,7 @@ export async function DocsScreen({ segments }: { segments?: string[] }) {
             <DocsNav currentSlug={page.slug} permissions={permissions} />
           </div>
         </aside>
-        <article className="rounded-xl border p-4 [counter-reset:docs-step] md:p-6">
+        <article className="min-w-0 wrap-break-word rounded-xl border p-4 [counter-reset:docs-step] md:p-6">
           <Content />
           <nav aria-label="Previous and next" className="mt-10 flex justify-between gap-4 border-t pt-4 text-sm">
             {previous ? (

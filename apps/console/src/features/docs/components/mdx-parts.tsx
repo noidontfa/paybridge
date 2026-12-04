@@ -34,9 +34,9 @@ export function Screenshot({ src, alt, caption }: { src: string; alt: string; ca
 }
 
 const CALLOUTS = {
-  note: { icon: InfoIcon, label: 'Note', style: 'border-border bg-muted/40' },
-  warning: { icon: TriangleAlertIcon, label: 'Warning', style: 'border-destructive/40 bg-destructive/5' },
-  admin: { icon: ShieldIcon, label: 'Admin only', style: 'border-primary/40 bg-primary/5' },
+  note: { icon: InfoIcon, label: 'Note', style: 'border-border bg-muted' },
+  warning: { icon: TriangleAlertIcon, label: 'Warning', style: 'border-warning-border bg-warning-subtle' },
+  admin: { icon: ShieldIcon, label: 'Admin only', style: 'border-primary bg-accent' },
 } as const;
 
 export function Callout({ type = 'note', children }: { type?: keyof typeof CALLOUTS; children?: ReactNode }) {

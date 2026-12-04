@@ -131,7 +131,7 @@ function PricingTableForm({
             {plans.map((plan) => {
               const on = values.planIds.includes(plan.id);
               return (
-                <label key={plan.id} className="flex items-center gap-2 text-sm">
+                <label key={plan.id} className="flex min-h-control-sm items-center gap-2 text-sm">
                   <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggle(plan.id, e.target.checked)} />
                   {plan.name}
                   <span className="text-muted-foreground tabular-nums">{formatMoney(plan.amount)}</span>
@@ -194,7 +194,7 @@ function PricingTableForm({
               Main colour
               <input
                 type="color"
-                className="h-8 w-12 rounded border"
+                className="h-control w-14 rounded-md border border-input"
                 value={values.mainColor}
                 onChange={(e) => set('mainColor', e.target.value)}
               />

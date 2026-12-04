@@ -16,7 +16,7 @@ export function DocsNav({ currentSlug, permissions }: { currentSlug: string; per
                   <Link
                     href={docsHref(page.slug)}
                     aria-current={current ? 'page' : undefined}
-                    className={`block rounded-md px-2 py-1 hover:bg-muted ${current ? 'bg-muted font-medium' : ''}`}
+                    className={`flex min-h-control-sm items-center rounded-md px-3 py-1 hover:bg-muted ${current ? 'bg-muted font-semibold shadow-indicator' : ''}`}
                   >
                     {page.title}
                   </Link>

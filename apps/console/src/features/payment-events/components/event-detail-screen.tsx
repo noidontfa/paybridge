@@ -65,7 +65,7 @@ export function EventDetailScreen({ id }: { id: string }) {
               {data.publishedAt ? (
                 <TimeText iso={data.publishedAt} />
               ) : (
-                <span className="inline-flex w-fit rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <span className="inline-flex w-fit rounded-md bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning">
                   Unpublished
                 </span>
               )}

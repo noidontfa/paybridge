@@ -12,7 +12,7 @@ export function TestDataBanner() {
   return (
     <div
       role="status"
-      className="flex items-center justify-center gap-2 bg-violet-600 px-4 py-1.5 text-center text-xs font-medium text-white"
+      className="flex items-center justify-center gap-2 bg-test px-4 py-1.5 text-center text-xs font-medium text-test-foreground"
     >
       <BeakerIcon className="size-3.5 shrink-0" aria-hidden />
       Test data: you are in Test mode. Nothing here moves real money.

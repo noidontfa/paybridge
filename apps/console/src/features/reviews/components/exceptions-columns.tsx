@@ -21,7 +21,7 @@ export function reviewColumns(onOpen: (review: ReviewItem) => void): DataTableCo
           type="button"
           aria-label={`Review ${row.original.payment.upstreamReference}`}
           onClick={() => onOpen(row.original)}
-          className="rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex min-h-control-sm cursor-pointer items-center rounded-md"
         >
           <StatusBadge kind="review" value={row.original.reason} />
         </button>

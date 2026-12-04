@@ -1,5 +1,10 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+// The control heights are theme tokens (globals.css); name them so a later `h-*` still overrides them.
+const twMerge = extendTailwindMerge({
+  extend: { theme: { spacing: ["control", "control-sm", "control-xs"] } },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

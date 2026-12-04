@@ -39,7 +39,7 @@ export function PricingTablePreview({
     <section
       aria-label="Preview"
       data-theme={look.theme}
-      className={`rounded-xl border p-4 ${dark ? 'bg-zinc-900 text-zinc-50' : 'bg-white text-zinc-900'}`}
+      className={`rounded-xl border p-4 font-preview ${dark ? 'bg-preview-dark text-preview-dark-foreground' : 'bg-preview-light text-preview-light-foreground'}`}
     >
       {plans.length === 0 ? (
         <p className="text-sm opacity-70">Pick a Pricing Plan to see its card.</p>
@@ -52,12 +52,12 @@ export function PricingTablePreview({
               <li
                 key={plan.id}
                 aria-label={plan.name}
-                className={`flex flex-col gap-3 rounded-lg border p-4 ${dark ? 'border-zinc-700' : 'border-zinc-200'}`}
+                className={`flex flex-col gap-3 rounded-lg border p-4 ${dark ? 'border-preview-dark-border' : 'border-preview-light-border'}`}
                 style={recommended ? { borderColor: look.mainColor, borderWidth: 2 } : undefined}
               >
                 {recommended && (
                   <span
-                    className="self-start rounded-full px-2 py-0.5 text-xs font-medium text-white"
+                    className="self-start rounded-full px-2 py-0.5 text-xs font-medium text-preview-on-main"
                     style={{ backgroundColor: look.mainColor }}
                   >
                     {words.recommended}
@@ -82,7 +82,7 @@ export function PricingTablePreview({
                   type="button"
                   disabled={!buyable}
                   tabIndex={-1}
-                  className="mt-auto rounded-md px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="mt-auto rounded-md px-3 py-2 text-sm font-medium text-preview-on-main disabled:opacity-50"
                   style={{ backgroundColor: look.mainColor }}
                 >
                   {buyable ? look.buttonText : words.unavailable}
