@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseOption } from './select';
 
 // The Quickstart page in mock mode: it renders with the table of contents, its
 // images load, and its snippet is the one the Pricing Table screen generates.
@@ -58,7 +59,7 @@ test('the snippet in the Quickstart is what the Pricing Table screen generates',
   const key = await page.request.post('/api/bff/internal/publishable-keys', {
     data: { label: `Quickstart ${suffix}`, allowedOrigins: ['http://localhost:5175'] },
   });
-  const { id: keyId, key: publishableKey } = (await key.json()) as { id: string; key: string };
+  const { key: publishableKey } = (await key.json()) as { id: string; key: string };
   const plan = await page.request.post('/api/bff/internal/pricing-plans', {
     data: {
       name: `Quickstart plan ${suffix}`,
@@ -87,7 +88,7 @@ test('the snippet in the Quickstart is what the Pricing Table screen generates',
 
   await page.goto(`/pricing-tables/${tableId}`);
   const embed = page.getByRole('region', { name: 'Embed' });
-  await embed.getByRole('combobox', { name: 'Publishable Key' }).selectOption(keyId);
+  await chooseOption(embed.getByRole('combobox', { name: 'Publishable Key' }), `Quickstart ${suffix} (http://localhost:5175)`);
   const screenSnippet = (await embed.getByLabel('Snippet', { exact: true }).innerText()).trim();
   expect(screenSnippet).toContain(`data-key="${publishableKey}"`);
 

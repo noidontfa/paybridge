@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { ErrorState, NotFoundState } from '@/components/shared/data-states';
 import { CopyToLive } from '@/features/pricing-plans/components/copy-to-live';
 import { PRICING_MANAGE } from '@/features/pricing-plans/components/pricing-plans-screen';
@@ -31,8 +32,6 @@ import {
 import { PricingTablePreview } from './pricing-table-preview';
 import { PricingTableSnippet } from './pricing-table-snippet';
 import { LANGUAGE_NAMES, tableEditorLabel, THEME_NAMES } from './pricing-tables-screen';
-
-const selectClass = 'h-8 w-fit rounded-lg border border-input bg-transparent px-2 text-sm disabled:opacity-50';
 
 function ErrorMessage({ error }: { error: unknown }) {
   if (!error) return null;
@@ -85,6 +84,7 @@ function PricingTableForm({
   error: unknown;
   onSubmit: (input: PricingTableInput) => void;
 }) {
+  const id = useId();
   const [values, setValues] = useState(() => initialValues(table));
   const set = <K extends keyof PricingTableInput>(key: K, value: PricingTableInput[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -176,21 +176,15 @@ function PricingTableForm({
                   </li>
                 ))}
               </ol>
-              <label className="flex flex-col gap-1 text-sm">
-                Recommended
-                <select
-                  className={selectClass}
+              <div className="flex flex-col gap-1 text-sm">
+                <label htmlFor={`${id}-recommended`}>Recommended</label>
+                <OptionSelect
+                  id={`${id}-recommended`}
                   value={values.recommendedPlanId ?? ''}
-                  onChange={(e) => set('recommendedPlanId', e.target.value || null)}
-                >
-                  <option value="">None</option>
-                  {chosen.map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[{ value: '', label: 'None' }, ...chosen.map((plan) => ({ value: plan.id, label: plan.name }))]}
+                  onChange={(planId) => set('recommendedPlanId', planId || null)}
+                />
+              </div>
             </fieldset>
           )}
 
@@ -206,30 +200,24 @@ function PricingTableForm({
               />
               <code className="text-xs">{values.mainColor}</code>
             </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Theme
-              <select className={selectClass} value={values.theme} onChange={(e) => set('theme', e.target.value as PricingTableTheme)}>
-                {Object.entries(THEME_NAMES).map(([value, name]) => (
-                  <option key={value} value={value}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Language
-              <select
-                className={selectClass}
+            <div className="flex flex-col gap-1 text-sm">
+              <label htmlFor={`${id}-theme`}>Theme</label>
+              <OptionSelect
+                id={`${id}-theme`}
+                value={values.theme}
+                options={Object.entries(THEME_NAMES).map(([value, label]) => ({ value, label }))}
+                onChange={(theme) => set('theme', theme as PricingTableTheme)}
+              />
+            </div>
+            <div className="flex flex-col gap-1 text-sm">
+              <label htmlFor={`${id}-language`}>Language</label>
+              <OptionSelect
+                id={`${id}-language`}
                 value={values.language}
-                onChange={(e) => set('language', e.target.value as PricingTableLanguage)}
-              >
-                {Object.entries(LANGUAGE_NAMES).map(([value, name]) => (
-                  <option key={value} value={value}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))}
+                onChange={(language) => set('language', language as PricingTableLanguage)}
+              />
+            </div>
             <label className="flex flex-col gap-1 text-sm">
               Button text
               <Input

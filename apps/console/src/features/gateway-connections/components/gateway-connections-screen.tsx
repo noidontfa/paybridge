@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { ErrorState } from '@/components/shared/data-states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -127,6 +128,7 @@ function ConnectionCard({ connection }: { connection: GatewayConnection }) {
 }
 
 function ConnectForm({ connected }: { connected: Set<string> }) {
+  const selectId = useId();
   const connect = useConnectGateway();
   const available = Object.keys(CREDENTIAL_FIELDS).filter((id) => !connected.has(id));
   const [gatewayId, setGatewayId] = useState<string>('');
@@ -135,20 +137,16 @@ function ConnectForm({ connected }: { connected: Set<string> }) {
   return (
     <section aria-label="Connect a gateway" className="flex flex-col gap-3 rounded-xl border p-4">
       <h2 className="text-lg font-semibold tracking-tight">Connect a gateway</h2>
-      <label className="flex flex-col gap-1 text-sm">
-        PaymentGateway
-        <select
-          className="rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm"
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor={selectId}>PaymentGateway</label>
+        <OptionSelect
+          id={selectId}
+          className="w-full"
           value={chosen}
-          onChange={(event) => setGatewayId(event.target.value)}
-        >
-          {available.map((id) => (
-            <option key={id} value={id}>
-              {id}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={available.map((gateway) => ({ value: gateway, label: gateway }))}
+          onChange={setGatewayId}
+        />
+      </div>
       <CredentialsForm
         key={chosen}
         gatewayId={chosen}

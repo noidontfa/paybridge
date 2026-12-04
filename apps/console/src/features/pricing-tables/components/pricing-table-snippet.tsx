@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { CopyButton } from '@/components/shared/copy-button';
 import { ErrorState } from '@/components/shared/data-states';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,6 +14,7 @@ export const PUBLISHABLE_KEYS_MANAGE = 'publishable-keys:manage';
 
 function KeyPicker({ pricingTableId }: { pricingTableId: string }) {
   const { data, error, isPending, refetch } = usePublishableKeys();
+  const id = useId();
   const [chosen, setChosen] = useState<string | null>(null);
 
   if (isPending && !error) return <Skeleton role="status" aria-label="Loading Publishable Keys" className="h-16 rounded-lg" />;
@@ -35,20 +37,15 @@ function KeyPicker({ pricingTableId }: { pricingTableId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1 text-sm">
-        Publishable Key
-        <select
-          className="h-8 w-fit rounded-lg border border-input bg-transparent px-2 text-sm"
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor={id}>Publishable Key</label>
+        <OptionSelect
+          id={id}
           value={key.id}
-          onChange={(e) => setChosen(e.target.value)}
-        >
-          {keys.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.label} ({k.allowedOrigins.join(', ')})
-            </option>
-          ))}
-        </select>
-      </label>
+          options={keys.map((k) => ({ value: k.id, label: `${k.label} (${k.allowedOrigins.join(', ')})` }))}
+          onChange={setChosen}
+        />
+      </div>
       <p className="text-xs text-muted-foreground">
         Works only on {key.allowedOrigins.join(', ')}. Add a website to the key&apos;s allowed origins to use it elsewhere.
       </p>

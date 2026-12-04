@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseOption } from './select';
 
 // Webhook Endpoint management in mock mode. It changes the mock store, so it
 // runs in the `mutations` project, one test at a time, on an endpoint of its
@@ -59,7 +60,7 @@ test('rolls the signing secret with an overlap', async ({ page }) => {
   const before = await row.locator('td').nth(2).textContent();
   await page.getByRole('button', { name: `Roll secret ${EDITED}` }).click();
   const form = page.getByRole('form', { name: 'Roll signing secret' });
-  await form.getByLabel('Keep the old secret valid for').selectOption('1h');
+  await chooseOption(form.getByLabel('Keep the old secret valid for'), '1 hour');
   await form.getByRole('button', { name: 'Roll secret' }).click();
 
   await expect(page.getByRole('status', { name: 'New signing secret' })).toContainText('whsec_pb_');

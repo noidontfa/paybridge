@@ -9,6 +9,7 @@ import { MockStore, type MockCallback } from '@/mocks/store';
 import { currentLocation, resetNavigation } from '@/test/fake-navigation';
 import { CallbackDetailScreen } from './callback-detail-screen';
 import { CallbacksScreen } from './callbacks-screen';
+import { chooseOption, optionNames } from '@/test/select';
 
 vi.mock('next/navigation', async () => await import('@/test/fake-navigation'));
 
@@ -109,13 +110,13 @@ describe('Callbacks list screen', () => {
     renderWithClient(<CallbacksScreen />);
     await screen.findByRole('link', { name: 'evt_1' });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Gateway' }), 'fake');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Gateway' }), 'fake');
     await waitFor(() => expect(rowLinks()).toEqual(['/callbacks/cb-2', '/callbacks/cb-4']));
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'FAILED');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Status' }), 'Failed');
     await waitFor(() => expect(rowLinks()).toEqual(['/callbacks/cb-2']));
     expect(currentLocation()).toBe('/callbacks?gatewayId=fake&status=FAILED');
-    expect(within(screen.getByRole('combobox', { name: 'Status' })).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect(await optionNames(user, screen.getByRole('combobox', { name: 'Status' }))).toEqual([
       'All statuses',
       'Received',
       'Processing',
@@ -129,7 +130,7 @@ describe('Callbacks list screen', () => {
     renderWithClient(<CallbacksScreen />);
     await screen.findByRole('link', { name: 'No event id' });
     expect(rowLinks()).toEqual(['/callbacks/cb-3']);
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('RECEIVED');
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Received');
   });
 
   it('offers to clear the filters when nothing matches', async () => {

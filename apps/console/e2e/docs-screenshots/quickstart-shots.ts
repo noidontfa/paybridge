@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import { planInput, post } from './sample-data';
 import type { Shot } from './shots';
+import { chooseOption } from '../select';
 
 const ORIGIN = 'http://localhost:5175';
 
@@ -14,7 +15,7 @@ const ORIGIN = 'http://localhost:5175';
 async function createCheckout(page: Page) {
   const basic = await post<{ id: string }>(page, 'pricing-plans', planInput('Basic', '99000', 'For individuals getting started.'));
   const pro = await post<{ id: string }>(page, 'pricing-plans', planInput('Pro', '299000', 'For growing teams.'));
-  const key = await post<{ id: string }>(page, 'publishable-keys', { label: 'Sample shop', allowedOrigins: [ORIGIN] });
+  await post(page, 'publishable-keys', { label: 'Sample shop', allowedOrigins: [ORIGIN] });
   const table = await post<{ id: string }>(page, 'pricing-tables', {
     name: 'Sample shop pricing',
     planIds: [basic.id, pro.id],
@@ -24,7 +25,7 @@ async function createCheckout(page: Page) {
     language: 'en',
     buttonText: 'Buy now',
   });
-  return { key, table };
+  return { table };
 }
 
 export const quickstartShots: readonly Shot[] = [
@@ -55,7 +56,7 @@ export const quickstartShots: readonly Shot[] = [
       await form.getByLabel('Name', { exact: true }).fill('Sample shop pricing');
       await form.getByRole('checkbox', { name: /^Basic/ }).check();
       await form.getByRole('checkbox', { name: /^Pro/ }).check();
-      await form.getByLabel('Recommended').selectOption({ label: 'Pro' });
+      await chooseOption(form.getByLabel('Recommended'), 'Pro');
     },
   },
   {
@@ -75,10 +76,13 @@ export const quickstartShots: readonly Shot[] = [
     route: '/pricing-tables',
     mode: 'test',
     setup: async (page) => {
-      const { key, table } = await createCheckout(page);
+      const { table } = await createCheckout(page);
       await page.goto(`/pricing-tables/${table.id}`);
       await page.waitForLoadState('networkidle');
-      await page.getByRole('region', { name: 'Embed' }).getByRole('combobox', { name: 'Publishable Key' }).selectOption(key.id);
+      // The shot before this one made a key with the same name; either shows the same snippet shape.
+      await page.getByRole('region', { name: 'Embed' }).getByRole('combobox', { name: 'Publishable Key' }).click();
+      await page.getByRole('option', { name: `Sample shop (${ORIGIN})` }).last().click();
+      await page.getByRole('listbox').waitFor({ state: 'hidden' });
     },
     locator: (page) => page.getByRole('region', { name: 'Embed' }),
   },

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MODE_COOKIE } from '@/features/mode/utils/mode';
 import type { ReviewItem, ReviewSummary } from '@/features/reviews/api';
+import { chooseOption } from '../e2e/select';
 
 // Needs the API running and `pnpm db:seed` applied. Expected values are read from the live API,
 // so the specs do not depend on the seed's exact numbers. Re-run `pnpm db:seed` to restore the
@@ -37,8 +38,8 @@ test('filters Payments by status and gateway', async ({ page }) => {
   await page.goto('/payments');
   const table = page.getByRole('table', { name: 'Payments' });
   await expect(table.getByRole('link').first()).toBeVisible();
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('SUCCEEDED');
-  await page.getByRole('combobox', { name: 'Gateway' }).selectOption('stripe');
+  await chooseOption(page.getByRole('combobox', { name: 'Status' }), 'Succeeded');
+  await chooseOption(page.getByRole('combobox', { name: 'Gateway' }), 'stripe');
   await expect(page).toHaveURL(/status=SUCCEEDED/);
   await expect(table.getByRole('link')).toHaveCount(list.items.length);
   await expect(table.getByRole('link').first()).toHaveText(list.items[0]!.upstreamReference);

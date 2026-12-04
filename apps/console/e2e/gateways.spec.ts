@@ -31,12 +31,12 @@ test('opens a gateway, shows its health and follows the filtered links', async (
 
   await page.getByRole('link', { name: 'View Callbacks' }).click();
   await expect(page).toHaveURL(/\/callbacks\?gatewayId=stripe$/, { timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'Gateway' })).toHaveValue('stripe');
+  await expect(page.getByRole('combobox', { name: 'Gateway' })).toContainText('stripe');
 
   await page.goto('/gateways/stripe');
   await page.getByRole('link', { name: 'View Payments' }).click();
   await expect(page).toHaveURL(/\/payments\?gatewayId=stripe$/, { timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'Gateway' })).toHaveValue('stripe');
+  await expect(page.getByRole('combobox', { name: 'Gateway' })).toContainText('stripe');
 });
 
 test('shows a not-found state for an unknown gateway', async ({ page }) => {

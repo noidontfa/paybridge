@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { CopyButton } from '@/components/shared/copy-button';
 import type { ReactNode } from 'react';
 import { createDataTableColumnHelper, DataTable, type DataTableColumns } from '@/components/shared/data-table/data-table';
@@ -159,6 +160,7 @@ function RollSecretForm({
   onSubmit: (overlap: SecretOverlap) => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const id = useId();
   const [overlap, setOverlap] = useState<SecretOverlap>('24h');
 
   async function submit(event: React.FormEvent) {
@@ -180,20 +182,10 @@ function RollSecretForm({
         Roll the signing secret of <span className="font-mono break-all">{endpoint.url}</span>. Until the old secret
         expires, every Webhook carries a signature for each secret.
       </p>
-      <label className="flex flex-col gap-1 text-sm">
-        Keep the old secret valid for
-        <select
-          value={overlap}
-          onChange={(e) => setOverlap(e.target.value as SecretOverlap)}
-          className="h-9 max-w-xs rounded-md border bg-transparent px-2"
-        >
-          {SECRET_OVERLAPS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor={id}>Keep the old secret valid for</label>
+        <OptionSelect<SecretOverlap> id={id} className="w-full max-w-xs" value={overlap} options={SECRET_OVERLAPS} onChange={setOverlap} />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={pending}>
           Roll secret

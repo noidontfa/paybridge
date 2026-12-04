@@ -8,6 +8,7 @@ import { createHandlers } from '@/mocks/handlers';
 import { MockStore, type MockAttempt, type MockPayment } from '@/mocks/store';
 import { currentLocation, navigations, resetNavigation } from '@/test/fake-navigation';
 import { PaymentsScreen } from './payments-screen';
+import { chooseOption, optionNames } from '@/test/select';
 
 vi.mock('next/navigation', async () => await import('@/test/fake-navigation'));
 
@@ -92,7 +93,6 @@ const refs = () =>
   within(table())
     .getAllByRole('link', { name: /^order-/ })
     .map((a) => a.textContent);
-const optionNames = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent);
 
 describe('Payments list screen', () => {
   it('shows a loading state, then the Payments with status and the latest PaymentTransaction', async () => {
@@ -114,7 +114,7 @@ describe('Payments list screen', () => {
     renderScreen();
     await screen.findByRole('link', { name: 'order-01' });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'SUCCEEDED');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Status' }), 'Succeeded');
 
     await waitFor(() => expect(refs()).toEqual(['order-03', 'order-06', 'order-09', 'order-12', 'order-15', 'order-18', 'order-21', 'order-24']));
     expect(currentLocation()).toBe('/payments?status=SUCCEEDED');
@@ -125,11 +125,11 @@ describe('Payments list screen', () => {
     renderScreen();
     await screen.findByRole('link', { name: 'order-01' });
 
-    await waitFor(() =>
-      expect(optionNames(screen.getByRole('combobox', { name: 'Gateway' }))).toEqual(['All gateways', 'fake', 'stripe']),
+    await waitFor(async () =>
+      expect(await optionNames(user, screen.getByRole('combobox', { name: 'Gateway' }))).toEqual(['All gateways', 'fake', 'stripe']),
     );
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Gateway' }), 'stripe');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'SUCCEEDED');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Gateway' }), 'stripe');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Status' }), 'Succeeded');
 
     await waitFor(() => expect(refs()).toEqual(['order-06', 'order-12', 'order-18', 'order-24']));
     expect(currentLocation()).toBe('/payments?status=SUCCEEDED&gatewayId=stripe');
@@ -140,10 +140,10 @@ describe('Payments list screen', () => {
     renderScreen();
     await screen.findByRole('link', { name: 'order-01' });
 
-    await waitFor(() =>
-      expect(optionNames(screen.getByRole('combobox', { name: 'Pricing Plan' }))).toEqual(['All Pricing Plans', 'Basic', 'Pro']),
+    await waitFor(async () =>
+      expect(await optionNames(user, screen.getByRole('combobox', { name: 'Pricing Plan' }))).toEqual(['All Pricing Plans', 'Basic', 'Pro']),
     );
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Pricing Plan' }), 'Pro');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Pricing Plan' }), 'Pro');
 
     await waitFor(() => expect(refs()).toEqual(['order-05', 'order-10', 'order-15', 'order-20', 'order-25']));
     expect(currentLocation()).toBe('/payments?pricingPlanId=plan-pro');
@@ -208,7 +208,7 @@ describe('Payments list screen', () => {
     renderScreen();
     await screen.findByRole('link', { name: 'order-24' });
     expect(refs()[0]).toBe('order-24');
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('SUCCEEDED');
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Succeeded');
   });
 
   it('offers to clear the filters when nothing matches', async () => {

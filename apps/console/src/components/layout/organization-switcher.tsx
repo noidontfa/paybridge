@@ -1,5 +1,7 @@
 'use client';
 
+import { useId } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { useCan } from '@/features/auth/hooks/use-operator';
 import { useOrganizationList } from '@/features/platform/hooks/organizations';
 
@@ -21,31 +23,26 @@ function readChoice(): string {
  * Shown only with the Permission to manage Organizations.
  */
 export function OrganizationSwitcher() {
+  const id = useId();
   // Only whoever may manage Organizations works across them.
   const canSwitch = useCan('organizations:manage');
   const { data } = useOrganizationList(canSwitch);
   if (!canSwitch) return null;
   const choice = typeof document === 'undefined' ? ALL : readChoice();
   return (
-    <label className="flex flex-col gap-1 px-2 text-xs text-sidebar-foreground/70">
-      Organization
-      <select
-        aria-label="Organization"
-        className="rounded-md border border-sidebar-border bg-sidebar px-2 py-1.5 text-sm text-sidebar-foreground"
+    <div className="flex flex-col gap-1 px-2 text-xs text-sidebar-foreground/70">
+      <label htmlFor={id}>Organization</label>
+      <OptionSelect
+        id={id}
+        className="w-full border-sidebar-border bg-sidebar text-sidebar-foreground dark:bg-sidebar"
         value={choice}
-        onChange={(event) => {
-          document.cookie = `${COOKIE}=${encodeURIComponent(event.target.value)}; path=/; max-age=31536000; samesite=lax`;
+        options={[{ value: ALL, label: 'All Organizations' }, ...(data?.items ?? []).map((o) => ({ value: o.id, label: o.name }))]}
+        onChange={(organizationId) => {
+          document.cookie = `${COOKIE}=${encodeURIComponent(organizationId)}; path=/; max-age=31536000; samesite=lax`;
           // Every screen reads through the chosen Organization: start afresh.
           window.location.reload();
         }}
-      >
-        <option value={ALL}>All Organizations</option>
-        {(data?.items ?? []).map((organization) => (
-          <option key={organization.id} value={organization.id}>
-            {organization.name}
-          </option>
-        ))}
-      </select>
-    </label>
+      />
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import { seedPricingTables } from '@/mocks/pricing-tables';
 import { MockStore } from '@/mocks/store';
 import { NewPricingTableScreen, PricingTableEditorScreen } from './pricing-table-editor';
 import { PricingTablesScreen } from './pricing-tables-screen';
+import { chooseOption } from '@/test/select';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -93,8 +94,8 @@ describe('the preview', () => {
     const user = userEvent.setup();
     renderWith(admin, <PricingTableEditorScreen id="table-home" />);
     const form = await screen.findByRole('form', { name: 'Pricing Table' });
-    await user.selectOptions(within(form).getByLabelText('Language'), 'en');
-    await user.selectOptions(within(form).getByLabelText('Theme'), 'dark');
+    await chooseOption(user, within(form).getByLabelText('Language'), 'English');
+    await chooseOption(user, within(form).getByLabelText('Theme'), 'Dark');
     await user.click(within(form).getByRole('button', { name: 'Move Pro left' }));
     const preview = screen.getByRole('region', { name: 'Preview' });
     expect(preview).toHaveAttribute('data-theme', 'dark');
@@ -135,7 +136,7 @@ describe('creating a Pricing Table', () => {
     await user.click(within(form).getByRole('checkbox', { name: /^Basic/ }));
     await user.click(within(form).getByRole('checkbox', { name: /^Team/ }));
     expect(within(form).getByRole('checkbox', { name: /^Legacy Starter/ })).toBeDisabled();
-    await user.selectOptions(within(form).getByLabelText('Recommended'), 'plan-basic');
+    await chooseOption(user, within(form).getByLabelText('Recommended'), 'Basic');
     await user.click(within(form).getByRole('button', { name: 'Create Pricing Table' }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalled());

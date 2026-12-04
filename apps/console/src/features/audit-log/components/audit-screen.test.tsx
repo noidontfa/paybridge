@@ -8,6 +8,7 @@ import { createHandlers } from '@/mocks/handlers';
 import { MockStore } from '@/mocks/store';
 import { currentLocation, resetNavigation } from '@/test/fake-navigation';
 import { AuditScreen } from './audit-screen';
+import { chooseOption, optionNames } from '@/test/select';
 
 vi.mock('next/navigation', async () => await import('@/test/fake-navigation'));
 
@@ -69,7 +70,6 @@ const table = () => screen.getByRole('table', { name: 'Audit log' });
 /** The entity ids of the rows, in order. */
 const entityIds = () => within(table()).getAllByText(/^(pay|att|ref)-\d+$/, { selector: 'td span' }).map((e) => e.textContent);
 const rowOf = (entityId: string) => within(table()).getByText(entityId, { selector: 'td span' }).closest('tr')!;
-const optionNames = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent);
 
 describe('Audit log screen', () => {
   it('shows a loading state, then every transition with its cause, newest first', async () => {
@@ -112,13 +112,13 @@ describe('Audit log screen', () => {
     renderScreen();
     await waitFor(() => expect(entityIds()).toHaveLength(20));
 
-    expect(optionNames(screen.getByRole('combobox', { name: 'Entity type' }))).toEqual([
+    expect(await optionNames(user, screen.getByRole('combobox', { name: 'Entity type' }))).toEqual([
       'All entity types',
       'Payment',
       'PaymentTransaction',
       'Refund',
     ]);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Entity type' }), 'PAYMENT_TRANSACTION');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Entity type' }), 'PaymentTransaction');
 
     await waitFor(() => expect(entityIds().slice(0, 3)).toEqual(['att-01', 'att-04', 'att-07']));
     expect(entityIds().every((id) => id?.startsWith('att-'))).toBe(true);
@@ -130,9 +130,9 @@ describe('Audit log screen', () => {
     renderScreen();
     await waitFor(() => expect(entityIds()).toHaveLength(20));
 
-    const triggers = optionNames(screen.getByRole('combobox', { name: 'Trigger' }));
+    const triggers = await optionNames(user, screen.getByRole('combobox', { name: 'Trigger' }));
     expect(triggers).toEqual(expect.arrayContaining(['All triggers', 'operator_resolution', 'operator_note', 'gateway_switch', 'webhook']));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Trigger' }), 'operator_resolution');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Trigger' }), 'operator_resolution');
 
     await waitFor(() => expect(entityIds().slice(0, 3)).toEqual(['ref-02', 'att-04', 'pay-06']));
     expect(within(table()).queryByText('webhook')).not.toBeInTheDocument();
@@ -144,10 +144,10 @@ describe('Audit log screen', () => {
     renderScreen();
     await waitFor(() => expect(entityIds()).toHaveLength(20));
 
-    expect(optionNames(screen.getByRole('combobox', { name: 'Actor' }))).toEqual(['All actors', 'system', 'merchant', 'operator']);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Actor' }), 'system');
+    expect(await optionNames(user, screen.getByRole('combobox', { name: 'Actor' }))).toEqual(['All actors', 'system', 'merchant', 'operator']);
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Actor' }), 'system');
     await waitFor(() => expect(entityIds().slice(0, 3)).toEqual(['att-01', 'pay-03', 'ref-05']));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Entity type' }), 'PAYMENT');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Entity type' }), 'Payment');
     await waitFor(() => expect(entityIds().slice(0, 2)).toEqual(['pay-03', 'pay-09']));
     expect(currentLocation()).toBe('/audit-log?entityType=PAYMENT&actor=system');
   });
@@ -156,8 +156,8 @@ describe('Audit log screen', () => {
     resetNavigation('/audit-log?trigger=webhook&actor=system');
     renderScreen();
     await waitFor(() => expect(entityIds().slice(0, 2)).toEqual(['att-01', 'pay-03']));
-    expect(screen.getByRole('combobox', { name: 'Trigger' })).toHaveValue('webhook');
-    expect(screen.getByRole('combobox', { name: 'Actor' })).toHaveValue('system');
+    expect(screen.getByRole('combobox', { name: 'Trigger' })).toHaveTextContent('webhook');
+    expect(screen.getByRole('combobox', { name: 'Actor' })).toHaveTextContent('system');
   });
 
   it('loads the next page and appends it', async () => {

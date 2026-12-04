@@ -12,6 +12,7 @@ import type { OrganizationList } from '@/features/platform/api/organizations';
 import { organizationKeys } from '@/features/platform/hooks/organizations';
 import { reviewKeys } from '@/features/reviews/hooks/reviews';
 import { AppSidebar } from './app-sidebar';
+import { chooseOption, optionNames } from '@/test/select';
 
 const pathname = vi.hoisted(() => ({ current: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
@@ -173,18 +174,18 @@ describe('Console sidebar', () => {
     const superAdmin: Operator = { id: 'sa', name: 'Sam Super', role: 'SUPER_ADMIN', organization: null, permissions: ['payments:view', 'organizations:manage'] };
     const organizations = { items: [{ id: '6f1f3f0e-3b8e-4c43-9a5c-1f2d3e4f5a6b', name: 'Acme Retail', status: 'ACTIVE' as const, apiKeys: { payments: 0, agent: 0 } }] };
 
-    it('is offered to a Super Admin, with All Organizations and each Organization', () => {
+    it('is offered to a Super Admin, with All Organizations and each Organization', async () => {
       renderShell('/', null, superAdmin, organizations);
       const select = screen.getByRole('combobox', { name: 'Organization' });
-      expect(within(select).getByRole('option', { name: 'All Organizations' })).toBeInTheDocument();
-      expect(within(select).getByRole('option', { name: 'Acme Retail' })).toBeInTheDocument();
+      expect(select).toHaveTextContent('All Organizations');
+      expect(await optionNames(userEvent.setup(), select)).toEqual(['All Organizations', 'Acme Retail']);
     });
 
     it('remembers the choice in the organization cookie', async () => {
       const reload = vi.fn();
       vi.stubGlobal('location', { ...window.location, reload });
       renderShell('/', null, superAdmin, organizations);
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Organization' }), 'Acme Retail');
+      await chooseOption(userEvent.setup(), screen.getByRole('combobox', { name: 'Organization' }), 'Acme Retail');
       expect(document.cookie).toContain('pb_org=6f1f3f0e-3b8e-4c43-9a5c-1f2d3e4f5a6b');
       expect(reload).toHaveBeenCalled();
       vi.unstubAllGlobals();

@@ -3,10 +3,11 @@
 /**
  * Filter controls for the shared data table. Each is a small controlled
  * component; the list screen wires their values to `useTableUrlState`.
- * Native `select` and date inputs keep them keyboard- and phone-friendly.
+ * Native date inputs keep them keyboard- and phone-friendly.
  */
 import { SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/utils/cn';
@@ -87,16 +88,7 @@ export function FilterSelect({
   options: readonly { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
-  return (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className={cn(CONTROL, 'max-w-full')}>
-      <option value="">{allLabel}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
+  return <OptionSelect aria-label={label} value={value} options={[{ value: '', label: allLabel }, ...options]} onChange={onChange} />;
 }
 
 export function DateFilter({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {

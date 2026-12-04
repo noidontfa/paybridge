@@ -9,6 +9,7 @@ import { createHandlers } from '@/mocks/handlers';
 import { MockStore } from '@/mocks/store';
 import { seedWebhookDeliveries } from '@/mocks/webhook-deliveries';
 import { WebhookEndpointsScreen } from './webhook-endpoints-screen';
+import { chooseOption } from '@/test/select';
 
 vi.mock('next/navigation', async () => await import('@/test/fake-navigation'));
 
@@ -133,7 +134,7 @@ describe('WebhookEndpointsScreen', () => {
 
     await user.click(within(await rowOf()).getByRole('button', { name: 'Roll secret https://erp.example.com/hook' }));
     const form = screen.getByRole('form', { name: 'Roll signing secret' });
-    await user.selectOptions(within(form).getByLabelText('Keep the old secret valid for'), '24 hours');
+    await chooseOption(user, within(form).getByLabelText('Keep the old secret valid for'), '24 hours');
     await user.click(within(form).getByRole('button', { name: 'Roll secret' }));
 
     const banner = await screen.findByRole('status', { name: 'New signing secret' });
@@ -154,7 +155,7 @@ describe('WebhookEndpointsScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Roll secret https://erp.example.com/hook' }));
     const form = screen.getByRole('form', { name: 'Roll signing secret' });
-    await user.selectOptions(within(form).getByLabelText('Keep the old secret valid for'), 'Not at all');
+    await chooseOption(user, within(form).getByLabelText('Keep the old secret valid for'), 'Not at all');
     await user.click(within(form).getByRole('button', { name: 'Roll secret' }));
 
     await screen.findByRole('status', { name: 'New signing secret' });
