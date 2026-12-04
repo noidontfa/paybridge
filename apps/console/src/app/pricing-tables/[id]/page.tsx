@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/page-header';
-import { PricingTableEditorScreen } from '@/features/pricing-tables/components/pricing-table-editor';
+import { PricingTableViewScreen } from '@/features/pricing-tables/components/pricing-table-view';
 
 export const metadata = { title: 'Pricing Table' };
 
@@ -7,12 +7,8 @@ export default async function PricingTablePage({ params }: { params: Promise<{ i
   const { id } = await params;
   return (
     <>
-      <PageHeader
-        title="Pricing Table"
-        description="Changes show on every page that embeds it, without pasting the snippet again."
-        current="Edit"
-      />
-      <PricingTableEditorScreen id={id} />
+      <PageHeader title="Pricing Table" description="Its settings, preview and the snippet that embeds it." current="Details" />
+      <PricingTableViewScreen id={id} />
     </>
   );
 }

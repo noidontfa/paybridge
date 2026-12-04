@@ -9,8 +9,9 @@ import type { Operator } from '@/features/auth/utils/operator';
 import { createHandlers } from '@/mocks/handlers';
 import { seedPricingPlans } from '@/mocks/pricing-plans';
 import { MockStore } from '@/mocks/store';
-import { PricingPlanEditorScreen } from './pricing-plan-editor';
+import { NewPricingPlanScreen, PricingPlanEditorScreen } from './pricing-plan-editor';
 import { PricingPlansScreen } from './pricing-plans-screen';
+import { PricingPlanViewScreen } from './pricing-plan-view';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -51,6 +52,41 @@ describe('Pricing Plans for an Operator', () => {
   });
 });
 
+describe('creating a Pricing Plan', () => {
+  it('has the Create button above the fields', async () => {
+    renderWith(admin, <NewPricingPlanScreen />);
+    const form = await screen.findByRole('form', { name: 'Pricing Plan' });
+    const create = within(form).getByRole('button', { name: 'Create Pricing Plan' });
+    expect(create.compareDocumentPosition(within(form).getByLabelText('Name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('editing a Pricing Plan', () => {
+  it('has Save changes above the fields, and saves from there', async () => {
+    const user = userEvent.setup();
+    renderWith(admin, <PricingPlanEditorScreen id="plan-pro" />);
+    const form = await screen.findByRole('form', { name: 'Pricing Plan' });
+    const save = within(form).getByRole('button', { name: 'Save changes' });
+    expect(save.compareDocumentPosition(within(form).getByLabelText('Name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(save);
+    expect(await screen.findByRole('status', { name: 'Saved' })).toBeInTheDocument();
+  });
+});
+
+describe('viewing a Pricing Plan', () => {
+  it('offers Edit to those who may manage pricing', async () => {
+    renderWith(admin, <PricingPlanViewScreen id="plan-pro" />);
+    expect(await screen.findByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/pricing-plans/plan-pro/edit');
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('shows an Operator no Edit link', async () => {
+    renderWith(operator, <PricingPlanViewScreen id="plan-pro" />);
+    expect(await screen.findByRole('region', { name: 'Details' })).toHaveTextContent('Pro');
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+});
+
 describe('archiving a Pricing Plan', () => {
   it('names the Pricing Tables that show it before archiving', async () => {
     server.use(
@@ -72,6 +108,28 @@ describe('archiving a Pricing Plan', () => {
     store.pricingPlans[0]!.features = [{ text: '<b>bold</b>', included: true }];
     renderWith(admin, <PricingPlanEditorScreen id={store.pricingPlans[0]!.id} />);
     expect(await screen.findByDisplayValue('<b>bold</b>')).toBeInTheDocument();
+  });
+});
+
+describe('deleting a Pricing Plan', () => {
+  it('asks first, and deletes only once confirmed', async () => {
+    const user = userEvent.setup();
+    renderWith(admin, <PricingPlanEditorScreen id="plan-pro" />);
+    let requests = 0;
+    server.use(
+      http.delete('*/api/bff/internal/pricing-plans/plan-pro', () => {
+        requests += 1;
+        return HttpResponse.json({ deleted: true });
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Delete…' }));
+    await user.click(within(screen.getByRole('group', { name: 'Delete Pricing Plan' })).getByRole('button', { name: 'Keep it' }));
+    expect(requests).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Delete…' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Pricing Plan' }));
+    await vi.waitFor(() => expect(requests).toBe(1));
   });
 });
 

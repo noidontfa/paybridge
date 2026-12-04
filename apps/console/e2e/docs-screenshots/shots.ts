@@ -141,7 +141,7 @@ export const SHOTS: readonly Shot[] = [
     mode: 'test',
     setup: async (page) => {
       const { id } = await post<{ id: string }>(page, 'pricing-plans', planInput('Pro', '299000', 'For growing teams', [{ text: 'Unlimited projects', included: true }]));
-      await page.goto(`/pricing-plans/${id}`);
+      await page.goto(`/pricing-plans/${id}/edit`);
       await page.getByRole('region', { name: 'Copy to Live' }).waitFor();
     },
     locator: (page) => page.getByRole('region', { name: 'Copy to Live' }),

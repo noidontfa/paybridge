@@ -19,6 +19,15 @@ describe('page header', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Exceptions' })).toBeInTheDocument();
   });
 
+  it('links the parent page between the section and the current one', () => {
+    render(
+      <SidebarProvider>
+        <PageHeader title="Edit" current="Edit" parent={{ title: 'Details', url: '/exceptions/one' }} />
+      </SidebarProvider>,
+    );
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/exceptions/one');
+  });
+
   it('carries the Mode toggle on every page', () => {
     render(
       <SidebarProvider>

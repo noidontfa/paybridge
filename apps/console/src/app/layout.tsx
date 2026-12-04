@@ -48,7 +48,7 @@ export default async function RootLayout({ children, modal }: { children: React.
                     <SidebarProvider>
                       <DensityEffect />
                       <AppSidebar />
-                      <SidebarInset className="min-w-0 overflow-x-hidden">
+                      <SidebarInset className="min-w-0 overflow-x-clip">
                         {getEnvironment().mockMode && <MockBanner />}
                         <TestDataBanner />
                         {children}

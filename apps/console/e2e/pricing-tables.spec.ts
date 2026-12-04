@@ -43,12 +43,11 @@ test('builds a Pricing Table, previews it and copies its snippet', async ({ page
 
   await form.getByRole('button', { name: 'Create Pricing Table' }).click();
 
-  // The editor reopens on the saved Pricing Table, with its snippet.
+  // Its view opens, with its snippet.
   await expect(page).toHaveURL(/\/pricing-tables\/[^/]+$/, { timeout: 30_000 });
   await expect(page).not.toHaveURL('/pricing-tables/new');
   const tableId = decodeURIComponent(page.url().split('/').pop()!);
-  const saved = page.getByRole('form', { name: 'Pricing Table' });
-  await expect(saved.getByLabel('Name', { exact: true })).toHaveValue(name);
+  await expect(page.getByRole('region', { name: 'Details' })).toContainText(name);
   await expect(page.getByRole('list', { name: 'Card order' }).getByRole('listitem')).toHaveText([/Basic/, /Pro/]);
 
   const embed = page.getByRole('region', { name: 'Embed' });
@@ -66,6 +65,10 @@ test('builds a Pricing Table, previews it and copies its snippet', async ({ page
   expect(copied).toContain('/v1/paybridge.js');
   expect(copied).toContain(`data-key="${publishableKey}"`);
   expect(copied).toContain(`data-table="${tableId}"`);
+
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page).toHaveURL(/\/edit$/, { timeout: 30_000 });
+  await expect(page.getByRole('form', { name: 'Pricing Table' }).getByLabel('Name', { exact: true })).toHaveValue(name);
 });
 
 test('shows the API refusal of a Pricing Table without Pricing Plans', async ({ page }) => {

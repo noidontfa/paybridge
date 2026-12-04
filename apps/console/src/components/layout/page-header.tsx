@@ -13,12 +13,25 @@ import {
 } from '@/components/ui/breadcrumb';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { breadcrumbFor } from '@/components/layout/navigation';
+import { breadcrumbFor, type Crumb } from '@/components/layout/navigation';
 import { ModeToggle } from '@/features/mode/components/mode-toggle';
 
-/** `current` names the item a detail page shows (an id), added after the section crumb. */
-export function PageHeader({ title, description, current }: { title: string; description?: string; current?: string }) {
-  const trail = breadcrumbFor(usePathname(), current);
+/**
+ * `current` names the item a detail page shows (an id), added after the section
+ * crumb. `parent` is a page between the two, such as the view behind an editor.
+ */
+export function PageHeader({
+  title,
+  description,
+  current,
+  parent,
+}: {
+  title: string;
+  description?: string;
+  current?: string;
+  parent?: Crumb;
+}) {
+  const trail = breadcrumbFor(usePathname(), current, parent);
   return (
     <>
       <header className="flex h-14 shrink-0 items-center gap-2 px-4">
@@ -28,9 +41,11 @@ export function PageHeader({ title, description, current }: { title: string; des
           <BreadcrumbList>
             {trail.map((crumb, index) => {
               const last = index === trail.length - 1;
+              // Narrow screens keep only the current page, and its parent as the way back.
+              const kept = last || (parent !== undefined && crumb.url === parent.url);
               return (
                 <Fragment key={`${crumb.title}-${index}`}>
-                  <BreadcrumbItem className={last ? undefined : 'hidden md:inline-flex'}>
+                  <BreadcrumbItem className={kept ? undefined : 'hidden md:inline-flex'}>
                     {last ? (
                       <BreadcrumbPage>{crumb.title}</BreadcrumbPage>
                     ) : crumb.url ? (
@@ -39,7 +54,7 @@ export function PageHeader({ title, description, current }: { title: string; des
                       <span>{crumb.title}</span>
                     )}
                   </BreadcrumbItem>
-                  {!last && <BreadcrumbSeparator className="hidden md:block" />}
+                  {!last && <BreadcrumbSeparator className={kept ? undefined : 'hidden md:block'} />}
                 </Fragment>
               );
             })}
