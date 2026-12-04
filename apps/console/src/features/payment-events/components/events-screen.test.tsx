@@ -10,6 +10,7 @@ import { MockStore } from '@/mocks/store';
 import { currentLocation, resetNavigation } from '@/test/fake-navigation';
 import { EventDetailScreen } from './event-detail-screen';
 import { EventsScreen } from './events-screen';
+import { chooseOption, optionNames } from '@/test/select';
 
 vi.mock('next/navigation', async () => await import('@/test/fake-navigation'));
 
@@ -50,7 +51,6 @@ const rowIds = () =>
   within(table())
     .getAllByRole('link', { name: /^Payment (created|succeeded)$/ })
     .map((a) => a.getAttribute('href')!.replace('/events/', ''));
-const optionNames = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent);
 
 describe('Events screen', () => {
   it('shows a loading state, then type, Payment, created and published time, newest first', async () => {
@@ -76,7 +76,7 @@ describe('Events screen', () => {
     wrap(<EventsScreen />);
     await screen.findAllByRole('link', { name: 'Payment created' });
 
-    expect(optionNames(screen.getByRole('combobox', { name: 'Type' }))).toEqual([
+    expect(await optionNames(user, screen.getByRole('combobox', { name: 'Type' }))).toEqual([
       'All types',
       'Payment created',
       'Payment succeeded',
@@ -84,7 +84,7 @@ describe('Events screen', () => {
       'Payment expired',
       'Payment requires review',
     ]);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'PaymentSucceeded');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Type' }), 'Payment succeeded');
 
     await waitFor(() => expect(rowIds()).toHaveLength(12));
     expect(rowIds()[0]).toBe('evt-02');
@@ -96,12 +96,12 @@ describe('Events screen', () => {
     wrap(<EventsScreen />);
     await screen.findAllByRole('link', { name: 'Payment created' });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Published' }), 'false');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Published' }), 'Unpublished only');
     await waitFor(() => expect(rowIds().slice(0, 3)).toEqual(['evt-03', 'evt-06', 'evt-09']));
     expect(within(table()).getAllByText('Unpublished')).toHaveLength(rowIds().length);
     expect(currentLocation()).toBe('/events?published=false');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Published' }), 'true');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Published' }), 'Published only');
     await waitFor(() => expect(rowIds().slice(0, 3)).toEqual(['evt-01', 'evt-02', 'evt-04']));
     expect(screen.queryByText('Unpublished')).not.toBeInTheDocument();
   });
@@ -112,8 +112,8 @@ describe('Events screen', () => {
     await screen.findAllByRole('link', { name: 'Payment created' });
     // Odd and divisible by three: 3, 9, 15, 21.
     expect(rowIds()).toEqual(['evt-03', 'evt-09', 'evt-15', 'evt-21']);
-    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveValue('PaymentCreated');
-    expect(screen.getByRole('combobox', { name: 'Published' })).toHaveValue('false');
+    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent('Payment created');
+    expect(screen.getByRole('combobox', { name: 'Published' })).toHaveTextContent('Unpublished only');
   });
 
   it('loads the next page and appends it', async () => {

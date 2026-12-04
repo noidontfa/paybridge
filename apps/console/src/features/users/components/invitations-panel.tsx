@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { OptionSelect } from '@/components/shared/option-select';
 import { ErrorState } from '@/components/shared/data-states';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -95,16 +96,16 @@ export function InvitationsPanel() {
               <label htmlFor="invite-role" className="text-sm font-medium">
                 Role
               </label>
-              <select
+              <OptionSelect<InvitableRole>
                 id="invite-role"
                 value={role}
-                onChange={(event) => setRole(event.target.value as InvitableRole)}
-                className="h-9 rounded-md border bg-background px-2 text-sm"
-              >
-                <option value="OPERATOR">Operator</option>
-                <option value="ORGANIZATION_ADMIN">Organization Admin</option>
-                {canInviteSuperAdmin && <option value="SUPER_ADMIN">Super Admin</option>}
-              </select>
+                options={[
+                  { value: 'OPERATOR', label: 'Operator' },
+                  { value: 'ORGANIZATION_ADMIN', label: 'Organization Admin' },
+                  ...(canInviteSuperAdmin ? [{ value: 'SUPER_ADMIN' as const, label: 'Super Admin' }] : []),
+                ]}
+                onChange={setRole}
+              />
             </div>
             <Button type="submit" disabled={send.isPending}>
               {send.isPending ? 'Sending…' : 'Send invitation'}

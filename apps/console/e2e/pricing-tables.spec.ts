@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseOption } from './select';
 
 // Builds a Pricing Table in the mock store and copies its snippet. Each test
 // uses its own names, so the seeded data and parallel runs are not disturbed.
@@ -17,7 +18,7 @@ test('builds a Pricing Table, previews it and copies its snippet', async ({ page
     data: { label: `Website ${suffix}`, allowedOrigins: ['https://shop.example'] },
   });
   expect(key.ok()).toBe(true);
-  const { id: keyId, key: publishableKey } = (await key.json()) as { id: string; key: string };
+  const { key: publishableKey } = (await key.json()) as { id: string; key: string };
 
   await page.goto('/pricing-tables');
   await page.getByRole('link', { name: 'New Pricing Table' }).click();
@@ -29,10 +30,10 @@ test('builds a Pricing Table, previews it and copies its snippet', async ({ page
   await form.getByRole('checkbox', { name: /^Pro/ }).check();
   await form.getByRole('checkbox', { name: /^Basic/ }).check();
   await form.getByRole('button', { name: 'Move Basic left' }).click();
-  await form.getByLabel('Recommended').selectOption({ label: 'Pro' });
+  await chooseOption(form.getByLabel('Recommended'), 'Pro');
   await form.getByLabel('Main colour').fill('#16a34a');
-  await form.getByLabel('Theme').selectOption('dark');
-  await form.getByLabel('Language').selectOption('en');
+  await chooseOption(form.getByLabel('Theme'), 'Dark');
+  await chooseOption(form.getByLabel('Language'), 'English');
   await form.getByLabel('Button text').fill('Buy now');
 
   const preview = page.getByRole('region', { name: 'Preview' });
@@ -52,8 +53,9 @@ test('builds a Pricing Table, previews it and copies its snippet', async ({ page
 
   const embed = page.getByRole('region', { name: 'Embed' });
   const picker = embed.getByRole('combobox', { name: 'Publishable Key' });
-  await picker.selectOption(keyId);
-  await expect(picker).toHaveValue(keyId);
+  const keyOption = `Website ${suffix} (https://shop.example)`;
+  await chooseOption(picker, keyOption);
+  await expect(picker).toContainText(keyOption);
   const snippet = embed.getByLabel('Snippet', { exact: true });
   await expect(snippet).toContainText(`data-key="${publishableKey}"`);
   await expect(snippet).toContainText(`data-table="${tableId}"`);

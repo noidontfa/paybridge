@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { createSeededStore } from '../src/mocks/seed';
 import { queryWebhookDeliveries, SEED_ENDPOINTS } from '../src/mocks/webhook-deliveries';
+import { chooseOption } from './select';
 
 // The mock store is deterministic, so the expected rows come from the same seed the server uses.
 // Resending changes the store, so this spec runs in the `mutations` project, one test at a time.
 test.describe.configure({ mode: 'serial' });
 
 const store = createSeededStore();
+const erpUrl = store.webhookEndpoints.find((e) => e.id === SEED_ENDPOINTS.erp)!.url;
 const kind = queryWebhookDeliveries(store, new URLSearchParams(`endpointId=${SEED_ENDPOINTS.erp}`)).items[0]!.eventKind;
 const erpOfKind = queryWebhookDeliveries(store, new URLSearchParams(`endpointId=${SEED_ENDPOINTS.erp}&kind=${kind}&limit=100`));
 const failed = queryWebhookDeliveries(store, new URLSearchParams(`endpointId=${SEED_ENDPOINTS.crm}&status=FAILED&limit=100`));
@@ -19,17 +21,17 @@ test('filters deliveries by endpoint, status and event, and keeps the view acros
   const table = page.getByRole('table', { name: 'Webhook deliveries' });
   await expect(table.getByRole('link').first()).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'Webhook Endpoint' }).selectOption(SEED_ENDPOINTS.erp);
-  await page.getByRole('combobox', { name: 'Event' }).selectOption(kind);
+  await chooseOption(page.getByRole('combobox', { name: 'Webhook Endpoint' }), erpUrl);
+  await chooseOption(page.getByRole('combobox', { name: 'Event' }), kind);
   await expect(page).toHaveURL(new RegExp(`kind=${kind}`));
   await expect(table.getByRole('row')).toHaveCount(erpOfKind.items.length + 1);
   await expect(table.getByText('Delivered').first()).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Event' })).toHaveValue(kind);
+  await expect(page.getByRole('combobox', { name: 'Event' })).toContainText(kind);
   await expect(table.getByRole('row')).toHaveCount(erpOfKind.items.length + 1);
 
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('FAILED');
+  await chooseOption(page.getByRole('combobox', { name: 'Status' }), 'Failed');
   await expect(page.getByText('No deliveries match these filters')).toBeVisible();
 });
 

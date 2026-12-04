@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { queryCallbacks } from '../src/mocks/callbacks';
 import { createSeededStore } from '../src/mocks/seed';
+import { chooseOption } from './select';
 
 // The mock store is deterministic, so the expected rows come from the same seed the server uses.
 const store = createSeededStore();
@@ -14,14 +15,14 @@ test('filters Callbacks by gateway and status, keeps the view across a reload, a
   const table = page.getByRole('table', { name: 'Callbacks' });
   await expect(table.getByRole('link').first()).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'Gateway' }).selectOption('fake');
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('FAILED');
+  await chooseOption(page.getByRole('combobox', { name: 'Gateway' }), 'fake');
+  await chooseOption(page.getByRole('combobox', { name: 'Status' }), 'Failed');
   await expect(page).toHaveURL(/gatewayId=fake/);
   await expect(page).toHaveURL(/status=FAILED/);
   await expect(table.getByRole('row')).toHaveCount(failedFake.items.length + 1);
 
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Status' })).toHaveValue('FAILED');
+  await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Failed');
   await expect(table.getByRole('row')).toHaveCount(failedFake.items.length + 1);
 
   await table.getByRole('link').first().click();

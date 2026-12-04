@@ -12,6 +12,7 @@ import { currentLocation, resetNavigation } from '@/test/fake-navigation';
 import { ReviewDetail } from '@/features/reviews/components/review-detail';
 import { ExceptionsScreen } from './exceptions-screen';
 import { ReviewModal } from './review-modal';
+import { chooseOption } from '@/test/select';
 
 vi.mock('next/navigation', async () => await import('@/test/fake-navigation'));
 
@@ -132,7 +133,7 @@ describe('Exceptions list screen', () => {
     renderScreen();
     await screen.findByText('order-ambiguous');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Review reason' }), 'DUPLICATE_SUCCESS');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Review reason' }), 'Duplicate success');
 
     await waitFor(() => expect(rows()).toEqual(['order-duplicate']));
     expect(currentLocation()).toBe('/exceptions?reason=DUPLICATE_SUCCESS');
@@ -143,7 +144,7 @@ describe('Exceptions list screen', () => {
     renderScreen();
     await screen.findByText('order-ambiguous');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Gateway' }), 'fake');
+    await chooseOption(user, screen.getByRole('combobox', { name: 'Gateway' }), 'fake');
 
     await waitFor(() => expect(rows()).toEqual(['order-mismatch']));
     expect(currentLocation()).toBe('/exceptions?gatewayId=fake');
@@ -169,7 +170,7 @@ describe('Exceptions list screen', () => {
     resetNavigation('/exceptions?state=closed&gatewayId=fake');
     renderScreen();
     await screen.findByText('order-resolved');
-    expect(screen.getByRole('combobox', { name: 'Gateway' })).toHaveValue('fake');
+    expect(screen.getByRole('combobox', { name: 'Gateway' })).toHaveTextContent('fake');
   });
 
   it('offers to clear the filters when none match', async () => {

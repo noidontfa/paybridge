@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { queryPayments } from '../src/mocks/payments-list';
 import { createSeededStore } from '../src/mocks/seed';
+import { chooseOption } from './select';
 
 // The mock store is deterministic, so the expected rows come from the same seed the server uses.
 const store = createSeededStore();
@@ -14,15 +15,15 @@ test('filters Payments, keeps the view across a reload, and opens a Payment', as
   const table = page.getByRole('table', { name: 'Payments' });
   await expect(table.getByRole('link').first()).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('SUCCEEDED');
-  await page.getByRole('combobox', { name: 'Gateway' }).selectOption('stripe');
+  await chooseOption(page.getByRole('combobox', { name: 'Status' }), 'Succeeded');
+  await chooseOption(page.getByRole('combobox', { name: 'Gateway' }), 'stripe');
   await expect(page).toHaveURL(/status=SUCCEEDED/);
   await expect(page).toHaveURL(/gatewayId=stripe/);
   await expect(table.getByRole('link').first()).toHaveText(first.upstreamReference);
 
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Status' })).toHaveValue('SUCCEEDED');
-  await expect(page.getByRole('combobox', { name: 'Gateway' })).toHaveValue('stripe');
+  await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Succeeded');
+  await expect(page.getByRole('combobox', { name: 'Gateway' })).toContainText('stripe');
   await expect(table.getByRole('link').first()).toHaveText(first.upstreamReference);
   await expect(table.getByRole('row').nth(1)).toContainText('stripe');
 
@@ -87,7 +88,7 @@ test('filters Payments by Pricing Plan and shows the checkout origin', async ({ 
   await page.goto('/payments');
   const table = page.getByRole('table', { name: 'Payments' });
   await expect(table.getByRole('link').first()).toBeVisible();
-  await page.getByRole('combobox', { name: 'Pricing Plan' }).selectOption({ label: plan.name });
+  await chooseOption(page.getByRole('combobox', { name: 'Pricing Plan' }), plan.name);
   await expect(page).toHaveURL(`/payments?pricingPlanId=${plan.id}`);
   await expect(table.getByRole('link').first()).toHaveText(first.upstreamReference);
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { queryPaymentEvents, queryStatusTransitions } from '../src/mocks/events-audit';
 import { createSeededStore } from '../src/mocks/seed';
+import { chooseOption } from './select';
 
 // The mock store is deterministic, so the expected rows come from the same seed the server uses.
 const store = createSeededStore();
@@ -15,13 +16,13 @@ test('filters Payment Events to the unpublished ones, then opens one and sees it
   const table = page.getByRole('table', { name: 'Payment Events' });
   await expect(table.getByRole('row')).not.toHaveCount(1);
 
-  await page.getByRole('combobox', { name: 'Published' }).selectOption('false');
+  await chooseOption(page.getByRole('combobox', { name: 'Published' }), 'Unpublished only');
   await expect(page).toHaveURL(/published=false/);
   await expect(table.getByRole('row').nth(1)).toContainText('Unpublished');
   await expect(table.getByText('Unpublished')).toHaveCount(Math.min(20, stuck.items.length));
 
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Published' })).toHaveValue('false');
+  await expect(page.getByRole('combobox', { name: 'Published' })).toContainText('Unpublished only');
 
   await table.getByRole('row').nth(1).getByRole('link').first().click();
   await expect(page).toHaveURL(`/events/${first.id}`);
@@ -39,7 +40,7 @@ test('filters the Audit log to operator resolutions and follows a row to its Pay
   const table = page.getByRole('table', { name: 'Audit log' });
   await expect(table.getByRole('row')).not.toHaveCount(1);
 
-  await page.getByRole('combobox', { name: 'Trigger' }).selectOption('operator_resolution');
+  await chooseOption(page.getByRole('combobox', { name: 'Trigger' }), 'operator_resolution');
   await expect(page).toHaveURL(/trigger=operator_resolution/);
   await expect(table.getByRole('row').nth(1)).toContainText('operator_resolution');
   await expect(table.getByRole('row').nth(1)).toContainText(first.reason!);

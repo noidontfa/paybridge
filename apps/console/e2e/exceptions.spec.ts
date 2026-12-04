@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { queryReviews, summarizeReviews } from '../src/mocks/reviews';
 import { createSeededStore } from '../src/mocks/seed';
+import { chooseOption } from './select';
 
 // The mock store is deterministic, so the expected figures come from the same seed the server uses.
 const store = createSeededStore();
@@ -24,7 +25,7 @@ test('filters by reason, opens a Review modal, shows the full page on a reload, 
   const table = page.getByRole('table', { name: 'Exceptions' });
   await expect(table.getByRole('row').nth(1)).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'Review reason' }).selectOption('AMOUNT_MISMATCH');
+  await chooseOption(page.getByRole('combobox', { name: 'Review reason' }), 'Amount mismatch');
   await expect(page).toHaveURL(/reason=AMOUNT_MISMATCH/);
   await expect(table.getByRole('row')).toHaveCount(mismatch.length + 1);
 
