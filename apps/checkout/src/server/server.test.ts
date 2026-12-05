@@ -257,33 +257,76 @@ describe('the checkout page', () => {
 describe('the return page', () => {
   const returnPage = () =>
     fetch(`${base}/return?paymentId=p1&key=${KEY}&back=${encodeURIComponent(`${SHOP}/`)}&vnp_ResponseCode=00`);
+  const policyOf = (res: Response) => res.headers.get('content-security-policy') ?? '';
+  const nonceOf = (res: Response) => /'nonce-([A-Za-z0-9+/=_-]+)'/.exec(policyOf(res))?.[1];
 
   it('is a top-level page that may not be framed, calling only the API', async () => {
     const res = await returnPage();
 
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
-    const policy = res.headers.get('content-security-policy') ?? '';
+    const policy = policyOf(res);
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain('connect-src https://api.paybridge.example');
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(policy).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-        "connect-src https://api.paybridge.example; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      `default-src 'self'; script-src 'self' 'nonce-${nonceOf(res)}'; style-src 'self' 'unsafe-inline'; ` +
+        "img-src 'self' data:; connect-src https://api.paybridge.example; frame-ancestors 'none'; " +
+        "base-uri 'none'; form-action 'none'",
     );
-    const html = await res.text();
-    expect(html).toContain('/assets/return.js');
-    expect(html).not.toContain('vnp_ResponseCode');
+    expect(await res.text()).not.toContain('vnp_ResponseCode');
   });
 
-  it('serves its script', async () => {
-    const res = await fetch(`${base}/assets/return.js`);
+  it('allows a new nonce each time', async () => {
+    const first = nonceOf(await returnPage());
+    const second = nonceOf(await returnPage());
+
+    expect(first).toMatch(/^.{20,}$/);
+    expect(second).toMatch(/^.{20,}$/);
+    expect(second).not.toBe(first);
+  });
+
+  it("puts the response's nonce on every script, inline ones included", async () => {
+    const res = await returnPage();
+    const tags = (await res.text()).match(/<script\b[^>]*>/g) ?? [];
+
+    expect(tags.some((tag) => !tag.includes(' src='))).toBe(true);
+    for (const tag of tags) expect(tag).toContain(`nonce="${nonceOf(res)}"`);
+  });
+
+  it('takes its scripts, stylesheet and font from this app', async () => {
+    const html = await (await returnPage()).text();
+    const scripts = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!);
+    const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]!);
+
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(styles.length).toBeGreaterThan(0);
+    for (const path of [...scripts, ...styles]) {
+      expect(path).toMatch(/^\/[^/]/);
+      expect((await fetch(`${base}${path}`)).status).toBe(200);
+    }
+    const sheets = await Promise.all(
+      styles.map(async (path) => ({ path, css: await (await fetch(`${base}${path}`)).text() })),
+    );
+    const fonts = sheets.flatMap(({ path, css }) =>
+      [...css.matchAll(/url\(["']?([^"')]+\.woff2[^"')]*)/g)].map((m) => new URL(m[1]!, `${base}${path}`)),
+    );
+    expect(fonts.length).toBeGreaterThan(0);
+    for (const font of fonts) {
+      expect(font.origin).toBe(base);
+      expect((await fetch(font)).status).toBe(200);
+    }
+  });
+
+  it('answers HEAD with the same headers and no body', async () => {
+    const res = await fetch(`${base}/return`, { method: 'HEAD' });
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
-    expect(await res.text()).toBe(built('return.js'));
+    expect(nonceOf(res)).toBeDefined();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.text()).toBe('');
   });
 
   it('does not ask the API anything itself', async () => {

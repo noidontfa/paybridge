@@ -18,6 +18,7 @@ import {
   type SdkMessage,
 } from '../shared/messages.js';
 import { returnPageUrl } from '../return/return-context.js';
+import { lookOf, type Look } from '../shared/look.js';
 import { readEmail } from './email.js';
 import { nextActionView } from './next-actions.js';
 import { checkoutSessionToken } from './session-token.js';
@@ -75,6 +76,8 @@ class Checkout {
   private language: Language;
   private payment: CheckoutPayment | null = null;
   private plan: PricingTablePlan | null = null;
+  /** The Pricing Table's theme and main colour, for the return page. */
+  private look: Look = {};
   private poll: ReturnType<typeof setTimeout> | undefined;
   private finished = false;
   /** The attempt the Customer is looking at; a failure of it sends them back to the choice. */
@@ -96,6 +99,7 @@ class Checkout {
     try {
       const table = await this.api.pricingTable(this.init.tableId);
       this.language = table.language;
+      this.look = lookOf(table.theme, table.mainColor);
       applyTheme(table);
       const plan = table.plans.find((p) => p.id === this.init.planId);
       if (!plan) throw new CheckoutUnavailableError('PRICING_PLAN_NOT_FOUND');
@@ -244,6 +248,7 @@ class Checkout {
       publishableKey: key!,
       hostOrigin: hostOrigin!,
       language: this.language,
+      ...this.look,
     });
   }
 

@@ -2,7 +2,8 @@ import { checkoutApi } from '../shared/api';
 import type { Deployment } from './deployment';
 
 // The Content-Security-Policies of the checkout page and the return page, and
-// the API question that decides who may frame the checkout.
+// the API question that decides who may frame the checkout. A page Next.js
+// renders gets its policy in `src/proxy.ts` (`nonce-page.ts`).
 
 /** Asks the API, as the checkout app, which websites may frame the page. */
 export async function frameAncestors(
@@ -49,17 +50,25 @@ export function checkoutPagePolicy(ancestors: readonly string[], apiUrl: string)
 }
 
 /** The return page's policy: top level only, scripts from this app, requests to the API. */
-export function returnPagePolicy(apiUrl: string): string {
+export function returnPagePolicy(apiUrl: string, nonce: string): string {
   return [
     `default-src 'self'`,
-    `script-src 'self'`,
+    `script-src 'self' ${inlineScripts(nonce)}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data:`,
-    `connect-src ${apiUrl}`,
+    `connect-src ${apiUrl}${development ? " 'self'" : ''}`,
     `frame-ancestors 'none'`,
     `base-uri 'none'`,
     `form-action 'none'`,
   ].join('; ');
+}
+
+/** `next dev` only: React evaluates code, and reloads over a socket to this app. */
+const development = process.env.NODE_ENV === 'development';
+
+/** The inline scripts Next.js writes into a page, and no others: those carrying the nonce. */
+function inlineScripts(nonce: string): string {
+  return `'nonce-${nonce}'${development ? " 'unsafe-eval'" : ''}`;
 }
 
 function isOrigin(value: string): boolean {

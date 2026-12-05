@@ -19,14 +19,18 @@ export function script(body: string, cacheControl: string, headers: Record<strin
   });
 }
 
-/** A page's HTML under its own policy; never cached, never leaking its address. */
-export function html(status: number, body: string, policy: string): Response {
-  return respond(status, 'text/html; charset=utf-8', body, {
+/** A page's headers: its own policy; never cached, never leaking its address. */
+export function pageHeaders(policy: string): Record<string, string> {
+  return {
     'Content-Security-Policy': policy,
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
-  });
+  };
+}
+
+export function html(status: number, body: string, policy: string): Response {
+  return respond(status, 'text/html; charset=utf-8', body, pageHeaders(policy));
 }
 
 export const notFound = (): Response => respond(404, 'text/plain', 'Not found');
