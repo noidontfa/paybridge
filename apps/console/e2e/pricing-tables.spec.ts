@@ -37,8 +37,8 @@ test('builds a Pricing Table, previews it and copies its snippet', async ({ page
   await form.getByLabel('Button text').fill('Buy now');
 
   const preview = page.getByRole('region', { name: 'Preview' });
-  await expect(preview.getByRole('listitem', { name: 'Basic' })).toBeVisible();
-  await expect(preview.getByRole('listitem', { name: 'Pro' }).getByText('Recommended')).toBeVisible();
+  await expect(preview.getByRole('article', { name: 'Basic' })).toBeVisible();
+  await expect(preview.getByRole('article', { name: 'Pro' }).getByText('Recommended')).toBeVisible();
   await expect(preview.getByRole('button', { name: 'Buy now' })).toHaveCount(2);
 
   await form.getByRole('button', { name: 'Create Pricing Table' }).click();
