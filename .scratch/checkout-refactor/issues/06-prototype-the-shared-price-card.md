@@ -4,14 +4,20 @@
 
 **Blocked by:** 01: Extract the shared UI package.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The card is drawn both ways from the same source, with the shared design tokens and a main colour override.
-- [ ] Sizes are in `px` and unaffected by the host page's base font size or styles.
-- [ ] The size of the Preact bundle is measured.
-- [ ] The answer and anything learned about package layout and build setup are recorded under `## Comments` in this ticket.
-- [ ] Prototype code is not merged into the product.
-- [ ] If the card cannot be shared cleanly, stop and bring it back as a decision.
+- [x] The card is drawn both ways from the same source, with the shared design tokens and a main colour override.
+- [x] Sizes are in `px` and unaffected by the host page's base font size or styles.
+- [x] The size of the Preact bundle is measured.
+- [x] The answer and anything learned about package layout and build setup are recorded under `## Comments` in this ticket.
+- [x] Prototype code is not merged into the product.
+- [x] If the card cannot be shared cleanly, stop and bring it back as a decision.
+
+## Answer
+
+Yes, the card can be shared cleanly: one `.tsx` source and one plain stylesheet looked and behaved the same under Preact and React, each in a Shadow DOM, so no decision is needed (the last checkbox's condition did not arise). Package layout, build setup, bundle sizes, what was not tried and an optional, non-blocking choice of a smaller Preact build are under `## Comments` below, for ticket 07.
+
+The prototype stays outside the product, in `/private/tmp/claude-501/s/946874138323/scratchpad/proto-card/` (scratch space that a reboot or cleanup can remove). The ticket branch, with only the ticket comments, is merged into `feat/checkout-refactor`.
 
 ## Comments
 
