@@ -60,14 +60,13 @@ function pnpmStart(port: number, env: Record<string, string>): ChildProcess {
     cwd: APP_DIR,
     // As in production, not with the test runner's `NODE_ENV=test`.
     env: { ...process.env, ...env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1' },
-    // A process group of its own, so that stopping it stops pnpm's children too.
-    detached: true,
     stdio: 'pipe',
   });
 }
 
+/** pnpm passes the signal on to the app, which stays in the test run's process group. */
 function stop(app: ChildProcess | undefined): void {
-  if (app?.pid && app.exitCode === null) process.kill(-app.pid, 'SIGTERM');
+  app?.kill('SIGTERM');
 }
 
 /** Starts the built app and waits for its health check. */
