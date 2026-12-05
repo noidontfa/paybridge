@@ -1,5 +1,7 @@
 import type { CheckoutPayment } from '../shared/api.js';
 import type { Language } from '../shared/i18n.js';
+// Without an extension: Next.js compiles this file too.
+import { lookOf, type Look } from '../shared/look';
 
 // The return page's rules, kept pure: what the checkout page puts in the
 // (short) return URL it gives a redirect gateway, what the Payment's status means to
@@ -12,7 +14,7 @@ import type { Language } from '../shared/i18n.js';
  * host page and snippet URLs, which can be long, are kept with the checkout
  * session and read back from the API (`ReturnTargets`).
  */
-export interface ReturnLink {
+export interface ReturnLink extends Look {
   readonly paymentId: string;
   readonly publishableKey: string;
   /** The host page's origin, which the API checks against the key. */
@@ -35,6 +37,9 @@ const PARAMS = {
   publishableKey: 'key',
   hostOrigin: 'origin',
   language: 'lang',
+  theme: 'theme',
+  /** Without its `#`. */
+  mainColor: 'color',
 } as const;
 
 /** An http(s) URL, or false. */
@@ -54,6 +59,9 @@ export function returnPageUrl(checkoutUrl: string, link: ReturnLink): string {
   url.searchParams.set(PARAMS.publishableKey, link.publishableKey);
   url.searchParams.set(PARAMS.hostOrigin, link.hostOrigin);
   url.searchParams.set(PARAMS.language, link.language);
+  const { theme, mainColor } = lookOf(link.theme, link.mainColor);
+  if (theme) url.searchParams.set(PARAMS.theme, theme);
+  if (mainColor) url.searchParams.set(PARAMS.mainColor, mainColor.slice(1));
   return url.toString();
 }
 
@@ -72,6 +80,8 @@ export function readReturnLink(url: URL): ReturnLink | null {
     publishableKey,
     hostOrigin,
     language: get(PARAMS.language) === 'vi' ? 'vi' : 'en',
+    // Absent from the return URLs of Payments opened before the release.
+    ...lookOf(get(PARAMS.theme), get(PARAMS.mainColor) && `#${get(PARAMS.mainColor)}`),
   };
 }
 

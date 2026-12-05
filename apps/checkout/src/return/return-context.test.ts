@@ -43,10 +43,51 @@ describe('the return URL', () => {
   it('stays short however long the host page and snippet URLs are', () => {
     // They are kept with the checkout session, not in the URL.
     const longest = `https://${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(57)}:65535`;
-    const url = returnPageUrl(CHECKOUT, { ...link, hostOrigin: longest });
+    const url = returnPageUrl(CHECKOUT, {
+      ...link,
+      hostOrigin: longest,
+      theme: 'light',
+      mainColor: '#4f46e5',
+    });
 
     expect(url.length).toBeLessThan(512);
     expect(readReturnLink(new URL(url))?.hostOrigin).toBe(longest);
+  });
+
+  it("carries the Pricing Table's theme and main colour", () => {
+    const withLook: ReturnLink = { ...link, theme: 'dark', mainColor: '#0f766e' };
+    const url = new URL(returnPageUrl(CHECKOUT, withLook));
+
+    expect(url.searchParams.get('theme')).toBe('dark');
+    expect(url.searchParams.get('color')).toBe('0f766e');
+    expect(readReturnLink(url)).toStrictEqual(withLook);
+  });
+
+  it('is read without a look, as for a Payment opened before the release', () => {
+    const url = new URL(
+      `${CHECKOUT}/return?paymentId=${link.paymentId}&key=${link.publishableKey}` +
+        `&origin=${encodeURIComponent(SHOP)}&lang=vi`,
+    );
+
+    expect(readReturnLink(url)).toStrictEqual(link);
+  });
+
+  it.each([
+    ['theme', 'sepia'],
+    ['color', 'red'],
+    ['color', '0f766'],
+    ['color', '0f766e;--primary:x'],
+  ])('ignores a %s it does not know (%s)', (param, value) => {
+    const url = new URL(returnPageUrl(CHECKOUT, link));
+    url.searchParams.set(param, value);
+
+    expect(readReturnLink(url)).toStrictEqual(link);
+  });
+
+  it('leaves out a main colour that is not a six-digit hex colour', () => {
+    const url = new URL(returnPageUrl(CHECKOUT, { ...link, mainColor: 'tomato' }));
+
+    expect(url.searchParams.has('color')).toBe(false);
   });
 
   it.each([
