@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
+import { tailwind } from './src/test-gateway/stylesheet';
 
 // Bundles the scripts browsers load, outside Next.js, into dist/public/:
 //   paybridge.js  the SDK (served at /v1/paybridge.js and /v<version>/paybridge.js)
 //   checkout.js   the checkout page's script
-// `pnpm build` then runs `next build`. `--watch` (pnpm dev) rebuilds the
+// and into dist/public/test-gateway/ the Test Gateway page's stylesheet and
+// fonts. `pnpm build` then runs `next build`. `--watch` (pnpm dev) rebuilds the
 // bundles on change and runs `next dev` beside them.
 
 const watch = process.argv.includes('--watch');
@@ -24,6 +26,16 @@ const browser: esbuild.BuildOptions = {
 const builds: esbuild.BuildOptions[] = [
   { ...browser, entryPoints: ['src/sdk/index.ts'], outfile: 'dist/public/paybridge.js' },
   { ...browser, entryPoints: ['src/page/main.ts'], outfile: 'dist/public/checkout.js' },
+  {
+    entryPoints: ['src/test-gateway/page.css'],
+    outfile: 'dist/public/test-gateway/page.css',
+    bundle: true,
+    minify: !watch,
+    loader: { '.woff2': 'file' },
+    assetNames: '[name]-[hash]',
+    plugins: [tailwind],
+    logLevel: 'info',
+  },
 ];
 
 if (watch) {

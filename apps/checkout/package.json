@@ -16,6 +16,7 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@fontsource-variable/lexend": "^5.3.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@paybridge/typescript-config": "workspace:*",
     "@playwright/test": "^1.65.1",
@@ -28,6 +29,7 @@
     "jsdom": "^31.0.1",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2008",
+    "postcss": "^8.5.33",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
