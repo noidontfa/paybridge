@@ -6,7 +6,6 @@ import { tailwind } from './src/test-gateway/stylesheet';
 // Bundles the scripts browsers load, outside Next.js, into dist/public/:
 //   paybridge.js  the SDK (served at /v1/paybridge.js and /v<version>/paybridge.js)
 //   checkout.js   the checkout page's script
-//   return.js     the return page's script (after a redirect gateway)
 // and into dist/public/test-gateway/ the Test Gateway page's stylesheet and
 // fonts. `pnpm build` then runs `next build`. `--watch` (pnpm dev) rebuilds the
 // bundles on change and runs `next dev` beside them.
@@ -27,7 +26,6 @@ const browser: esbuild.BuildOptions = {
 const builds: esbuild.BuildOptions[] = [
   { ...browser, entryPoints: ['src/sdk/index.ts'], outfile: 'dist/public/paybridge.js' },
   { ...browser, entryPoints: ['src/page/main.ts'], outfile: 'dist/public/checkout.js' },
-  { ...browser, entryPoints: ['src/return/main.ts'], outfile: 'dist/public/return.js' },
   {
     entryPoints: ['src/test-gateway/page.css'],
     outfile: 'dist/public/test-gateway/page.css',

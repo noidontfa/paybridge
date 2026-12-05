@@ -24,5 +24,5 @@ How it is built:
 
 - The markup reuses the class functions of the shared Button and Badge (`buttonVariants`, `badgeVariants`) without rendering any component. Card and Input offer none, so their classes are copied in `apps/checkout/src/server/test-gateway.ts` and must be kept alike by hand.
 - `apps/checkout/build.ts` compiles `@paybridge/ui/theme.css` with Tailwind into a stylesheet served at `/assets/test-gateway/page.css`. A build step rewrites the theme's `.dark` rule into `@media (prefers-color-scheme: dark)`, so the values are written only in `packages/ui`; the build fails if that rule disappears.
-- Lexend comes from the `@fontsource-variable/lexend` package (OFL-1.1), as `next/font` gives a route handler no stylesheet.
+- Lexend comes from the `@fontsource-variable/lexend` package (OFL-1.1), as `next/font` gives a route handler no stylesheet. The pages Next.js renders (ticket 03) keep taking it from `next/font`.
 - The policy gained `style-src 'self'` and `font-src 'self'`. Its earlier `'unsafe-inline'` for styles is kept as the ticket words it, although the page no longer has inline styles.

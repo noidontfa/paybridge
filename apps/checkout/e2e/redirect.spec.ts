@@ -186,3 +186,95 @@ test('sends nobody anywhere from a return URL with a forged host origin', async 
   await page.waitForTimeout(3_000);
   expect(page.url().startsWith(`${CHECKOUT_URL}/return?`)).toBe(true);
 });
+
+test('shows the outcome in the Pricing Table\'s language, theme and main colour, in Lexend', async ({ page }) => {
+  const { attemptKey, returnUrl } = await leaveForGateway(page, SEED.plans.basic);
+  await gatewayCallback(attemptKey, 'SUCCEEDED', '99000');
+  await comeBack(page, returnUrl, {});
+
+  const heading = page.getByRole('heading', { name: 'Thanh toán thành công' });
+  await expect(heading).toBeVisible({ timeout: 20_000 });
+  const forward = page.getByTestId('forward');
+  await expect(forward).toHaveText('Tiếp tục');
+  await expect(forward).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  await expect(forward).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(heading).toHaveCSS('font-family', /Lexend/);
+  const fontLoaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some((f) => f.family.includes('Lexend') && f.status === 'loaded');
+  });
+  expect(fontLoaded).toBe(true);
+});
+
+test('takes a dark theme, and fits a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { attemptKey, returnUrl } = await leaveForGateway(page, SEED.plans.basic);
+  await gatewayCallback(attemptKey, 'SUCCEEDED', '99000');
+  // The seed's Pricing Table is light: the same link, as a dark table gives it.
+  const dark = new URL(returnUrl);
+  dark.searchParams.set('theme', 'dark');
+  await page.goto(dark.toString());
+
+  await expect(page.getByTestId('forward')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 17, 32)');
+  await expect(page.getByRole('heading')).toHaveCSS('color', 'rgb(248, 250, 252)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('still works from a return URL of a Payment opened before the release', async ({ page }) => {
+  const success = `${ALLOWED_HOST}/thanks`;
+  const { attemptKey, returnUrl, paymentId } = await leaveForGateway(
+    page,
+    SEED.plans.basic,
+    `/?successUrl=${encodeURIComponent(success)}`,
+  );
+  await gatewayCallback(attemptKey, 'SUCCEEDED', '99000');
+  const old = new URL(returnUrl);
+  old.searchParams.delete('theme');
+  old.searchParams.delete('color');
+  expect([...old.searchParams.keys()].sort()).toEqual(['key', 'lang', 'origin', 'paymentId']);
+  await page.goto(old.toString());
+
+  // The design system's own light theme.
+  await expect(page.getByTestId('forward')).toHaveCSS('background-color', 'rgb(30, 64, 175)', {
+    timeout: 20_000,
+  });
+  await page.waitForURL(`${success}?paymentId=${paymentId}`);
+});
+
+test('runs under its nonce policy with no script blocked', async ({ page }) => {
+  const blocked: string[] = [];
+  await page.exposeFunction('reportBlocked', (what: string) => blocked.push(what));
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      const report = (window as unknown as { reportBlocked(what: string): void }).reportBlocked;
+      if (location.pathname === '/return') report(`${e.violatedDirective} ${e.blockedURI} ${e.sample}`);
+    });
+  });
+  const complaints: string[] = [];
+  page.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) complaints.push(m.text());
+  });
+  page.on('pageerror', (error) => complaints.push(error.message));
+  const success = `${ALLOWED_HOST}/thanks`;
+  const { attemptKey, returnUrl, paymentId } = await leaveForGateway(
+    page,
+    SEED.plans.basic,
+    `/?successUrl=${encodeURIComponent(success)}`,
+  );
+  complaints.length = 0;
+
+  // The page asks the API, shows that it waits, then the outcome, then moves on: all by script.
+  const response = page.waitForResponse((r) => r.url().startsWith(`${CHECKOUT_URL}/return?`));
+  await comeBack(page, returnUrl, { vnp_ResponseCode: '00' });
+  expect((await response).headers()['content-security-policy']).toMatch(/script-src 'self' 'nonce-[^' ]+';/);
+  await expect(page.getByRole('heading', { name: 'Thanh toán đang được xử lý' })).toBeVisible();
+  expect(page.url()).toContain('vnp_ResponseCode=00');
+  await gatewayCallback(attemptKey, 'SUCCEEDED', '99000');
+  await page.waitForURL(`${success}?paymentId=${paymentId}`, { timeout: 20_000 });
+
+  expect(blocked).toEqual([]);
+  expect(complaints).toEqual([]);
+});
