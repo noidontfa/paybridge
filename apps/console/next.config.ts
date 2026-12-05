@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   // Docs pages are MDX files (src/features/docs/content).
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
   // Workspace packages shipped as TypeScript source.
-  transpilePackages: ['@paybridge/checkout-snippet', '@paybridge/ui'],
+  transpilePackages: ['@paybridge/checkout-snippet', '@paybridge/price-card', '@paybridge/ui'],
   // Minimal production server copied by apps/console/Dockerfile.
   // https://nextjs.org/docs/app/api-reference/config/next-config-js/output
   output: 'standalone',

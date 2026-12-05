@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
 import { tailwind } from './src/test-gateway/stylesheet';
@@ -22,8 +23,33 @@ const browser: esbuild.BuildOptions = {
   logLevel: 'info',
 };
 
+/** A stylesheet imported by the SDK is its text, for a Shadow DOM. */
+const cssText: esbuild.Plugin = {
+  name: 'css-text',
+  setup(build) {
+    build.onLoad({ filter: /\.css$/ }, async ({ path }) => {
+      const { code } = await esbuild.transform(await readFile(path, 'utf8'), { loader: 'css', minify: !watch });
+      return { contents: code.trim(), loader: 'text' };
+    });
+  },
+};
+
+/** The SDK is built with Preact, which also stands in for React under the shared price card (ADR 0016). */
+const sdk: esbuild.BuildOptions = {
+  ...browser,
+  entryPoints: ['src/sdk/index.tsx'],
+  outfile: 'dist/public/paybridge.js',
+  jsx: 'automatic',
+  alias: {
+    react: 'preact/compat',
+    'react-dom': 'preact/compat',
+    'react/jsx-runtime': 'preact/compat/jsx-runtime',
+  },
+  plugins: [cssText],
+};
+
 const builds: esbuild.BuildOptions[] = [
-  { ...browser, entryPoints: ['src/sdk/index.ts'], outfile: 'dist/public/paybridge.js' },
+  sdk,
   {
     entryPoints: ['src/test-gateway/page.css'],
     outfile: 'dist/public/test-gateway/page.css',

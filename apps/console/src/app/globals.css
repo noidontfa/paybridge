@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Only what the Console alone uses: the sidebar, charts and the Pricing Table preview. */
+/* Only what the Console alone uses: the sidebar and charts. */
 @theme inline {
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -17,14 +17,6 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
-    --color-preview-light: var(--preview-light);
-    --color-preview-light-foreground: var(--preview-light-foreground);
-    --color-preview-light-border: var(--preview-light-border);
-    --color-preview-dark: var(--preview-dark);
-    --color-preview-dark-foreground: var(--preview-dark-foreground);
-    --color-preview-dark-border: var(--preview-dark-border);
-    --color-preview-on-main: var(--preview-on-main);
-    --font-preview: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --shadow-indicator: inset 3px 0 0 var(--sidebar-primary);
 }
 
@@ -43,14 +35,6 @@
     --sidebar-accent-foreground: #0f172a;
     --sidebar-border: #cbd5e1;
     --sidebar-ring: #1d4ed8;
-
-    --preview-light: #ffffff;
-    --preview-light-foreground: oklch(0.21 0.006 285.885);
-    --preview-light-border: oklch(0.92 0.004 286.32);
-    --preview-dark: oklch(0.21 0.006 285.885);
-    --preview-dark-foreground: oklch(0.985 0 0);
-    --preview-dark-border: oklch(0.37 0.013 285.805);
-    --preview-on-main: #ffffff;
 }
 
 .dark {

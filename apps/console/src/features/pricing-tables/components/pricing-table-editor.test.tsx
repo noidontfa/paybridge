@@ -13,6 +13,7 @@ import { NewPricingTableScreen, PricingTableEditorScreen } from './pricing-table
 import { PricingTablesScreen } from './pricing-tables-screen';
 import { PricingTableViewScreen } from './pricing-table-view';
 import { chooseOption } from '@/test/select';
+import { inPreview } from '@/test/in-preview';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -106,14 +107,35 @@ describe('viewing a Pricing Table', () => {
 });
 
 describe('the preview', () => {
+  const planNames = (cards: HTMLElement[]) => cards.map((c) => c.getAttribute('aria-label'));
+
   it('draws the cards in order, recommended badge, archived not buyable, in the language', async () => {
     renderWith(admin, <PricingTableEditorScreen id="table-home" />);
     const preview = await screen.findByRole('region', { name: 'Preview' });
-    const cards = within(preview).getAllByRole('listitem', { name: /Basic|Pro|Legacy Starter/ });
-    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['Basic', 'Pro', 'Legacy Starter']);
-    expect(within(cards[1]!).getByText('Đề xuất')).toBeInTheDocument();
-    expect(within(cards[0]!).getByRole('button', { name: 'Mua ngay' })).toBeEnabled();
-    expect(within(cards[2]!).getByRole('button', { name: 'Tạm ngừng bán' })).toBeDisabled();
+    const cards = inPreview(preview).getAllByRole('article', { name: /Basic|Pro|Legacy Starter/ });
+    expect(planNames(cards)).toEqual(['Basic', 'Pro', 'Legacy Starter']);
+    expect(inPreview(cards[1]!).getByText('Khuyên dùng')).toBeInTheDocument();
+    expect(inPreview(cards[0]!).getByRole('button', { name: 'Mua ngay' })).toBeEnabled();
+    expect(inPreview(cards[2]!).getByRole('button', { name: 'Mua ngay' })).toBeDisabled();
+    expect(inPreview(cards[2]!).getByText('Hiện chưa thể thanh toán')).toBeInTheDocument();
+  });
+
+  it('draws the card a Customer sees, apart from the Console’s styles, and cannot buy', async () => {
+    const user = userEvent.setup();
+    store.pricingPlans.find((plan) => plan.id === 'plan-basic')!.description = 'For one person';
+    renderWith(admin, <PricingTableViewScreen id="table-home" />);
+    const preview = await screen.findByRole('region', { name: 'Preview' });
+    // Nothing of a card is in the Console's own document, where its styles would reach.
+    expect(within(preview).queryByRole('article')).not.toBeInTheDocument();
+    const card = inPreview(preview).getByRole('article', { name: 'Basic' });
+    const description = inPreview(card).getByText('For one person');
+    const price = inPreview(card).getByText(/99\.000/);
+    expect(description.compareDocumentPosition(price) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const buy = inPreview(card).getByRole('button', { name: 'Mua ngay' });
+    expect(buy).toHaveAttribute('tabindex', '-1');
+    await user.click(buy);
+    expect(push).not.toHaveBeenCalled();
+    expect(card).not.toHaveTextContent(/gateway/i);
   });
 
   it('follows the form as it changes', async () => {
@@ -125,11 +147,20 @@ describe('the preview', () => {
     await user.click(within(form).getByRole('button', { name: 'Move Pro left' }));
     const preview = screen.getByRole('region', { name: 'Preview' });
     expect(preview).toHaveAttribute('data-theme', 'dark');
-    expect(within(preview).getByText('Recommended')).toBeInTheDocument();
-    const names = within(preview)
-      .getAllByRole('listitem', { name: /Basic|Pro|Legacy Starter/ })
-      .map((c) => c.getAttribute('aria-label'));
-    expect(names).toEqual(['Pro', 'Basic', 'Legacy Starter']);
+    expect(inPreview(preview).getByText('Recommended')).toBeInTheDocument();
+    const cards = inPreview(preview).getAllByRole('article', { name: /Basic|Pro|Legacy Starter/ });
+    expect(planNames(cards)).toEqual(['Pro', 'Basic', 'Legacy Starter']);
+  });
+
+  it('says so when there is no Pricing Plan, and draws the card once there is one', async () => {
+    const user = userEvent.setup();
+    renderWith(admin, <NewPricingTableScreen />);
+    const form = await screen.findByRole('form', { name: 'Pricing Table' });
+    const preview = screen.getByRole('region', { name: 'Preview' });
+    expect(within(preview).getByText('Pick a Pricing Plan to see its card.')).toBeInTheDocument();
+    await user.click(within(form).getByRole('checkbox', { name: /^Pro/ }));
+    expect(inPreview(preview).getByRole('article', { name: 'Pro' })).toBeInTheDocument();
+    expect(within(preview).queryByText('Pick a Pricing Plan to see its card.')).not.toBeInTheDocument();
   });
 });
 

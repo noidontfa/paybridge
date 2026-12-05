@@ -1,0 +1,33 @@
+{
+  "name": "@paybridge/price-card",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A Pricing Table's price cards, drawn inside a Shadow DOM by the checkout app's SDK (Preact) and the Console's preview (React), shipped as TypeScript source",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/price-table.tsx",
+    "./words": "./src/words.ts",
+    "./shadow-tokens": "./src/styles.generated.ts"
+  },
+  "files": ["src"],
+  "scripts": {
+    "styles": "node scripts/build-styles.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint --type-aware src/",
+    "test": "node scripts/build-styles.mjs --check"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@paybridge/typescript-config": "workspace:*",
+    "@paybridge/ui": "workspace:*",
+    "@types/react": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2008",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3"
+  }
+}

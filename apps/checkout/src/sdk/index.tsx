@@ -4,9 +4,8 @@ import {
   type PricingTable,
   type PricingTablePlan,
 } from '../shared/api.js';
-import { h } from '../shared/dom.js';
 import { languageOf, type Language } from '../shared/i18n.js';
-import { renderCards, renderUnavailable, shadowStyles } from './cards.js';
+import { drawCards, drawUnavailable } from './cards.js';
 import { openCheckoutModal } from './modal.js';
 import { readSnippet, type Snippet } from './snippet.js';
 import { LOG_PREFIX, unavailableMessage } from './unavailable.js';
@@ -14,8 +13,8 @@ import { LOG_PREFIX, unavailableMessage } from './unavailable.js';
 // PayBridge Embedded Checkout SDK, loaded by the snippet:
 //   <script src="https://<checkout app>/v1/paybridge.js" data-key="pb_pk_…" data-table="…"></script>
 //
-// It draws the Pricing Table's cards where the script tag is, inside a Shadow
-// DOM, and opens the PayBridge checkout page in a modal iframe when a Pricing
+// Built with Preact (ADR 0016). It draws the Pricing Table's cards where the
+// script tag is, inside a Shadow DOM, and opens the PayBridge checkout page in a modal iframe when a Pricing
 // Plan is picked.
 //
 // Callbacks and events: `data-on-success`, `data-on-cancel` and `data-on-error`
@@ -84,7 +83,7 @@ function startCheckout(
   openCheckoutModal({
     checkoutUrl: CONFIG.checkoutUrl,
     publishableKey: snippet.key,
-    language: table.language,
+    look: table,
     init: {
       type: 'init',
       tableId: table.id,
@@ -132,16 +131,16 @@ function startCheckout(
 }
 
 async function mountSnippet(script: HTMLScriptElement): Promise<void> {
-  const mount = h('div', { 'data-paybridge-pricing-table': true });
+  const mount = document.createElement('div');
+  mount.setAttribute('data-paybridge-pricing-table', '');
   script.after(mount);
   const shadow = mount.attachShadow({ mode: 'open' });
-  shadow.append(shadowStyles());
   const fallbackLanguage: Language = languageOf(document.documentElement.lang);
 
   const read = readSnippet(script);
   if (!read.ok) {
     unavailable(read.reason);
-    shadow.append(renderUnavailable(fallbackLanguage));
+    drawUnavailable(shadow, fallbackLanguage);
     return;
   }
   const snippet = read.snippet;
@@ -154,7 +153,7 @@ async function mountSnippet(script: HTMLScriptElement): Promise<void> {
   } catch (error) {
     const reason = error instanceof CheckoutUnavailableError ? error.reason : 'API_UNREACHABLE';
     unavailable(reason);
-    shadow.append(renderUnavailable(fallbackLanguage));
+    drawUnavailable(shadow, fallbackLanguage);
     emit('error', { paymentId: null, reason });
     return;
   }
@@ -163,11 +162,7 @@ async function mountSnippet(script: HTMLScriptElement): Promise<void> {
       console.info(`${LOG_PREFIX} "${plan.name}" cannot be bought now. Reason: ${plan.unavailableReason}`);
     }
   }
-  shadow.append(
-    renderCards(table, (plan) => {
-      if (plan.buyable) startCheckout(snippet, table, plan, emit);
-    }),
-  );
+  drawCards(shadow, table, (plan) => startCheckout(snippet, table, plan, emit));
 }
 
 const current = document.currentScript;

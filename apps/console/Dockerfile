@@ -32,6 +32,7 @@ COPY apps/console/package.json apps/console/package.json
 COPY packages/typescript-config/package.json packages/typescript-config/package.json
 COPY packages/checkout-snippet/package.json packages/checkout-snippet/package.json
 COPY packages/ui/package.json packages/ui/package.json
+COPY packages/price-card/package.json packages/price-card/package.json
 
 # ---- deps: full install (dev deps included) for the Next.js build ------------
 FROM manifests AS deps
@@ -51,6 +52,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY packages/typescript-config packages/typescript-config
 COPY packages/checkout-snippet packages/checkout-snippet
 COPY packages/ui packages/ui
+COPY packages/price-card packages/price-card
 COPY apps/console apps/console
 WORKDIR /repo/apps/console
 RUN pnpm exec next build

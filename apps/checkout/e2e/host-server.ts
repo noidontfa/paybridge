@@ -10,7 +10,8 @@ import {
 // origins: one the seed's Publishable Key allows and one it does not.
 //
 //   /             the snippet; ?table=, ?key=, ?customerRef=, ?askEmail=, ?lang= override it,
-//                 ?successUrl= and ?cancelUrl= set data-success-url / data-cancel-url
+//                 ?successUrl= and ?cancelUrl= set data-success-url / data-cancel-url,
+//                 ?sdk=1.0.0 pins that version, ?rootFontSize= sets the page's base font size
 //   /raw-iframe   frames the checkout page directly, without the SDK
 //   /thanks, /sorry  plain pages to be sent back to
 
@@ -19,7 +20,7 @@ const escape = (value: string) =>
 
 function snippetPage(params: URLSearchParams): string {
   const attrs: Record<string, string | undefined> = {
-    src: `${CHECKOUT_URL}/v1/paybridge.js`,
+    src: `${CHECKOUT_URL}/v${params.get('sdk') ?? '1'}/paybridge.js`,
     'data-key': params.get('key') ?? SEED.publishableKey,
     'data-table': params.get('table') ?? SEED.pricingTableId,
     'data-customer-ref': params.get('customerRef') ?? undefined,
@@ -34,6 +35,7 @@ function snippetPage(params: URLSearchParams): string {
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}="${escape(v!)}"`)
     .join(' ');
+  const rootFontSize = params.get('rootFontSize');
   return `<!doctype html>
 <html lang="${escape(params.get('lang') ?? 'en')}">
 <head>
@@ -44,6 +46,7 @@ function snippetPage(params: URLSearchParams): string {
   * { color: rgb(255, 0, 0) !important; font-family: "Comic Sans MS", cursive !important; }
   h3, p, li, button { font-size: 40px !important; display: inline !important; }
   body { color: rgb(255, 0, 0); font-size: 40px; }
+  ${rootFontSize ? `html { font-size: ${escape(rootFontSize)} !important; }` : ''}
 </style>
 <script>
   window.__outcomes = [];

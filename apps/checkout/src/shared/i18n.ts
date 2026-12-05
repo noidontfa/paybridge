@@ -1,13 +1,13 @@
-// Everything the Customer reads, in the Pricing Table's language.
+// Everything the Customer reads, in the Pricing Table's language. The price
+// cards' words and price format are the shared card's.
 
-export type Language = 'vi' | 'en';
+import { CARD_WORDS, type Language } from '@paybridge/price-card/words';
+
+export { formatAmount, type Language } from '@paybridge/price-card/words';
 
 const STRINGS = {
   en: {
-    unavailable: 'Payment is not available right now',
-    recommended: 'Recommended',
-    included: 'Included',
-    notIncluded: 'Not included',
+    ...CARD_WORDS.en,
     close: 'Close',
     loading: 'Loading…',
     chooseMethod: 'Choose how to pay',
@@ -42,10 +42,7 @@ const STRINGS = {
     backToShop: 'Back to the shop',
   },
   vi: {
-    unavailable: 'Hiện chưa thể thanh toán',
-    recommended: 'Khuyên dùng',
-    included: 'Có',
-    notIncluded: 'Không có',
+    ...CARD_WORDS.vi,
     close: 'Đóng',
     loading: 'Đang tải…',
     chooseMethod: 'Chọn cách thanh toán',
@@ -90,15 +87,6 @@ export function strings(language: Language): Strings {
 /** A language tag such as `vi-VN` or `en`, or anything else (English). */
 export function languageOf(tag: string | null | undefined): Language {
   return tag?.toLowerCase().startsWith('vi') ? 'vi' : 'en';
-}
-
-/** An Amount (decimal string, major unit) in the language's format. */
-export function formatAmount(amount: string, currency: string, language: Language): string {
-  return new Intl.NumberFormat(language === 'vi' ? 'vi-VN' : 'en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Number(amount));
 }
 
 /** How a PaymentGateway is named to the Customer. */
