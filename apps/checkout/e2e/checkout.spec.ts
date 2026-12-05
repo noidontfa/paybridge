@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL, CHECKOUT_URL, DISALLOWED_HOST, SEED } from './env.js';
 
 // The Customer's experience, on a plain HTML host page embedding the snippet,
@@ -96,6 +97,95 @@ test('buys a Pricing Plan by QR with the fake gateway and calls onSuccess', asyn
   await frame.getByRole('button', { name: 'Xong' }).click();
   await expect(page.locator('[data-paybridge-modal]')).toHaveCount(0);
   expect(await outcomes(page)).toHaveLength(2);
+});
+
+test('closes the checkout window on Escape, which cancels', async ({ page }) => {
+  await card(page, SEED.plans.basic).getByRole('button', { name: 'Mua ngay' }).click();
+  await expect(checkoutFrame(page).getByTestId('plan-name')).toHaveText('Basic');
+  await expect(page.locator('[data-paybridge-modal] .pb-close')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+
+  await expect(page.locator('[data-paybridge-modal]')).toHaveCount(0);
+  expect((await outcomes(page)).map((o) => o.outcome)).toEqual(['cancel', 'cancel']);
+});
+
+test.describe('on a host page with an unusual base font size', () => {
+  /** The sizes of the cards and of the checkout window, as the Customer gets them. */
+  async function sizes(page: Page, rootFontSize: string) {
+    await page.goto(`/?rootFontSize=${rootFontSize}`);
+    await expect(page.locator('html')).toHaveCSS('font-size', rootFontSize);
+    const basic = card(page, SEED.plans.basic);
+    const buy = basic.getByRole('button', { name: 'Mua ngay' });
+    const size = async (target: Locator) => {
+      const box = (await target.boundingBox())!;
+      return {
+        width: box.width,
+        height: box.height,
+        fontSize: await target.evaluate((element) => getComputedStyle(element).fontSize),
+      };
+    };
+    const drawn = {
+      card: await size(basic),
+      name: await size(basic.getByRole('heading', { name: 'Basic' })),
+      price: await size(basic.getByText('99.000')),
+      buy: await size(buy),
+    };
+    await buy.click();
+    const window = page.locator('[data-paybridge-modal]');
+    return {
+      ...drawn,
+      dialog: await size(window.getByRole('dialog')),
+      close: await size(window.getByRole('button', { name: 'Đóng' })),
+    };
+  }
+
+  test('keeps the size of the cards and the checkout window', async ({ page }) => {
+    const usual = await sizes(page, '16px');
+    expect(usual.name.fontSize).toBe('18px');
+    expect(usual.price.fontSize).toBe('28px');
+    expect(usual.buy.height).toBe(44);
+    expect(usual.dialog).toMatchObject({ width: 480, height: 640 });
+    expect(usual.close).toMatchObject({ width: 44, height: 44 });
+
+    expect(await sizes(page, '40px')).toEqual(usual);
+    expect(await sizes(page, '8px')).toEqual(usual);
+  });
+});
+
+test("opens the checkout window in the Pricing Table's theme", async ({ page }) => {
+  // The seed's table is light: the same one, answered as dark.
+  await page.route('**/api/checkout/pricing-tables/*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), theme: 'dark' } });
+  });
+  await page.reload();
+
+  await card(page, SEED.plans.basic).getByRole('button', { name: 'Mua ngay' }).click();
+
+  const window = page.locator('[data-paybridge-modal]');
+  await expect(window.getByRole('dialog')).toHaveCSS('background-color', 'rgb(11, 17, 32)');
+  await expect(window.getByRole('button', { name: 'Đóng' })).toHaveCSS('color', 'rgb(248, 250, 252)');
+});
+
+test('still sells to a host page pinned to 1.0.0, which is served the script as released', async ({ page, request }) => {
+  const released = readFileSync(new URL('../frozen/paybridge-1.0.0.js', import.meta.url), 'utf8');
+  const served = await request.get(`${CHECKOUT_URL}/v1.0.0/paybridge.js`);
+  const config = { checkoutUrl: CHECKOUT_URL, apiUrl: API_URL, version: '1.0.0' };
+  expect(await served.text()).toBe(
+    `(function (__PAYBRIDGE_CONFIG__) {\n${released}\n})(${JSON.stringify(config)});\n`,
+  );
+
+  await page.goto('/?sdk=1.0.0');
+  const payload = await buyBasicByQr(page);
+  expect(await page.evaluate(() => (window as unknown as { PayBridge: object }).PayBridge)).toEqual({ version: '1.0.0' });
+  await payByQr(payload, '99000');
+
+  const frame = checkoutFrame(page);
+  await expect(frame.getByText('Thanh toán thành công')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (await outcomes(page)).map((o) => o.outcome)).toEqual(['success', 'success']);
+  await frame.getByRole('button', { name: 'Xong' }).click();
+  await expect(page.locator('[data-paybridge-modal]')).toHaveCount(0);
 });
 
 test('calls onCancel with the Payment when the Customer closes the checkout', async ({ page }) => {

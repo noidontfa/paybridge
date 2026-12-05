@@ -9,7 +9,7 @@
     "build": "tsx build.ts && next build",
     "dev": "tsx build.ts --watch",
     "start": "next start -H ${HOST:-0.0.0.0} -p ${PORT:-3200}",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/sdk/tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
     "lint": "oxlint --type-aware src/ e2e/",
     "test": "vitest run",
     "test:watch": "vitest",
