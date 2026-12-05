@@ -1,6 +1,6 @@
 # PayBridge Checkout (`apps/checkout`)
 
-The public side of the Embedded Checkout: the SDK script an Organization pastes into its pages, and the checkout page that the SDK opens in an iframe. It is separate from the Console (ADR 0004) and calls only the API's public checkout endpoints (`/api/checkout/...`, ADR 0009).
+The public side of the Embedded Checkout: the SDK script an Organization pastes into its pages, and the checkout page that the SDK opens in an iframe. It is a Next.js app of its own, separate from the Console (ADR 0004), holds no state, and calls only the API's public checkout endpoints (`/api/checkout/...`, ADR 0009) and Test Gateway endpoints (ADR 0012).
 
 ## Embedding a Pricing Table
 
@@ -42,6 +42,9 @@ The Customer sees only "Payment is not available right now", in the Pricing Tabl
 
 ## How it fits together
 
+- Next.js serves every address from `src/app/`. For now each is a route handler: the checkout and return pages are an HTML shell (`src/server/html.ts`) around a script of their own, and the Test Gateway page (`/test-gateway/<attemptKey>`, `src/server/test-gateway.ts`) is plain HTML forms that run no script. `src/proxy.ts` refuses every method but `GET` and `HEAD` (the Test Gateway also takes `POST`), and unknown addresses, trailing slashes included, answer `Not found`.
+- The SDK and the two page scripts are bundled on their own by esbuild (`build.ts`) into `dist/public/`, outside Next.js. The SDK is served at `/v<major>/paybridge.js` and `/v<version>/paybridge.js` (`package.json`'s version), wrapped with the deployment's settings.
+- Files that Next.js compiles (`src/app/`, `src/server/`, `src/proxy.ts`, `src/instrumentation.ts`) import each other without an extension: Turbopack does not resolve `./x.js` to `./x.ts`.
 - The SDK reads the Pricing Table from the API with the Publishable Key; the API checks the page's `Origin`.
 - The checkout page runs at `/checkout?key=...&hostOrigin=...` in an iframe. Before serving it, the app asks the API (`GET /api/checkout/frame`) which origins may frame it and sends them as `Content-Security-Policy: frame-ancestors`; a refused key or host page gets `'none'`.
 - The SDK and the page talk only through `postMessage`, each accepting messages only from the other's window and origin (`src/shared/messages.ts`).
@@ -57,13 +60,15 @@ pnpm --filter @paybridge/checkout dev     # http://localhost:3200, API at http:/
 pnpm --filter @paybridge/checkout build && pnpm --filter @paybridge/checkout start
 ```
 
-Environment: `PORT` (3200), `CHECKOUT_PUBLIC_URL` (how browsers reach this app), `PAYBRIDGE_API_URL` (how browsers reach the API), `PAYBRIDGE_INTERNAL_API_URL` (how this server reaches it). The API must list `CHECKOUT_PUBLIC_URL` in `CHECKOUT_APP_ORIGINS` (it allows `http://localhost:3200` outside production by default).
+`build` bundles the browser scripts into `dist/public/` and then runs `next build`; `start` is `next start` and needs both. `dev` rebuilds the scripts on change and runs `next dev` beside them.
+
+Environment: `PORT` (3200), `HOST` (0.0.0.0), `CHECKOUT_PUBLIC_URL` (how browsers reach this app), `PAYBRIDGE_API_URL` (how browsers reach the API), `PAYBRIDGE_INTERNAL_API_URL` (how this server reaches it). They are read when the server starts, never at build time, so one build runs in any environment; the app does not start if one of the URLs is not a URL. The API must list `CHECKOUT_PUBLIC_URL` in `CHECKOUT_APP_ORIGINS` (it allows `http://localhost:3200` outside production by default).
 
 Try it after `pnpm db:seed`: open the [sample shop](../sample-shop/README.md) on `http://localhost:5175` (`pnpm dev` starts it), a reference integration with the snippet and a server that receives Webhooks. Or serve a page containing the snippet above with the seed's Test Publishable Key (`pb_pk_test_seed_…`) and Pricing Table (both printed by the seed) on `http://localhost:5173`. Everything the seed creates is in Test Mode. A Test key's API calls pass the API's Origin check from any `http://localhost` or `http://127.0.0.1` port, but framing the checkout page (`frame-ancestors`) and the return page's forward to a snippet URL or host page use only the key's configured allowed origins: that is why the seed key lists `http://localhost:5173` and `http://localhost:5175`. Serve your page on one of those. Pay with the Test Gateway: it sends you to this app's simulator page (`/test-gateway/<attemptKey>`), where you choose how the attempt ends. The seed also connects the `fake-qr` gateway (development only), which pays by QR: send a signed fake callback for the attempt key in the QR payload to `/api/webhooks/fake-qr/<connectionId>` (its Test Mode Gateway Connection).
 
 ## Tests
 
-- `pnpm test`: unit tests (message protocol, session token, the server's routes and headers).
+- `pnpm test`: unit tests (message protocol, session token, return context, email rule, Stripe handling) and the HTTP tests (`src/server/server.test.ts`), which run `pnpm start` against a stand-in API and check the app's addresses, headers and framing rules. They need the built app: run `pnpm build` first (the root `pnpm test`, through Turborepo, does).
 - `pnpm build && pnpm test:e2e`: Playwright against the real API (its own database `paybridge_e2e_checkout`, migrated and seeded; Redis from docker compose), the built app, and plain HTML host pages on `http://localhost:5173` (allowed) and `http://shop.localhost:5174` (not allowed: the API's Origin check lets a Test key through from any `localhost` or `127.0.0.1` port, but not from other hosts, and the checkout may be framed only by the key's allowed origins). Set `PLAYWRIGHT_CHANNEL=chrome` to use the installed Chrome.
   - `e2e/agent-setup.spec.ts` runs the agent setup scenario end to end. The built MCP server (`apps/mcp-server`; `pnpm build` builds it) runs as a service on a free port; an agent connects to it by URL with a new Agent key and sets up a Pricing Plan, Pricing Table, Publishable Key and Webhook Endpoint in Test Mode, and a page holding its snippet pays through the Test Gateway. The Console is not run: the spec reads the API routes behind the Console's screens.
 

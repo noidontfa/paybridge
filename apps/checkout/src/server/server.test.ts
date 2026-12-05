@@ -1,9 +1,12 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createCheckoutServer } from './server.js';
+import { fileURLToPath } from 'node:url';
 
 // The checkout app's HTTP surface: the versioned SDK and the checkout page
-// with its frame-ancestors policy, against a stand-in for the API.
+// with its frame-ancestors policy, as served by the built app (`pnpm build`,
+// then `pnpm start`) against a stand-in for the API.
 
 const SHOP = 'https://shop.example.com';
 const OTHER_SHOP = 'https://www.example.com';
@@ -26,9 +29,16 @@ let testGatewayAnswer: (
 ) => { status: number; body: unknown };
 let testGatewayRequests: { method: string; path: string; body: string }[] = [];
 
-let checkout: Server;
+let checkout: ChildProcess;
 let base: string;
 const PUBLIC_URL = 'https://checkout.paybridge.example';
+const PUBLIC_API_URL = 'https://api.paybridge.example';
+
+const APP_DIR = fileURLToPath(new URL('../..', import.meta.url));
+const { version: VERSION } = JSON.parse(readFileSync(`${APP_DIR}package.json`, 'utf8')) as {
+  version: string;
+};
+const built = (name: string) => readFileSync(`${APP_DIR}dist/public/${name}`, 'utf8');
 
 const listen = (server: Server) =>
   new Promise<string>((resolve) =>
@@ -36,6 +46,46 @@ const listen = (server: Server) =>
       resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`),
     ),
   );
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  const url = await listen(probe);
+  await new Promise((resolve) => probe.close(resolve));
+  return Number(new URL(url).port);
+}
+
+/** Runs `pnpm start`, as a deployment does. */
+function pnpmStart(port: number, env: Record<string, string>): ChildProcess {
+  return spawn('pnpm', ['start'], {
+    cwd: APP_DIR,
+    // As in production, not with the test runner's `NODE_ENV=test`.
+    env: { ...process.env, ...env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1' },
+    stdio: 'pipe',
+  });
+}
+
+/** pnpm passes the signal on to the app, which stays in the test run's process group. */
+function stop(app: ChildProcess | undefined): void {
+  app?.kill('SIGTERM');
+}
+
+/** Starts the built app and waits for its health check. */
+async function startBuiltApp(env: Record<string, string>): Promise<string> {
+  const port = await freePort();
+  checkout = pnpmStart(port, env);
+  let output = '';
+  for (const stream of [checkout.stdout, checkout.stderr]) {
+    stream?.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
+  }
+  const url = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline && checkout.exitCode === null) {
+    const res = await fetch(`${url}/healthz`).catch(() => null);
+    if (res?.ok) return url;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`The built app did not start (run \`pnpm build\` first).\n${output}`);
+}
 
 beforeAll(async () => {
   api = createServer((req, res) => {
@@ -56,22 +106,15 @@ beforeAll(async () => {
     res.end(JSON.stringify(frameAnswer.body));
   });
   apiUrl = await listen(api);
-  checkout = createCheckoutServer({
-    publicUrl: PUBLIC_URL,
-    apiUrl: 'https://api.paybridge.example',
-    internalApiUrl: apiUrl,
-    version: '1.2.3',
-    assets: {
-      sdk: 'console.log("sdk", __PAYBRIDGE_CONFIG__);',
-      page: 'console.log("page");',
-      returnPage: 'console.log("return");',
-    },
+  base = await startBuiltApp({
+    CHECKOUT_PUBLIC_URL: PUBLIC_URL,
+    PAYBRIDGE_API_URL: PUBLIC_API_URL,
+    PAYBRIDGE_INTERNAL_API_URL: apiUrl,
   });
-  base = await listen(checkout);
-});
+}, 60_000);
 afterAll(() => {
   api.close();
-  checkout.close();
+  stop(checkout);
 });
 beforeEach(() => {
   apiRequests = [];
@@ -87,20 +130,21 @@ describe('the SDK script', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('javascript');
     expect(res.headers.get('cache-control')).toBe('public, max-age=300');
-    const body = await res.text();
-    expect(body).toContain('"checkoutUrl":"https://checkout.paybridge.example"');
-    expect(body).toContain('"apiUrl":"https://api.paybridge.example"');
-    expect(body).toContain('"version":"1.2.3"');
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    const config = { checkoutUrl: PUBLIC_URL, apiUrl: PUBLIC_API_URL, version: VERSION };
+    expect(await res.text()).toBe(
+      `(function (__PAYBRIDGE_CONFIG__) {\n${built('paybridge.js')}\n})(${JSON.stringify(config)});\n`,
+    );
   });
 
   it('is served under its exact version for pinning, cached for good', async () => {
-    const res = await fetch(`${base}/v1.2.3/paybridge.js`);
+    const res = await fetch(`${base}/v${VERSION}/paybridge.js`);
 
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
   });
 
-  it.each(['/v2/paybridge.js', '/v1.2.4/paybridge.js', '/paybridge.js'])(
+  it.each(['/v2/paybridge.js', '/v1.0.999/paybridge.js', '/paybridge.js', '/v1/paybridge.js/'])(
     'is not served under %s',
     async (path) => {
       expect((await fetch(`${base}${path}`)).status).toBe(404);
@@ -156,7 +200,46 @@ describe('the checkout page', () => {
     expect(res.headers.get('content-security-policy')).toContain(
       'connect-src https://api.paybridge.example',
     );
-    expect(await res.text()).toContain('/assets/checkout.js');
+    const html = await res.text();
+    expect(html).toContain(`/assets/checkout.js?v=${VERSION}`);
+    expect(html).toContain(
+      JSON.stringify({ checkoutUrl: PUBLIC_URL, apiUrl: PUBLIC_API_URL, version: VERSION }),
+    );
+  });
+
+  it('sends its whole policy and the other security headers', async () => {
+    const res = await page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
+
+    expect(res.headers.get('content-security-policy')).toBe(
+      "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: https://*.stripe.com; " +
+        'frame-src https://js.stripe.com https://hooks.stripe.com; ' +
+        'connect-src https://api.paybridge.example https://api.stripe.com; ' +
+        `frame-ancestors ${SHOP} ${OTHER_SHOP}; base-uri 'none'; form-action 'none'`,
+    );
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('names no framer the API answers that is not an origin', async () => {
+    frameAnswer = {
+      status: 200,
+      body: { allowedOrigins: ["'self'; script-src *", `${SHOP}/path`, SHOP] },
+    };
+
+    const res = await page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
+
+    expect(frameAncestors(res)).toBe(SHOP);
+  });
+
+  it('serves its script, briefly cached', async () => {
+    const res = await fetch(`${base}/assets/checkout.js`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('javascript');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(await res.text()).toBe(built('checkout.js'));
   });
 
   it("lets Stripe.js load, draw its Payment Element and reach Stripe's API, and nothing else", async () => {
@@ -185,6 +268,11 @@ describe('the return page', () => {
     expect(policy).toContain('connect-src https://api.paybridge.example');
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(policy).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+        "connect-src https://api.paybridge.example; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    );
     const html = await res.text();
     expect(html).toContain('/assets/return.js');
     expect(html).not.toContain('vnp_ResponseCode');
@@ -194,7 +282,8 @@ describe('the return page', () => {
     const res = await fetch(`${base}/assets/return.js`);
 
     expect(res.status).toBe(200);
-    expect(await res.text()).toBe('console.log("return");');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(await res.text()).toBe(built('return.js'));
   });
 
   it('does not ask the API anything itself', async () => {
@@ -258,8 +347,67 @@ describe('the Test Gateway simulator page', () => {
 
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("form-action 'self'");
-    expect(policy).toContain("script-src 'none'");
+    expect(policy).toBe(
+      "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; " +
+        "base-uri 'none'; form-action 'self'",
+    );
     expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await res.text()).not.toContain('<script');
+  });
+
+  it('answers HEAD with the same headers and no body', async () => {
+    const res = await fetch(`${base}/test-gateway/${ATTEMPT_KEY}`, { method: 'HEAD' });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'none'");
+    expect(await res.text()).toBe('');
+  });
+
+  it('answers 502 when the API fails', async () => {
+    testGatewayAnswer = () => ({ status: 500, body: null });
+
+    const res = await simulator();
+
+    expect(res.status).toBe(502);
+    expect(await res.text()).toContain('The Test Gateway is unavailable');
+  });
+
+  it('fails plainly when the API answers nonsense', async () => {
+    testGatewayAnswer = () => ({ status: 200, body: null });
+
+    const res = await simulator();
+
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe('Internal error');
+  });
+
+  it('takes a form posted with no referrer and an opaque origin', async () => {
+    const res = await fetch(`${base}/test-gateway/${ATTEMPT_KEY}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'null' },
+      body: 'outcome=PAID',
+      redirect: 'manual',
+    });
+
+    expect(res.status).toBe(303);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('says the outcome was recorded when there is nowhere to return to', async () => {
+    testGatewayAnswer = () => ({ status: 200, body: { ...openAttempt, returnUrl: null } });
+
+    const res = await choose({ outcome: 'PAID' });
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('The outcome was recorded');
+  });
+
+  it('reads no field from a form over the size limit', async () => {
+    await choose({ outcome: 'PAID', padding: 'x'.repeat(2_000) });
+
+    expect(JSON.parse(testGatewayRequests.at(-1)!.body)).toEqual({ outcome: '' });
   });
 
   it('says so when the API knows no such Test attempt', async () => {
@@ -314,4 +462,80 @@ describe('the Test Gateway simulator page', () => {
     expect(html).toContain('Attempt is EXPIRED &lt;now&gt;');
     expect(html).toContain('value="DECLINED"');
   });
+});
+
+describe('every other request', () => {
+  it('finds the health check', async () => {
+    const res = await fetch(`${base}/healthz`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(await res.text()).toBe('{"status":"ok"}');
+  });
+
+  it.each([
+    '/',
+    '/nowhere',
+    '/checkout/',
+    '/checkout/more',
+    '/return/',
+    '/healthz/',
+    '/favicon.ico',
+    '/assets/other.js',
+    '/test-gateway',
+    `/test-gateway/${ATTEMPT_KEY}/more`,
+    `/test-gateway/${ATTEMPT_KEY}/`,
+  ])('answers 404 in plain text at %s', async (path) => {
+    const res = await fetch(`${base}${path}`, { redirect: 'manual' });
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toContain('text/plain');
+    expect(await res.text()).toBe('Not found');
+  });
+
+  it.each([
+    ['POST', '/'],
+    ['POST', '/checkout'],
+    ['POST', '/return'],
+    ['PUT', '/healthz'],
+    ['DELETE', '/v1/paybridge.js'],
+    ['OPTIONS', '/assets/checkout.js'],
+    ['PATCH', '/nowhere'],
+    ['PUT', `/test-gateway/${ATTEMPT_KEY}`],
+    ['DELETE', `/test-gateway/${ATTEMPT_KEY}`],
+    ['OPTIONS', `/test-gateway/${ATTEMPT_KEY}`],
+    ['POST', `/test-gateway/${ATTEMPT_KEY}/more`],
+    ['POST', `/test-gateway/${ATTEMPT_KEY}/`],
+  ])('does not allow %s %s', async (method, path) => {
+    const res = await fetch(`${base}${path}`, { method, redirect: 'manual' });
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get('content-type')).toContain('text/plain');
+    expect(await res.text()).toBe('Method not allowed');
+    expect(testGatewayRequests).toEqual([]);
+  });
+
+  it('answers HEAD without a body', async () => {
+    const res = await fetch(`${base}/v1/paybridge.js`, { method: 'HEAD' });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(await res.text()).toBe('');
+  });
+});
+
+describe('starting the app', () => {
+  it('reads its settings then, and refuses one that is not a URL', async () => {
+    const app = pnpmStart(await freePort(), { CHECKOUT_PUBLIC_URL: 'not a URL' });
+    try {
+      const code = await new Promise((resolve) => {
+        app.once('exit', resolve);
+        setTimeout(() => resolve('still running'), 15_000).unref();
+      });
+
+      expect(code).toBe(1);
+    } finally {
+      stop(app);
+    }
+  }, 20_000);
 });

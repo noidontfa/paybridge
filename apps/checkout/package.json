@@ -2,14 +2,14 @@
   "name": "@paybridge/checkout",
   "version": "1.0.0",
   "private": true,
-  "description": "PayBridge Embedded Checkout: the SDK script and the checkout page (public)",
+  "description": "PayBridge Embedded Checkout: the SDK script and the checkout pages (public, Next.js)",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "tsx build.ts",
+    "build": "tsx build.ts && next build",
     "dev": "tsx build.ts --watch",
-    "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "next start -H ${HOST:-0.0.0.0} -p ${PORT:-3200}",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
     "lint": "oxlint --type-aware src/ e2e/",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -21,6 +21,8 @@
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "oxlint": "^1.94.0",
@@ -31,6 +33,9 @@
   },
   "dependencies": {
     "@paybridge/checkout-snippet": "workspace:*",
-    "qrcode": "^1.5.4"
+    "next": "^16.4.6",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
