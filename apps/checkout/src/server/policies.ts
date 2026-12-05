@@ -2,8 +2,8 @@ import { checkoutApi } from '../shared/api';
 import type { Deployment } from './deployment';
 
 // The Content-Security-Policies of the checkout page and the return page, and
-// the API question that decides who may frame the checkout. A page Next.js
-// renders gets its policy in `src/proxy.ts` (`nonce-page.ts`).
+// the API question that decides who may frame the checkout. `src/proxy.ts`
+// gives each page its policy (`nonce-page.ts`).
 
 /** Asks the API, as the checkout app, which websites may frame the page. */
 export async function frameAncestors(
@@ -35,14 +35,18 @@ export async function frameAncestors(
  * from this app and Stripe.js, and requests only to the API and Stripe's
  * (the CLIENT_SDK NextAction, ADR 0003; the hosts Stripe documents for it).
  */
-export function checkoutPagePolicy(ancestors: readonly string[], apiUrl: string): string {
+export function checkoutPagePolicy(
+  ancestors: readonly string[],
+  apiUrl: string,
+  nonce: string,
+): string {
   return [
     `default-src 'self'`,
-    `script-src 'self' https://js.stripe.com`,
+    `script-src 'self' https://js.stripe.com ${inlineScripts(nonce)}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: https://*.stripe.com`,
     `frame-src https://js.stripe.com https://hooks.stripe.com`,
-    `connect-src ${apiUrl} https://api.stripe.com`,
+    `connect-src ${apiUrl} https://api.stripe.com${development ? " 'self'" : ''}`,
     `frame-ancestors ${ancestors.length > 0 ? ancestors.join(' ') : "'none'"}`,
     `base-uri 'none'`,
     `form-action 'none'`,
@@ -71,6 +75,7 @@ function inlineScripts(nonce: string): string {
   return `'nonce-${nonce}'${development ? " 'unsafe-eval'" : ''}`;
 }
 
-function isOrigin(value: string): boolean {
+/** An origin and nothing more (no path, query or hash). */
+export function isOrigin(value: string): boolean {
   return URL.canParse(value) && new URL(value).origin === value;
 }

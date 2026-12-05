@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { API_URL, DISALLOWED_HOST, SEED } from './env.js';
+import { API_URL, CHECKOUT_URL, DISALLOWED_HOST, SEED } from './env.js';
 
 // The Customer's experience, on a plain HTML host page embedding the snippet,
 // against the real API with its seed data: the "Home page pricing" table
@@ -168,7 +168,8 @@ test('asks for an email first when the snippet says so, and sends it with the Cu
 
   await email.fill('not-an-email');
   await frame.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(frame.getByRole('alert')).toHaveText('Vui lòng nhập một email hợp lệ');
+  // `#app`: beside the page's content, Next.js keeps an empty announcer that is an alert too.
+  await expect(frame.locator('#app').getByRole('alert')).toHaveText('Vui lòng nhập một email hợp lệ');
   expect(starts).toHaveLength(0);
 
   await email.fill('  An@Example.com ');
@@ -253,4 +254,179 @@ test.describe('the checkout page in a frame', () => {
       expect(await frameLoaded(page)).toBe(0);
     });
   }
+});
+
+test.describe('the checkout page in the window', () => {
+  const ATTEMPTS = '**/api/checkout/payments/*/attempts';
+
+  async function openBasic(page: Page, path = '/') {
+    await page.goto(path);
+    await card(page, SEED.plans.basic).getByRole('button', { name: 'Mua ngay' }).click();
+    const frame = checkoutFrame(page);
+    await expect(frame.getByTestId('plan-name')).toHaveText('Basic');
+    return frame;
+  }
+
+  /** What the checkout page's scripts and its browser complain of under its policy. */
+  async function watchPolicy(page: Page): Promise<string[]> {
+    const complaints: string[] = [];
+    await page.exposeFunction('reportBlocked', (what: string) => complaints.push(what));
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (e) => {
+        const report = (window as unknown as { reportBlocked(what: string): void }).reportBlocked;
+        if (location.pathname === '/checkout') report(`${e.violatedDirective} ${e.blockedURI} ${e.sample}`);
+      });
+    });
+    page.on('console', (m) => {
+      if (/Content Security Policy/i.test(m.text())) complaints.push(m.text());
+    });
+    page.on('pageerror', (error) => complaints.push(error.message));
+    return complaints;
+  }
+
+  test("is drawn in the Pricing Table's language and main colour, in Lexend", async ({ page }) => {
+    const frame = await openBasic(page, '/?askEmail=true');
+    const next = frame.getByRole('button', { name: 'Tiếp tục' });
+
+    await expect(next).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+    await expect(next).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(frame.locator('html')).toHaveAttribute('lang', 'vi');
+    await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(frame.getByRole('heading', { name: 'Basic' })).toHaveCSS('font-family', /Lexend/);
+    const fontLoaded = await frame.locator('body').evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].some((f) => f.family.includes('Lexend') && f.status === 'loaded');
+    });
+    expect(fontLoaded).toBe(true);
+  });
+
+  test('takes a dark theme', async ({ page }) => {
+    // The seed's Pricing Table is light: the same table, as a dark one answers.
+    await page.route('**/api/checkout/pricing-tables/*', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), theme: 'dark' } });
+    });
+
+    const frame = await openBasic(page);
+
+    await expect(frame.locator('body')).toHaveCSS('background-color', 'rgb(11, 17, 32)');
+    await expect(frame.getByRole('heading', { name: 'Basic' })).toHaveCSS('color', 'rgb(248, 250, 252)');
+  });
+
+  test('fits a narrow screen, with controls large enough to tap and a visible focus', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const frame = await openBasic(page, '/?askEmail=true');
+    const email = frame.getByLabel('Email của bạn');
+    const next = frame.getByRole('button', { name: 'Tiếp tục' });
+
+    await expect(email).toBeFocused();
+    await expect(email).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+    await expect(next).toHaveCSS('outline-style', 'solid');
+    await expect(next).toHaveCSS('outline-width', '3px');
+    for (const control of [email, next]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    const overflow = () =>
+      frame.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+
+    await email.fill('an@example.com');
+    await next.click();
+    const qr = frame.getByRole('button', { name: 'Fake QR' });
+    expect((await qr.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await qr.click();
+    await expect(frame.locator('[data-qr-payload] svg')).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+  });
+
+  test('announces a refused attempt and lets the Customer choose again', async ({ page }) => {
+    await page.route(ATTEMPTS, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, status: 500, json: {} });
+    });
+    const frame = await openBasic(page);
+    await expect(frame.locator('#app')).toHaveAttribute('aria-live', 'polite');
+
+    await frame.getByRole('button', { name: 'Fake QR' }).click();
+
+    await expect(frame.locator('#app').getByRole('alert')).toHaveText('Đã có lỗi xảy ra. Vui lòng thử lại.');
+    await expect(frame.getByRole('button', { name: 'Fake QR' })).toBeEnabled();
+  });
+
+  test('resumes a Payment with the session token kept where it always was', async ({ page }) => {
+    const token = 'kept'.repeat(8);
+    await page.addInitScript(
+      ({ origin, token }) => {
+        if (location.origin === origin) localStorage.setItem('paybridge.checkout-session-token', token);
+      },
+      { origin: CHECKOUT_URL, token },
+    );
+    const started = page.waitForRequest(
+      (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/checkout/payments',
+    );
+
+    await openBasic(page);
+
+    expect((await started).postDataJSON()).toMatchObject({ sessionToken: token });
+  });
+
+  test('runs under its nonce policy with no script blocked', async ({ page }) => {
+    const complaints = await watchPolicy(page);
+    const response = page.waitForResponse((r) => r.url().startsWith(`${CHECKOUT_URL}/checkout?`));
+
+    const payload = await buyBasicByQr(page);
+
+    expect((await response).headers()['content-security-policy']).toMatch(
+      /script-src 'self' https:\/\/js\.stripe\.com 'nonce-[^' ]+';/,
+    );
+    await payByQr(payload, '99000');
+    await expect(checkoutFrame(page).getByText('Thanh toán thành công')).toBeVisible({ timeout: 20_000 });
+    expect(complaints).toEqual([]);
+  });
+
+  test("loads Stripe.js under that policy and gives its form the Pricing Table's look", async ({ page }) => {
+    const complaints = await watchPolicy(page);
+    // No Stripe connection is seeded: the attempt is answered as Stripe's would
+    // be, and Stripe.js is a stand-in that writes down what it is given.
+    await page.route(ATTEMPTS, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const nextAction = {
+        type: 'CLIENT_SDK',
+        token: 'pi_1_secret_2',
+        clientParams: { publishableKey: 'pk_test_stand_in' },
+      };
+      body.attempt.nextAction = body.payment.attempt.nextAction = nextAction;
+      await route.fulfill({ response, json: body });
+    });
+    await page.route('https://js.stripe.com/v3/', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.Stripe = () => ({
+          elements: ({ appearance }) => ({ create: () => {
+            let ready;
+            return {
+              on: (event, handler) => { ready = handler; },
+              mount: (element) => { element.textContent = JSON.stringify(appearance); ready(); },
+            };
+          } }),
+          confirmPayment: async () => ({}),
+        });`,
+      }),
+    );
+    const frame = await openBasic(page);
+
+    await frame.getByRole('button', { name: 'Fake QR' }).click();
+
+    await expect(frame.locator('[data-stripe-element]')).toHaveText(
+      JSON.stringify({ theme: 'stripe', variables: { colorPrimary: '#4f46e5' } }),
+    );
+    const pay = frame.getByRole('button', { name: 'Thanh toán', exact: true });
+    await expect(pay).toBeEnabled();
+    await page.mouse.move(0, 0); // else the button, drawn under the pointer, shows its hover colour
+    await expect(pay).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+    expect(complaints).toEqual([]);
+  });
 });

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { readReturnLink, returnPageUrl } from './return/return-context';
 import { deployment } from './server/deployment';
 import { noncePage } from './server/nonce-page';
-import { returnPagePolicy } from './server/policies';
+import { checkoutPagePolicy, frameAncestors, returnPagePolicy } from './server/policies';
 import { methodNotAllowed, notFound } from './server/responses';
 
 /**
@@ -10,11 +10,29 @@ import { methodNotAllowed, notFound } from './server/responses';
  * Addresses are exact: Next.js would serve `/checkout/` as `/checkout`. The
  * pages Next.js renders get their policy, and its nonce, here.
  */
-export function proxy(request: Request): Response {
+export async function proxy(request: Request): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
   const url = new URL(request.url);
   if (url.pathname !== '/' && url.pathname.endsWith('/')) return notFound();
-  return url.pathname === '/return' ? returnPage(request, url) : NextResponse.next();
+  if (url.pathname === '/checkout') return checkoutPage(request, url);
+  if (url.pathname === '/return') return returnPage(request, url);
+  return NextResponse.next();
+}
+
+/** Framed only by whom the API says; rendered with its key and host origin alone. */
+async function checkoutPage(request: Request, url: URL): Promise<Response> {
+  const current = deployment();
+  const key = url.searchParams.get('key');
+  const hostOrigin = url.searchParams.get('hostOrigin');
+  const ancestors = await frameAncestors(current, key, hostOrigin);
+  const read = new URLSearchParams();
+  if (key !== null) read.set('key', key);
+  if (hostOrigin !== null) read.set('hostOrigin', hostOrigin);
+  return noncePage(
+    request,
+    (nonce) => checkoutPagePolicy(ancestors, current.publicConfig.apiUrl, nonce),
+    read.size > 0 ? `?${read.toString()}` : '',
+  );
 }
 
 /** Rendered with the link back alone: the gateway's own parameters are never echoed. */

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { CheckoutAttempt, NextAction } from '../shared/api.js';
 import { strings } from '../shared/i18n.js';
+import type { Look } from '../shared/look.js';
 import { clientSdkView, type ConfirmResult, type StripeJs } from './stripe.js';
 
 // The CLIENT_SDK NextAction (ADR 0003): the page loads Stripe.js with the
@@ -68,8 +69,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const payButton = (view: HTMLElement) =>
   [...view.querySelectorAll('button')].find((b) => b.textContent === t.payNow)!;
 
-async function mounted(stripe: FakeStripe, action: NextAction = ACTION) {
-  const view = clientSdkView(stripe.load)(action, { attempt: ATTEMPT, t });
+async function mounted(stripe: FakeStripe, action: NextAction = ACTION, look: Look = {}) {
+  const view = clientSdkView(stripe.load)(action, { attempt: ATTEMPT, t, look });
   document.body.replaceChildren(view);
   await flush();
   stripe.ready();
@@ -87,6 +88,18 @@ describe('the client SDK NextAction', () => {
     expect(stripe.elementsOptions).toMatchObject({ clientSecret: 'pi_123_secret_abc' });
     expect(view.contains(stripe.mountedOn)).toBe(true);
     expect(payButton(view).disabled).toBe(false);
+  });
+
+  it.each([
+    [{ theme: 'dark', mainColor: '#4f46e5' }, { theme: 'night', variables: { colorPrimary: '#4f46e5' } }],
+    [{ theme: 'light', mainColor: '#0f766e' }, { theme: 'stripe', variables: { colorPrimary: '#0f766e' } }],
+    [{}, { theme: 'stripe' }],
+  ] as const)("gives the Payment Element the Pricing Table's theme and main colour: %o", async (look, appearance) => {
+    const stripe = new FakeStripe();
+
+    await mounted(stripe, ACTION, look);
+
+    expect((stripe.elementsOptions as { appearance: unknown }).appearance).toEqual(appearance);
   });
 
   it('confirms in the iframe, returning through the return URL only when the card needs it', async () => {
