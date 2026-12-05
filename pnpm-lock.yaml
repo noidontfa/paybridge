@@ -138,6 +138,9 @@ importers:
       '@paybridge/checkout-snippet':
         specifier: workspace:*
         version: link:../../packages/checkout-snippet
+      '@paybridge/price-card':
+        specifier: workspace:*
+        version: link:../../packages/price-card
       '@paybridge/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -196,6 +199,9 @@ importers:
       postcss:
         specifier: ^8.5.33
         version: 8.5.33
+      preact:
+        specifier: 11.2.0
+        version: 11.2.0
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -229,6 +235,9 @@ importers:
       '@paybridge/checkout-snippet':
         specifier: workspace:*
         version: link:../../packages/checkout-snippet
+      '@paybridge/price-card':
+        specifier: workspace:*
+        version: link:../../packages/price-card
       '@paybridge/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -407,6 +416,33 @@ importers:
         version: 5.1.1(@types/node@26.6.6)(@vitest/coverage-v8@5.1.1)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.7(@types/node@26.6.6)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/checkout-snippet: {}
+
+  packages/price-card:
+    devDependencies:
+      '@paybridge/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@paybridge/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      oxlint:
+        specifier: ^1.94.0
+        version: 1.94.0(oxlint-tsgolint@7.0.2008)
+      oxlint-tsgolint:
+        specifier: ^7.0.2008
+        version: 7.0.2008
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
 
   packages/typescript-config: {}
 
@@ -4410,6 +4446,14 @@ packages:
   powershell-utils@0.2.1:
     resolution: {integrity: sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A==}
     engines: {node: '>=20'}
+
+  preact@11.2.0:
+    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+    peerDependencies:
+      preact-render-to-string: '>=6.7.0'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
 
   prettier@3.10.1:
     resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
@@ -9258,6 +9302,8 @@ snapshots:
   postgres@3.4.7: {}
 
   powershell-utils@0.2.1: {}
+
+  preact@11.2.0: {}
 
   prettier@3.10.1: {}
 

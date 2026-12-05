@@ -46,6 +46,7 @@
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "^16.4.6",
     "@paybridge/checkout-snippet": "workspace:*",
+    "@paybridge/price-card": "workspace:*",
     "@paybridge/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "^9.3.1",

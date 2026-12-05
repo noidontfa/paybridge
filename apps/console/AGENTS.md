@@ -30,4 +30,6 @@ Direction rule: `components/ui`, `components/shared`, `services/`, `utils/` and 
 
 Design system: `@paybridge/ui` (in `packages/ui`) holds the theme, `cn` (`@paybridge/ui/cn`) and the components the checkout app also uses (`@paybridge/ui/components/button`). `app/globals.css` imports `@paybridge/ui/theme.css` and adds only Console-only theme parts. Change a shared value or component in the package, never with a copy here.
 
+Price cards: `@paybridge/price-card` (in `packages/price-card`) is the card the checkout app's SDK draws on Organizations' pages; the Pricing Table preview draws it inside a Shadow DOM, which Testing Library queries through `test/in-preview`. Change the card in the package; keep it free of Console components, Tailwind and hooks (ADR 0016).
+
 No barrel files: import from the file that defines the thing (`@/features/payments/api`), never from an `index.ts`.

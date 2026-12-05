@@ -30,6 +30,7 @@
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2008",
     "postcss": "^8.5.33",
+    "preact": "11.2.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
@@ -37,6 +38,7 @@
   },
   "dependencies": {
     "@paybridge/checkout-snippet": "workspace:*",
+    "@paybridge/price-card": "workspace:*",
     "@paybridge/ui": "workspace:*",
     "next": "^16.4.6",
     "qrcode": "^1.5.4",
