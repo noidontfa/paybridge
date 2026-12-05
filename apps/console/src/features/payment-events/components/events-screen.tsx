@@ -4,7 +4,7 @@ import { SearchXIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { DataTable } from '@/components/shared/data-table/data-table';
 import { ClearFiltersButton, DataTableToolbar, FilterSelect, SearchInput } from '@/components/shared/data-table/toolbar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { PAYMENT_EVENT_TYPES } from '@/features/payments/schemas';
 import { PAYMENT_EVENT_URL_CONFIG, usePaymentEventList } from '@/features/payment-events/hooks/queries';
 import { statusBadge } from '@/components/shared/status-badges';

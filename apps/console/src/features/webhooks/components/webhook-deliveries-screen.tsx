@@ -4,7 +4,7 @@ import { SearchXIcon, SendIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { DataTable } from '@/components/shared/data-table/data-table';
 import { ClearFiltersButton, DataTableToolbar, FilterSelect } from '@/components/shared/data-table/toolbar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { WEBHOOK_DELIVERY_KINDS, WEBHOOK_DELIVERY_STATUSES } from '@/features/webhooks/api/webhook-deliveries';
 import { WEBHOOK_DELIVERY_LIST_URL_CONFIG, useWebhookDeliveryList } from '@/features/webhooks/hooks/webhook-deliveries';
 import { useWebhookEndpoints } from '@/features/webhooks/hooks/webhook-endpoints';

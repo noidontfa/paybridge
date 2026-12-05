@@ -4,7 +4,7 @@ import { SearchXIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { ClearFiltersButton, DataTableToolbar, DateFilter, FilterSelect, SearchInput } from '@/components/shared/data-table/toolbar';
 import { DataTable } from '@/components/shared/data-table/data-table';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { PAYMENT_STATUSES } from '@/features/payments/schemas';
 import { statusBadge } from '@/components/shared/status-badges';
 import { useCan } from '@/features/auth/hooks/use-operator';

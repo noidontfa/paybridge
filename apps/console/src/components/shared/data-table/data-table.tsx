@@ -20,11 +20,11 @@ import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { MouseEvent, ReactNode } from 'react';
 import { ErrorState } from '@/components/shared/data-states';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { SortState } from '@/components/shared/data-table/url-state/table-url-state';
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 
 export const dataTableFeatures = tableFeatures({ rowSortingFeature, columnFilteringFeature });
 export type DataTableColumns<Row extends RowData> = ColumnDef<typeof dataTableFeatures, Row>[];

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ErrorState } from '@/components/shared/data-states';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { TimeText } from '@/components/shared/time-text';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/features/auth/hooks/use-operator';
 import { usePaymentWebhookDeliveries } from '@/features/webhooks/hooks/webhook-deliveries';

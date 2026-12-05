@@ -2,7 +2,7 @@
 
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@paybridge/ui/components/card';
 import { type Density, DENSITIES, readDensity, writeDensity } from '@/components/layout/preferences';
 import type { ConsoleEnvironment } from '@/lib/environment';
 
