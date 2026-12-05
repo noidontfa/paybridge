@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   // Keeps `next dev` from writing agent instructions into the app's folder.
   agentRules: false,
+  // The design system ships TypeScript and CSS source.
+  transpilePackages: ['@paybridge/ui'],
   outputFileTracingRoot: root,
   turbopack: { root },
 };

@@ -40,7 +40,7 @@ pnpm dev
 
 To check that the API is up, open <http://localhost:9999/api/health>. It should show `"status":"ok"`. For the checkout app, open <http://localhost:3200/healthz>.
 
-The checkout app is a Next.js app. Under `pnpm dev` it runs `next dev`, and the scripts browsers load (the snippet's `paybridge.js` and the scripts of the checkout and return pages) are rebuilt when you change them; reload the page to see the change. To try the production build instead, stop `pnpm dev` and run the following, then start the API and the sample shop on their own:
+The checkout app is a Next.js app. Under `pnpm dev` it runs `next dev`, and the scripts browsers load (the snippet's `paybridge.js` and the scripts of the checkout and return pages) and the Test Gateway page's stylesheet are rebuilt when you change them; reload the page to see the change. To try the production build instead, stop `pnpm dev` and run the following, then start the API and the sample shop on their own:
 
 ```bash
 pnpm --filter @paybridge/checkout build
@@ -51,7 +51,7 @@ pnpm --filter @paybridge/checkout start
 
 1. Open <http://localhost:5175>. You see the pricing cards, signed in as `demo-user-1`.
 2. Click **Mua ngay** on **Basic**. The checkout opens in a popup.
-3. Click **Test Gateway**. You are sent to the simulator page.
+3. Click **Test Gateway**. You are sent to the simulator page. It is light or dark as your device is set, and works with scripting turned off.
 4. Click **Paid**.
 5. Wait to be sent through PayBridge's `/return` page to the shop's `/result` page.
 

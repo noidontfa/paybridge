@@ -44,6 +44,7 @@ The Customer sees only "Payment is not available right now", in the Pricing Tabl
 
 - Next.js serves every address from `src/app/`. For now each is a route handler: the checkout and return pages are an HTML shell (`src/server/html.ts`) around a script of their own, and the Test Gateway page (`/test-gateway/<attemptKey>`, `src/server/test-gateway.ts`) is plain HTML forms that run no script. `src/proxy.ts` refuses every method but `GET` and `HEAD` (the Test Gateway also takes `POST`), and unknown addresses, trailing slashes included, answer `Not found`.
 - The SDK and the two page scripts are bundled on their own by esbuild (`build.ts`) into `dist/public/`, outside Next.js. The SDK is served at `/v<major>/paybridge.js` and `/v<version>/paybridge.js` (`package.json`'s version), wrapped with the deployment's settings.
+- The Test Gateway page has the design system's look (`packages/ui`) and the Lexend font, and follows the device's light or dark setting, all without script. Being a route handler, it does not use the shared React components: it puts their classes, or look-alike ones, on plain HTML. `build.ts` compiles its stylesheet with Tailwind (`src/test-gateway/`), turning the theme's `.dark` values into a `prefers-color-scheme: dark` rule, and writes it with the font files to `dist/public/test-gateway/`, served at `/assets/test-gateway/`. Its policy allows styles and fonts from the app's own origin only, and `script-src 'none'`.
 - Files that Next.js compiles (`src/app/`, `src/server/`, `src/proxy.ts`, `src/instrumentation.ts`) import each other without an extension: Turbopack does not resolve `./x.js` to `./x.ts`.
 - The SDK reads the Pricing Table from the API with the Publishable Key; the API checks the page's `Origin`.
 - The checkout page runs at `/checkout?key=...&hostOrigin=...` in an iframe. Before serving it, the app asks the API (`GET /api/checkout/frame`) which origins may frame it and sends them as `Content-Security-Policy: frame-ancestors`; a refused key or host page gets `'none'`.
@@ -60,7 +61,7 @@ pnpm --filter @paybridge/checkout dev     # http://localhost:3200, API at http:/
 pnpm --filter @paybridge/checkout build && pnpm --filter @paybridge/checkout start
 ```
 
-`build` bundles the browser scripts into `dist/public/` and then runs `next build`; `start` is `next start` and needs both. `dev` rebuilds the scripts on change and runs `next dev` beside them.
+`build` bundles the browser scripts and the Test Gateway page's stylesheet into `dist/public/` and then runs `next build`; `start` is `next start` and needs both. `dev` rebuilds those bundles on change and runs `next dev` beside them.
 
 Environment: `PORT` (3200), `HOST` (0.0.0.0), `CHECKOUT_PUBLIC_URL` (how browsers reach this app), `PAYBRIDGE_API_URL` (how browsers reach the API), `PAYBRIDGE_INTERNAL_API_URL` (how this server reaches it). They are read when the server starts, never at build time, so one build runs in any environment; the app does not start if one of the URLs is not a URL. The API must list `CHECKOUT_PUBLIC_URL` in `CHECKOUT_APP_ORIGINS` (it allows `http://localhost:3200` outside production by default).
 

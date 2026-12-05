@@ -13,3 +13,16 @@
 - [ ] An end-to-end test completes a payment through this page with scripting turned off.
 - [ ] Existing HTTP and end-to-end Test Gateway cases pass.
 - [ ] If these requirements cannot be met in Next.js, stop and bring it back as a decision.
+
+## Comments
+
+### 2026-12-05: decision by the user: App Router only
+
+The app stays App Router only; no Pages Router page is added (ticket 02's answer had found that one would work). The Test Gateway page remains a route handler that writes the HTML itself, styled with the shared design tokens and theme and look-alike markup, so it does not use the shared React components. This overrides the spec and this ticket where they differ. All other requirements stand.
+
+How it is built:
+
+- The markup reuses the class functions of the shared Button and Badge (`buttonVariants`, `badgeVariants`) without rendering any component. Card and Input offer none, so their classes are copied in `apps/checkout/src/server/test-gateway.ts` and must be kept alike by hand.
+- `apps/checkout/build.ts` compiles `@paybridge/ui/theme.css` with Tailwind into a stylesheet served at `/assets/test-gateway/page.css`. A build step rewrites the theme's `.dark` rule into `@media (prefers-color-scheme: dark)`, so the values are written only in `packages/ui`; the build fails if that rule disappears.
+- Lexend comes from the `@fontsource-variable/lexend` package (OFL-1.1), as `next/font` gives a route handler no stylesheet.
+- The policy gained `style-src 'self'` and `font-src 'self'`. Its earlier `'unsafe-inline'` for styles is kept as the ticket words it, although the page no longer has inline styles.

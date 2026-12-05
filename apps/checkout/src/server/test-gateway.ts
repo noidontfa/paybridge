@@ -1,10 +1,15 @@
+import { cn } from '@paybridge/ui/cn';
+import { badgeVariants } from '@paybridge/ui/components/badge';
+import { buttonVariants } from '@paybridge/ui/components/button';
 import { html, respond } from './responses';
 
 // The Test Gateway's simulator page (ADR 0012): where the Test Gateway sends
 // the Customer instead of a real PaymentGateway. Whoever is testing chooses
 // how the attempt ends; the API records it and receives the signed Callback.
 // Rendered here, on the server, with plain forms: the page runs no script and
-// calls the API only from this server.
+// calls the API only from this server. It has the design system's look without
+// its React components: their classes on plain HTML, styled by a stylesheet of
+// its own (src/test-gateway/) that follows the device's light or dark setting.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FORM_BYTES = 1024;
@@ -37,12 +42,16 @@ const OUTCOMES = [
   },
 ] as const;
 
-/** The simulator page's policy: no script, top level only, forms post to itself. */
+/**
+ * The simulator page's policy: no script, top level only, forms post to itself,
+ * and from this app alone its stylesheet and font.
+ */
 export function testGatewayPagePolicy(): string {
   return [
     `default-src 'none'`,
     `script-src 'none'`,
-    `style-src 'unsafe-inline'`,
+    `style-src 'self' 'unsafe-inline'`,
+    `font-src 'self'`,
     `frame-ancestors 'none'`,
     `base-uri 'none'`,
     `form-action 'self'`,
@@ -139,60 +148,56 @@ function formatAmount(amount: string, currency: string): string {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ${currency}`;
 }
 
+// The classes of the design system's Button and Badge. Its Card and Input
+// (packages/ui) offer none apart from their components: these look like them.
+const BUTTON = cn(buttonVariants(), 'w-full cursor-pointer');
+const BADGE = cn(badgeVariants(), 'bg-test text-test-foreground');
+const CARD = 'flex flex-col gap-4 rounded-xl bg-card p-5 text-sm text-card-foreground shadow-xs ring-1 ring-border';
+const INPUT =
+  'h-control w-full min-w-0 rounded-lg border border-input bg-background px-3 py-1 text-base transition-colors hover:border-foreground placeholder:text-muted-foreground md:text-sm';
+
 function simulator(attempt: TestAttempt, error?: string): string {
   const offered = OUTCOMES.filter((o) => o.open === attempt.open);
   const buttons = offered
     .map((o) => {
       const amountField =
         o.value === 'PAID_DIFFERENT_AMOUNT'
-          ? `<label>Amount paid <input name="amount" inputmode="numeric" pattern="\\d+" placeholder="${escape(attempt.amount.split('.')[0] ?? '')}"></label>`
+          ? `<label class="grid gap-1.5 font-medium">Amount paid <input class="${INPUT}" name="amount" inputmode="numeric" pattern="\\d+" placeholder="${escape(attempt.amount.split('.')[0] ?? '')}"></label>`
           : '';
-      return `<form method="post" class="outcome">
+      return `<form method="post" class="grid gap-2">
 <input type="hidden" name="outcome" value="${o.value}">${amountField}
-<button type="submit" data-testid="outcome-${o.value}">${escape(o.label)}</button>
-<p class="muted">${escape(o.hint)}</p>
+<button type="submit" class="${BUTTON}" data-testid="outcome-${o.value}">${escape(o.label)}</button>
+<p class="text-xs text-muted-foreground">${escape(o.hint)}</p>
 </form>`;
     })
     .join('\n');
-  return `<h1>Test Gateway</h1>
-<p class="badge">Test data: no money moves</p>
-<p class="muted">Choose how this payment ends.</p>
-<p class="amount" data-testid="amount">${escape(formatAmount(attempt.amount, attempt.currency))}</p>
-${attempt.open ? '' : `<p class="notice">This attempt is closed (${escape(attempt.status)}). It can still be paid late.</p>`}
-${error ? `<p class="notice error" role="alert">${escape(error)}</p>` : ''}
+  return `<p class="${BADGE}">Test data: no money moves</p>
+<p class="text-muted-foreground">Choose how this payment ends.</p>
+<p class="text-2xl font-semibold tabular-nums" data-testid="amount">${escape(formatAmount(attempt.amount, attempt.currency))}</p>
+${attempt.open ? '' : notice(`This attempt is closed (${escape(attempt.status)}). It can still be paid late.`)}
+${error ? `<p class="rounded-lg border border-destructive bg-destructive-subtle p-3 text-destructive" role="alert">${escape(error)}</p>` : ''}
 ${buttons}`;
 }
 
+/** A message in a box. It is HTML: whatever is not written here must be escaped. */
+function notice(markup: string): string {
+  return `<p class="rounded-lg border bg-muted p-3">${markup}</p>`;
+}
+
 function notFound(): string {
-  return `<h1>Test Gateway</h1><p class="notice">No Test Gateway payment has this link.</p>`;
+  return notice('No Test Gateway payment has this link.');
 }
 
 function unavailable(): string {
-  return `<h1>Test Gateway</h1><p class="notice">The Test Gateway is unavailable. Try again later.</p>`;
+  return notice('The Test Gateway is unavailable. Try again later.');
 }
 
 function done(): string {
-  return `<h1>Test Gateway</h1><p class="notice">The outcome was recorded. You can close this page.</p>`;
+  return notice('The outcome was recorded. You can close this page.');
 }
 
-const STYLES = `
-:root { color-scheme: light dark; --main: #4f46e5; --muted: #6b7280; --border: #e5e7eb; --warn: #b45309; }
-body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { padding: 24px 16px; max-width: 440px; margin: 0 auto; }
-h1 { font-size: 18px; margin: 0 0 4px; }
-.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 13px; }
-.amount { font-size: 24px; font-weight: 700; margin: 8px 0 20px; }
-.muted { color: var(--muted); margin: 4px 0 0; font-size: 13px; }
-.notice { padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
-.error { border-color: #dc2626; }
-.outcome { margin: 0 0 16px; }
-.outcome label { display: block; margin-bottom: 8px; }
-.outcome input[name="amount"] { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); font: inherit; box-sizing: border-box; }
-button { width: 100%; padding: 12px 16px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
-  border: 1px solid var(--main); background: var(--main); color: #fff; }
-`;
-
-function page(status: number, body: string): Response {
+/** A whole page: one card, holding the heading and then `content`. */
+function page(status: number, content: string): Response {
   const document = `<!doctype html>
 <html lang="en">
 <head>
@@ -200,9 +205,12 @@ function page(status: number, body: string): Response {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>PayBridge Test Gateway</title>
-<style>${STYLES}</style>
+<link rel="stylesheet" href="/assets/test-gateway/page.css">
 </head>
-<body><main>${body}</main></body>
+<body><main class="mx-auto w-full max-w-md px-4 py-6"><div class="${CARD}">
+<h1 class="font-heading text-lg font-semibold">Test Gateway</h1>
+${content}
+</div></main></body>
 </html>`;
   return html(status, document, testGatewayPagePolicy());
 }
