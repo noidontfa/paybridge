@@ -31,9 +31,11 @@ test('creates a Pricing Plan and edits it', async ({ page }) => {
   await expect(form.getByLabel('Payment Expiry (minutes)')).toHaveValue('30');
   await form.getByRole('button', { name: 'Create Pricing Plan' }).click();
 
-  // The editor reopens on the saved Pricing Plan.
+  // Its view opens, and Edit leads to the editor.
   await expect(page).toHaveURL(/\/pricing-plans\/[^/]+$/, { timeout: 30_000 });
   await expect(page).not.toHaveURL('/pricing-plans/new');
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page).toHaveURL(/\/pricing-plans\/[^/]+\/edit$/, { timeout: 30_000 });
   const saved = page.getByRole('form', { name: 'Pricing Plan' });
   await expect(saved.getByLabel('Name', { exact: true })).toHaveValue(name);
   await expect(saved.getByLabel('Feature 2', { exact: true })).toHaveValue('Phone support');

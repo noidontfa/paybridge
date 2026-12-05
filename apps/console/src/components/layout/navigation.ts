@@ -128,8 +128,13 @@ export function isActivePath(pathname: string, url: string): boolean {
   return !allNavUrls().some((other) => other.length > url.length && matchesPath(pathname, other));
 }
 
+export interface Crumb {
+  title: string;
+  url: string;
+}
+
 /** Breadcrumb trail for a pathname, derived from the navigation. */
-export function breadcrumbFor(pathname: string, current?: string): { title: string; url?: string }[] {
+export function breadcrumbFor(pathname: string, current?: string, parent?: Crumb): { title: string; url?: string }[] {
   const sections = [...mainNav, platformNav];
   const all = [...sections.flatMap((s) => s.items), ...secondaryNav];
   const match = all.find((i) => i.url && i.url !== '/' && isActivePath(pathname, i.url));
@@ -142,7 +147,7 @@ export function breadcrumbFor(pathname: string, current?: string): { title: stri
   if (section && section !== match.title) trail.push({ title: section });
   if (current && match.url) {
     // A detail page: the section links back to its list, the current item is the page.
-    trail.push({ title: match.title, url: match.url }, { title: current });
+    trail.push({ title: match.title, url: match.url }, ...(parent ? [parent] : []), { title: current });
     return trail;
   }
   trail.push({ title: match.title });

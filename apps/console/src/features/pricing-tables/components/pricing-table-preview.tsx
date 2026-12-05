@@ -39,12 +39,12 @@ export function PricingTablePreview({
     <section
       aria-label="Preview"
       data-theme={look.theme}
-      className={`rounded-xl border p-4 font-preview ${dark ? 'bg-preview-dark text-preview-dark-foreground' : 'bg-preview-light text-preview-light-foreground'}`}
+      className={`rounded-xl font-preview ${dark ? 'bg-preview-dark p-4 text-preview-dark-foreground' : 'bg-preview-light text-preview-light-foreground dark:p-4'}`}
     >
       {plans.length === 0 ? (
-        <p className="text-sm opacity-70">Pick a Pricing Plan to see its card.</p>
+        <p className="flex min-h-48 items-center justify-center text-center text-sm opacity-70">Pick a Pricing Plan to see its card.</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-3">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-4">
           {plans.map((plan) => {
             const recommended = plan.id === recommendedPlanId;
             const buyable = plan.status === 'ACTIVE';

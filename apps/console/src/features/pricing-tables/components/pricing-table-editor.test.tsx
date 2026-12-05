@@ -11,6 +11,7 @@ import { seedPricingTables } from '@/mocks/pricing-tables';
 import { MockStore } from '@/mocks/store';
 import { NewPricingTableScreen, PricingTableEditorScreen } from './pricing-table-editor';
 import { PricingTablesScreen } from './pricing-tables-screen';
+import { PricingTableViewScreen } from './pricing-table-view';
 import { chooseOption } from '@/test/select';
 
 const push = vi.fn();
@@ -69,13 +70,38 @@ describe('Pricing Tables for an Operator', () => {
     expect(screen.queryByRole('link', { name: 'New Pricing Table' })).not.toBeInTheDocument();
   });
 
-  it('shows a Pricing Table read-only, without a snippet key picker', async () => {
+  it('shows a Pricing Table read-only in the editor', async () => {
     renderWith(operator, <PricingTableEditorScreen id="table-home" />);
     const form = await screen.findByRole('form', { name: 'Pricing Table' });
     expect(within(form).getByLabelText('Name')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Embed' })).toHaveTextContent('An Organization Admin can copy the snippet');
+  });
+});
+
+describe('editing a Pricing Table', () => {
+  it('has Save changes above the fields, and saves from there', async () => {
+    const user = userEvent.setup();
+    renderWith(admin, <PricingTableEditorScreen id="table-home" />);
+    const form = await screen.findByRole('form', { name: 'Pricing Table' });
+    const save = within(form).getByRole('button', { name: 'Save changes' });
+    expect(save.compareDocumentPosition(within(form).getByLabelText('Name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(save);
+    expect(await screen.findByRole('status', { name: 'Saved' })).toBeInTheDocument();
+  });
+});
+
+describe('viewing a Pricing Table', () => {
+  it('offers Edit to those who may manage pricing', async () => {
+    renderWith(admin, <PricingTableViewScreen id="table-home" />);
+    expect(await screen.findByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/pricing-tables/table-home/edit');
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('shows an Operator no Edit link and no key picker', async () => {
+    renderWith(operator, <PricingTableViewScreen id="table-home" />);
+    expect(await screen.findByRole('region', { name: 'Embed' })).toHaveTextContent('An Organization Admin can copy the snippet');
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   });
 });
 
@@ -110,7 +136,7 @@ describe('the preview', () => {
 describe('the snippet', () => {
   it('uses a chosen Publishable Key and the Pricing Table id', async () => {
     addKey();
-    renderWith(admin, <PricingTableEditorScreen id="table-home" />);
+    renderWith(admin, <PricingTableViewScreen id="table-home" />);
     const snippet = await screen.findByLabelText('Snippet');
     expect(snippet).toHaveTextContent('data-key="pb_pk_test_123"');
     expect(snippet).toHaveTextContent('data-table="table-home"');
@@ -120,12 +146,19 @@ describe('the snippet', () => {
   });
 
   it('asks for a Publishable Key when there is none', async () => {
-    renderWith(admin, <PricingTableEditorScreen id="table-home" />);
+    renderWith(admin, <PricingTableViewScreen id="table-home" />);
     expect(await screen.findByText(/No Publishable Key yet/)).toBeInTheDocument();
   });
 });
 
 describe('creating a Pricing Table', () => {
+  it('has the Create button above the fields', async () => {
+    renderWith(admin, <NewPricingTableScreen />);
+    const form = await screen.findByRole('form', { name: 'Pricing Table' });
+    const create = within(form).getByRole('button', { name: 'Create Pricing Table' });
+    expect(create.compareDocumentPosition(within(form).getByLabelText('Name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('allows at most three Pricing Plans and sends them in order', async () => {
     store.pricingPlans.push({ ...store.pricingPlans[0]!, id: 'plan-team', name: 'Team' });
     const user = userEvent.setup();

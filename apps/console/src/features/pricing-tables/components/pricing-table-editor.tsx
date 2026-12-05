@@ -1,9 +1,12 @@
 'use client';
 
+import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { OptionSelect } from '@/components/shared/option-select';
 import { ErrorState, NotFoundState } from '@/components/shared/data-states';
+import { fieldClass, FormSection, labelClass } from '@/components/shared/form-section';
+import { panelClass } from '@/components/shared/panel';
 import { CopyToLive } from '@/features/pricing-plans/components/copy-to-live';
 import { PRICING_MANAGE } from '@/features/pricing-plans/components/pricing-plans-screen';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +33,6 @@ import {
   useUpdatePricingTable,
 } from '@/features/pricing-tables/hooks/queries';
 import { PricingTablePreview } from './pricing-table-preview';
-import { PricingTableSnippet } from './pricing-table-snippet';
 import { LANGUAGE_NAMES, tableEditorLabel, THEME_NAMES } from './pricing-tables-screen';
 
 function ErrorMessage({ error }: { error: unknown }) {
@@ -74,6 +76,7 @@ function PricingTableForm({
   submitLabel,
   pending,
   error,
+  status,
   onSubmit,
 }: {
   table?: PricingTable;
@@ -82,6 +85,8 @@ function PricingTableForm({
   submitLabel: string;
   pending: boolean;
   error: unknown;
+  /** Shown beside the submit button, above the fields. */
+  status?: ReactNode;
   onSubmit: (input: PricingTableInput) => void;
 }) {
   const id = useId();
@@ -99,151 +104,180 @@ function PricingTableForm({
     });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container">
       <form
         aria-label="Pricing Table"
-        className="flex max-w-2xl flex-col gap-4"
+        className="flex min-w-0 flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit({ ...values, name: values.name.trim(), buttonText: values.buttonText.trim() });
         }}
       >
-        <fieldset disabled={!canManage} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <label className="flex flex-col gap-1 text-sm">
-              Name
-              <Input
-                required
-                maxLength={PRICING_TABLE_LIMITS.nameMax}
-                value={values.name}
-                onChange={(e) => set('name', e.target.value)}
-              />
-            </label>
-            <span className="text-xs text-muted-foreground">For you only; Customers never see it.</span>
-          </div>
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">Pricing Plans</legend>
-            <p className="text-xs text-muted-foreground">
-              Pick one to three. A Pricing Plan can be shown in several Pricing Tables. Archived ones show as not available.
-            </p>
-            {plans.length === 0 && <p className="text-sm text-muted-foreground">Create a Pricing Plan first.</p>}
-            {plans.map((plan) => {
-              const on = values.planIds.includes(plan.id);
-              return (
-                <label key={plan.id} className="flex min-h-control-sm items-center gap-2 text-sm">
-                  <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggle(plan.id, e.target.checked)} />
-                  {plan.name}
-                  <span className="text-muted-foreground tabular-nums">{formatMoney(plan.amount)}</span>
-                  {plan.status === 'ARCHIVED' && <Badge variant="secondary">Archived</Badge>}
-                </label>
-              );
-            })}
-          </fieldset>
-
-          {chosen.length > 0 && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-sm font-medium">Order</legend>
-              <ol aria-label="Card order" className="flex flex-col gap-1">
-                {chosen.map((plan, i) => (
-                  <li key={plan.id} className="flex items-center gap-2 text-sm">
-                    <span className="w-4 text-muted-foreground">{i + 1}.</span>
-                    <span className="min-w-32">{plan.name}</span>
-                    {canManage && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Move ${plan.name} left`}
-                          disabled={i === 0}
-                          onClick={() => set('planIds', move(values.planIds, i, i - 1))}
-                        >
-                          ←
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Move ${plan.name} right`}
-                          disabled={i === chosen.length - 1}
-                          onClick={() => set('planIds', move(values.planIds, i, i + 1))}
-                        >
-                          →
-                        </Button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ol>
-              <div className="flex flex-col gap-1 text-sm">
-                <label htmlFor={`${id}-recommended`}>Recommended</label>
-                <OptionSelect
-                  id={`${id}-recommended`}
-                  value={values.recommendedPlanId ?? ''}
-                  options={[{ value: '', label: 'None' }, ...chosen.map((plan) => ({ value: plan.id, label: plan.name }))]}
-                  onChange={(planId) => set('recommendedPlanId', planId || null)}
-                />
-              </div>
-            </fieldset>
-          )}
-
-          <fieldset className="flex flex-col gap-3">
-            <legend className="text-sm font-medium">Look</legend>
-            <label className="flex items-center gap-2 text-sm">
-              Main colour
-              <input
-                type="color"
-                className="h-control w-14 rounded-md border border-input"
-                value={values.mainColor}
-                onChange={(e) => set('mainColor', e.target.value)}
-              />
-              <code className="text-xs">{values.mainColor}</code>
-            </label>
-            <div className="flex flex-col gap-1 text-sm">
-              <label htmlFor={`${id}-theme`}>Theme</label>
-              <OptionSelect
-                id={`${id}-theme`}
-                value={values.theme}
-                options={Object.entries(THEME_NAMES).map(([value, label]) => ({ value, label }))}
-                onChange={(theme) => set('theme', theme as PricingTableTheme)}
-              />
-            </div>
-            <div className="flex flex-col gap-1 text-sm">
-              <label htmlFor={`${id}-language`}>Language</label>
-              <OptionSelect
-                id={`${id}-language`}
-                value={values.language}
-                options={Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))}
-                onChange={(language) => set('language', language as PricingTableLanguage)}
-              />
-            </div>
-            <label className="flex flex-col gap-1 text-sm">
-              Button text
-              <Input
-                required
-                className="w-60"
-                maxLength={PRICING_TABLE_LIMITS.buttonTextMax}
-                value={values.buttonText}
-                onChange={(e) => set('buttonText', e.target.value)}
-              />
-            </label>
-          </fieldset>
-        </fieldset>
-
-        <ErrorMessage error={error} />
-        {canManage && (
-          <div>
+        <div className="flex flex-wrap items-center gap-3">
+          {canManage && (
             <Button type="submit" disabled={pending}>
               {submitLabel}
             </Button>
+          )}
+          {status && <div className="flex min-w-48 flex-1 flex-wrap items-center gap-2 text-sm text-muted-foreground">{status}</div>}
+        </div>
+        <ErrorMessage error={error} />
+        <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
+          <fieldset disabled={!canManage} className="flex w-full max-w-2xl min-w-0 flex-col gap-4">
+            <FormSection title="Details">
+              <div className={fieldClass}>
+                <label htmlFor={`${id}-name`} className={labelClass}>
+                  Name
+                </label>
+                <Input
+                  id={`${id}-name`}
+                  aria-describedby={`${id}-name-hint`}
+                  required
+                  maxLength={PRICING_TABLE_LIMITS.nameMax}
+                  value={values.name}
+                  onChange={(e) => set('name', e.target.value)}
+                />
+                <span id={`${id}-name-hint`} className="text-xs text-muted-foreground">
+                  For you only; Customers never see it.
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className={fieldClass}>
+                  <label htmlFor={`${id}-theme`} className={labelClass}>
+                    Theme
+                  </label>
+                  <OptionSelect
+                    id={`${id}-theme`}
+                    className="w-full"
+                    value={values.theme}
+                    options={Object.entries(THEME_NAMES).map(([value, label]) => ({ value, label }))}
+                    onChange={(theme) => set('theme', theme as PricingTableTheme)}
+                  />
+                </div>
+                <div className={fieldClass}>
+                  <label htmlFor={`${id}-language`} className={labelClass}>
+                    Language
+                  </label>
+                  <OptionSelect
+                    id={`${id}-language`}
+                    className="w-full"
+                    value={values.language}
+                    options={Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))}
+                    onChange={(language) => set('language', language as PricingTableLanguage)}
+                  />
+                </div>
+                <div className={fieldClass}>
+                  <label htmlFor={`${id}-colour`} className={labelClass}>
+                    Main colour
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      id={`${id}-colour`}
+                      type="color"
+                      className="h-control w-14 shrink-0 cursor-pointer rounded-lg border border-input bg-background p-1 hover:border-foreground disabled:cursor-not-allowed disabled:opacity-(--disabled-opacity) [&::-moz-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+                      value={values.mainColor}
+                      onChange={(e) => set('mainColor', e.target.value)}
+                    />
+                    <code className="text-sm text-muted-foreground uppercase">{values.mainColor}</code>
+                  </div>
+                </div>
+                <div className={fieldClass}>
+                  <label htmlFor={`${id}-button-text`} className={labelClass}>
+                    Button text
+                  </label>
+                  <Input
+                    id={`${id}-button-text`}
+                    required
+                    maxLength={PRICING_TABLE_LIMITS.buttonTextMax}
+                    value={values.buttonText}
+                    onChange={(e) => set('buttonText', e.target.value)}
+                  />
+                </div>
+              </div>
+            </FormSection>
+
+            <FormSection
+              title="Pricing Plans"
+              hint="Pick one to three. A Pricing Plan can be shown in several Pricing Tables. Archived ones show as not available."
+            >
+              {plans.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Create a Pricing Plan first.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {plans.map((plan) => {
+                    const on = values.planIds.includes(plan.id);
+                    return (
+                      <label
+                        key={plan.id}
+                        className="flex min-h-control cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors hover:border-input has-checked:border-primary has-checked:bg-accent has-disabled:cursor-not-allowed has-disabled:opacity-(--disabled-opacity) has-disabled:hover:border-border"
+                      >
+                        <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggle(plan.id, e.target.checked)} />
+                        <span className="min-w-0 flex-1 font-medium wrap-anywhere">{plan.name}</span>
+                        {plan.status === 'ARCHIVED' && <Badge variant="secondary">Archived</Badge>}
+                        <span className="tabular-nums">{formatMoney(plan.amount)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {chosen.length > 0 && (
+                <fieldset className="flex min-w-0 flex-col gap-2 border-t pt-4">
+                  <legend className="float-left w-full text-sm font-medium">Order</legend>
+                  <ol aria-label="Card order" className="flex flex-col divide-y rounded-lg border">
+                    {chosen.map((plan, i) => (
+                      <li key={plan.id} className="flex min-h-control items-center gap-3 px-3 py-1.5 text-sm">
+                        <span className="w-4 text-muted-foreground tabular-nums">{i + 1}.</span>
+                        <span className="min-w-0 flex-1 wrap-anywhere">{plan.name}</span>
+                        {canManage && (
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Move ${plan.name} left`}
+                              disabled={i === 0}
+                              onClick={() => set('planIds', move(values.planIds, i, i - 1))}
+                            >
+                              <ArrowLeftIcon aria-hidden />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Move ${plan.name} right`}
+                              disabled={i === chosen.length - 1}
+                              onClick={() => set('planIds', move(values.planIds, i, i + 1))}
+                            >
+                              <ArrowRightIcon aria-hidden />
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className={`${fieldClass} mt-2`}>
+                    <label htmlFor={`${id}-recommended`} className={labelClass}>
+                      Recommended
+                    </label>
+                    <OptionSelect
+                      id={`${id}-recommended`}
+                      className="w-full"
+                      value={values.recommendedPlanId ?? ''}
+                      options={[{ value: '', label: 'None' }, ...chosen.map((plan) => ({ value: plan.id, label: plan.name }))]}
+                      onChange={(planId) => set('recommendedPlanId', planId || null)}
+                    />
+                  </div>
+                </fieldset>
+              )}
+            </FormSection>
+          </fieldset>
+          <div className={`${panelClass} flex w-full max-w-3xl min-w-0 flex-col gap-4 @4xl:sticky @4xl:top-4 @4xl:max-h-[calc(100svh-2rem)] @4xl:overflow-y-auto`}>
+            <h2 className="text-base font-semibold">Preview</h2>
+            <PricingTablePreview look={values} plans={chosen} recommendedPlanId={values.recommendedPlanId} />
           </div>
-        )}
+        </div>
       </form>
-      <div className="flex max-w-3xl flex-col gap-2">
-        <h2 className="text-sm font-medium">Preview</h2>
-        <PricingTablePreview look={values} plans={chosen} recommendedPlanId={values.recommendedPlanId} />
-      </div>
     </div>
   );
 }
@@ -253,7 +287,7 @@ function usePlans() {
   return { plans: data?.items ?? [], error, isPending, refetch };
 }
 
-/** Creates a Pricing Table, then opens it in the editor (where its snippet is). */
+/** Creates a Pricing Table, then opens its view (where its snippet is). */
 export function NewPricingTableScreen() {
   const router = useRouter();
   const canManage = useCan(PRICING_MANAGE);
@@ -286,7 +320,7 @@ export function NewPricingTableScreen() {
   );
 }
 
-/** One Pricing Table: every field, its preview, its snippet, and delete. */
+/** Edits one Pricing Table: every field, its preview, copy to Live, and delete. */
 export function PricingTableEditorScreen({ id }: { id: string }) {
   const router = useRouter();
   const canManage = useCan(PRICING_MANAGE);
@@ -314,14 +348,6 @@ export function PricingTableEditorScreen({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-4 px-4 pb-6">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>Last changed by {tableEditorLabel(data)}</span>
-        {update.isSuccess && (
-          <span role="status" aria-label="Saved" className="text-foreground">
-            Saved
-          </span>
-        )}
-      </div>
       <PricingTableForm
         key={data.updatedAt}
         table={data}
@@ -330,48 +356,66 @@ export function PricingTableEditorScreen({ id }: { id: string }) {
         submitLabel="Save changes"
         pending={update.isPending}
         error={update.error}
+        status={
+          <>
+            <span>Last changed by {tableEditorLabel(data)}</span>
+            {update.isSuccess && (
+              <span role="status" aria-label="Saved" className="text-foreground">
+                Saved
+              </span>
+            )}
+          </>
+        }
         onSubmit={(input) => update.mutate({ id, input })}
       />
-      <PricingTableSnippet pricingTableId={data.id} />
-      {canManage && (
-        <CopyToLive
-          what="Pricing Table"
-          note="Its Pricing Plans that have no Live copy yet are copied too, without PaymentGateways that cannot run in Live."
-          pending={copy.isPending}
-          copied={copy.isSuccess}
-          copiedNote={copy.data ? `Embed it with its Live id ${copy.data.id} and a Live Publishable Key.` : undefined}
-          error={copy.error}
-          onCopy={() => copy.mutate(id)}
-        />
-      )}
-      {canManage && (
-        <section aria-label="Delete" className="flex max-w-2xl flex-col gap-2 rounded-xl border p-4">
-          {confirming ? (
-            <div role="group" aria-label="Delete Pricing Table" className="flex flex-col gap-2">
-              <p className="text-sm">Pages that still embed this Pricing Table will show it as unavailable. This cannot be undone.</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="destructive"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(id, { onSuccess: () => router.push('/pricing-tables') })}
-                >
-                  Delete Pricing Table
-                </Button>
-                <Button variant="outline" onClick={() => setConfirming(false)}>
-                  Keep it
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <Button variant="outline" onClick={() => setConfirming(true)}>
-                Delete…
-              </Button>
-            </div>
+      <div className="@container">
+        <div className="flex max-w-2xl flex-col gap-4 @4xl:max-w-xl">
+          {canManage && (
+            <CopyToLive
+              what="Pricing Table"
+              note="Its Pricing Plans that have no Live copy yet are copied too, without PaymentGateways that cannot run in Live."
+              pending={copy.isPending}
+              copied={copy.isSuccess}
+              copiedNote={copy.data ? `Embed it with its Live id ${copy.data.id} and a Live Publishable Key.` : undefined}
+              error={copy.error}
+              onCopy={() => copy.mutate(id)}
+            />
           )}
-          <ErrorMessage error={remove.error} />
-        </section>
-      )}
+          {canManage && (
+            <section aria-label="Delete" className={`${panelClass} flex flex-col gap-3 ring-destructive/40`}>
+              {confirming ? (
+                <div role="group" aria-label="Delete Pricing Table" className="flex flex-col gap-3">
+                  <h2 className="text-base font-semibold">Delete this Pricing Table?</h2>
+                  <p className="text-sm">Pages that still embed this Pricing Table will show it as unavailable. This cannot be undone.</p>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="outline" onClick={() => setConfirming(false)}>
+                      Keep it
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(id, { onSuccess: () => router.push('/pricing-tables') })}
+                    >
+                      Delete Pricing Table
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-48 flex-1">
+                    <h2 className="text-base font-semibold">Delete</h2>
+                    <p className="text-sm text-muted-foreground">Remove this Pricing Table for good.</p>
+                  </div>
+                  <Button variant="destructive" onClick={() => setConfirming(true)}>
+                    Delete…
+                  </Button>
+                </div>
+              )}
+              <ErrorMessage error={remove.error} />
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { panelClass } from '@/components/shared/panel';
 import { Button } from '@/components/ui/button';
 import { useMode } from '@/features/mode/hooks/use-mode';
 
@@ -25,15 +26,18 @@ export function CopyToLive({ what, note, pending, copied, copiedNote, error, onC
   const mode = useMode();
   if (mode !== 'test') return null;
   return (
-    <section aria-label="Copy to Live" className="flex max-w-2xl flex-col gap-2 rounded-xl border p-4">
-      <div>
+    <section aria-label="Copy to Live" className={`${panelClass} flex max-w-2xl flex-col gap-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-48 flex-1">
+          <h2 className="text-base font-semibold">Go Live</h2>
+          <p className="text-sm text-muted-foreground">
+            Creates a new Live {what} from this one. {note} Later changes to either never reach the other.
+          </p>
+        </div>
         <Button variant="outline" disabled={pending} onClick={onCopy}>
           Copy to Live
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Creates a new Live {what} from this one. {note} Later changes to either never reach the other.
-      </p>
       {copied && (
         <p role="status" className="text-sm">
           Copied to Live. Switch to Live Mode to see it.{copiedNote ? ` ${copiedNote}` : ''}
