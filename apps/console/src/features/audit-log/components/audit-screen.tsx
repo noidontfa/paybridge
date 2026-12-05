@@ -4,7 +4,7 @@ import { SearchXIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { DataTable } from '@/components/shared/data-table/data-table';
 import { ClearFiltersButton, DataTableToolbar, FilterSelect, SearchInput } from '@/components/shared/data-table/toolbar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { STATUS_TRANSITION_ENTITY_TYPES } from '@/features/payments/schemas';
 import { AUDIT_ACTORS, AUDIT_TRIGGERS, AUDIT_URL_CONFIG, useAuditList } from '@/features/audit-log/hooks/queries';
 import { useTableUrlState } from '@/components/shared/data-table/url-state/use-table-url-state';

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { DataTable } from '@/components/shared/data-table/data-table';
 import { ClearFiltersButton, DataTableToolbar, FilterSelect, SearchInput } from '@/components/shared/data-table/toolbar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { REVIEW_REASONS } from '@/features/payments/schemas';
 import { useGatewayOptions } from '@/features/gateways/hooks/queries';
 import { REVIEW_LIST_URL_CONFIG, useReviewList } from '@/features/reviews/hooks/reviews';

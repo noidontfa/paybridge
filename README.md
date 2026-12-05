@@ -20,18 +20,20 @@ apps/
     src/                    all app code (@/* points here)
       app/                  routing only: pages, layouts, route handlers (incl. the BFF)
       features/<name>/      one folder per feature: api.ts, hooks/, components/, utils/
-      components/           shared UI: ui/ (shadcn), layout/ (app shell), shared/ (data-table, reusable blocks)
+      components/           Console UI: ui/ (shadcn, Console-only), layout/ (app shell), shared/ (data-table, reusable blocks)
       services/             browser-to-BFF client: request, errors, pagination
       server/               server-only BFF code (ADR 0004)
       lib/                  environment only
-      utils/                pure helpers: cn, format, decimal
+      utils/                pure helpers: format, decimal
       hooks/                shared React hooks
       mocks/                MSW mock API and seed data
       test/                 unit-test helpers
   mcp-server/               MCP server on :9997: an AI agent's Test Mode setup tools, over HTTP (@paybridge/mcp-server)
   sample-shop/              reference shop on :5175: the snippet + a Webhook receiver (@paybridge/sample-shop)
 packages/
+  checkout-snippet/         the Embedded Checkout snippet contract (@paybridge/checkout-snippet)
   typescript-config/        shared tsconfig presets
+  ui/                       design system: theme and shared components (@paybridge/ui)
 docker-compose.yml          PostgreSQL 18 + Redis 7 for local development
 ```
 

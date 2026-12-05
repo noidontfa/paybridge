@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 
 type OptionSelectProps<T extends string> = Pick<ComponentProps<typeof SelectTrigger>, 'id' | 'aria-label' | 'className'> & {
   value: T;

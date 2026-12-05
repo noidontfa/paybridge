@@ -5,9 +5,9 @@ import { CopyButton } from '@/components/shared/copy-button';
 import type { ReactNode } from 'react';
 import { createDataTableColumnHelper, DataTable, type DataTableColumns } from '@/components/shared/data-table/data-table';
 import { EmptyListState } from '@/components/shared/data-states';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@paybridge/ui/components/badge';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import { PUBLISHABLE_KEY_LABEL_MAX_LENGTH, type PublishableKey } from '@/features/publishable-keys/api';
 import {
   useCreatePublishableKey,

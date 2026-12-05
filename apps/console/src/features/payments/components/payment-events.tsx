@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@paybridge/ui/components/badge';
 import { TimeText } from '@/components/shared/time-text';
 import type { PaymentEvent } from '@/features/payments/schemas';
 

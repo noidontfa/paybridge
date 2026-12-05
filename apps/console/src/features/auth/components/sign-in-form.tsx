@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 
 /** Messages for the API's sign-in refusals. Unknown email and wrong password read the same. */
 export function signInMessage(status: number, code: string | undefined): string {

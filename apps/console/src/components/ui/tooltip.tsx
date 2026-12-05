@@ -1,7 +1,7 @@
 "use client"
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
-import { cn } from "@/utils/cn"
+import { cn } from "@paybridge/ui/cn"
 
 function TooltipProvider({
   delay = 0,

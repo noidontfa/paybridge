@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { OptionSelect } from '@/components/shared/option-select';
 import { ErrorState } from '@/components/shared/data-states';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Button } from '@paybridge/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@paybridge/ui/components/card';
+import { Input } from '@paybridge/ui/components/input';
 import { isApiError } from '@/services/errors';
 import {
   listInvitations,

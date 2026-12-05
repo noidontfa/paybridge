@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 
 /**
  * Table primitives (shadcn style). The container scrolls horizontally, so a

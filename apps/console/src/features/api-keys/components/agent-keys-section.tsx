@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import type { CreatedApiKey } from '@/features/api-keys/api';
 import { AgentKeyForm } from '@/features/api-keys/components/agent-key-form';
 import { useCreateApiKey } from '@/features/api-keys/hooks/queries';

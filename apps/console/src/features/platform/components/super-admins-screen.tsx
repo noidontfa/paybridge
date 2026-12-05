@@ -3,9 +3,9 @@
 import { useMemo } from 'react';
 import { createDataTableColumnHelper, DataTable, type DataTableColumns } from '@/components/shared/data-table/data-table';
 import { EmptyListState } from '@/components/shared/data-states';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@paybridge/ui/components/badge';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import type { ManagedUser } from '@/features/users/api/users';
 import { useCan } from '@/features/auth/hooks/use-operator';
 import { useChangeSuperAdmin, useInviteSuperAdmin, useSuperAdminList } from '@/features/platform/hooks/platform';

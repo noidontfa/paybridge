@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 import { OVERVIEW_RANGES, RANGE_LABELS, type OverviewRange } from '@/features/overview/utils/overview-range';
 
 /** Segmented control for the Overview range; the page keeps the choice in the URL. */
