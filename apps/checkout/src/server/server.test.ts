@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -177,6 +178,35 @@ describe('the SDK script', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  it('serves release 1.1.0 at its major-version and exact-version addresses alike', async () => {
+    const major = await fetch(`${base}/v1/paybridge.js`);
+    const exact = await fetch(`${base}/v1.1.0/paybridge.js`);
+
+    expect(exact.status).toBe(200);
+    expect(exact.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    const body = await exact.text();
+    expect(body).toContain('"version":"1.1.0"');
+    expect(body).toBe(await major.text());
+  });
+
+  it('still serves 1.0.0 to pages that pin it: the script as released, wrapped as before', async () => {
+    const res = await fetch(`${base}/v1.0.0/paybridge.js`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('javascript');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    const released = readFileSync(`${APP_DIR}frozen/paybridge-1.0.0.js`, 'utf8');
+    // The release's own fingerprint: the file must never change again.
+    expect(createHash('sha256').update(released).digest('hex')).toBe(
+      '0ebb947a14794ba669f7ddc0c1fca479a4ff1988173f55ced4bb886afa2d564a',
+    );
+    const config = { checkoutUrl: PUBLIC_URL, apiUrl: PUBLIC_API_URL, version: '1.0.0' };
+    expect(await res.text()).toBe(
+      `(function (__PAYBRIDGE_CONFIG__) {\n${released}\n})(${JSON.stringify(config)});\n`,
+    );
   });
 
   it.each(['/v2/paybridge.js', '/v1.0.999/paybridge.js', '/paybridge.js', '/v1/paybridge.js/'])(

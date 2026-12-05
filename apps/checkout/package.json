@@ -1,6 +1,6 @@
 {
   "name": "@paybridge/checkout",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "PayBridge Embedded Checkout: the SDK script and the checkout pages (public, Next.js)",
   "license": "UNLICENSED",
