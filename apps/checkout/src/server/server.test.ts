@@ -87,6 +87,41 @@ async function startBuiltApp(env: Record<string, string>): Promise<string> {
   throw new Error(`The built app did not start (run \`pnpm build\` first).\n${output}`);
 }
 
+const policyOf = (res: Response) => res.headers.get('content-security-policy') ?? '';
+const nonceOf = (res: Response) => /'nonce-([A-Za-z0-9+/=_-]+)'/.exec(policyOf(res))?.[1];
+
+/** Every script a page writes carries the nonce of its response, inline ones included. */
+async function expectNonceOnEveryScript(res: Response): Promise<void> {
+  const tags = (await res.text()).match(/<script\b[^>]*>/g) ?? [];
+  expect(tags.some((tag) => !tag.includes(' src='))).toBe(true);
+  for (const tag of tags) expect(tag).toContain(`nonce="${nonceOf(res)}"`);
+}
+
+/** A page's scripts, stylesheets and fonts are all this app's own. */
+async function expectOwnAssets(res: Response): Promise<void> {
+  const html = await res.text();
+  const scripts = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!);
+  const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]!);
+
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(styles.length).toBeGreaterThan(0);
+  for (const path of [...scripts, ...styles]) {
+    expect(path).toMatch(/^\/[^/]/);
+    expect((await fetch(`${base}${path}`)).status).toBe(200);
+  }
+  const sheets = await Promise.all(
+    styles.map(async (path) => ({ path, css: await (await fetch(`${base}${path}`)).text() })),
+  );
+  const fonts = sheets.flatMap(({ path, css }) =>
+    [...css.matchAll(/url\(["']?([^"')]+\.woff2[^"')]*)/g)].map((m) => new URL(m[1]!, `${base}${path}`)),
+  );
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const font of fonts) {
+    expect(font.origin).toBe(base);
+    expect((await fetch(font)).status).toBe(200);
+  }
+}
+
 beforeAll(async () => {
   api = createServer((req, res) => {
     if (req.url?.startsWith('/api/test-gateway/')) {
@@ -194,24 +229,60 @@ describe('the checkout page', () => {
     expect(apiRequests).toHaveLength(0);
   });
 
-  it('gives the page the API it may call', async () => {
-    const res = await page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
+  const openedBySdk = () => page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
 
-    expect(res.headers.get('content-security-policy')).toContain(
-      'connect-src https://api.paybridge.example',
-    );
+  it('gives the page the API it may call', async () => {
+    const res = await openedBySdk();
+
+    expect(policyOf(res)).toContain('connect-src https://api.paybridge.example');
     const html = await res.text();
-    expect(html).toContain(`/assets/checkout.js?v=${VERSION}`);
-    expect(html).toContain(
-      JSON.stringify({ checkoutUrl: PUBLIC_URL, apiUrl: PUBLIC_API_URL, version: VERSION }),
-    );
+    expect(html).toContain(PUBLIC_API_URL);
+    expect(html).toContain(PUBLIC_URL);
+    expect(html).not.toContain(apiUrl);
+  });
+
+  it('is rendered with its key and host origin alone', async () => {
+    const res = await page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}&injected=zz-not-echoed`);
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain('zz-not-echoed');
+  });
+
+  it('allows a new nonce each time', async () => {
+    const first = nonceOf(await openedBySdk());
+    const second = nonceOf(await openedBySdk());
+
+    expect(first).toMatch(/^.{20,}$/);
+    expect(second).toMatch(/^.{20,}$/);
+    expect(second).not.toBe(first);
+  });
+
+  it("puts the response's nonce on every script, inline ones included", async () => {
+    await expectNonceOnEveryScript(await openedBySdk());
+  });
+
+  it('takes its scripts, stylesheet and font from this app', async () => {
+    await expectOwnAssets(await openedBySdk());
+  });
+
+  it('answers HEAD with the same headers and no body', async () => {
+    const res = await fetch(`${base}/checkout?key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`, {
+      method: 'HEAD',
+    });
+
+    expect(res.status).toBe(200);
+    expect(frameAncestors(res)).toBe(`${SHOP} ${OTHER_SHOP}`);
+    expect(nonceOf(res)).toBeDefined();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.text()).toBe('');
   });
 
   it('sends its whole policy and the other security headers', async () => {
     const res = await page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
 
     expect(res.headers.get('content-security-policy')).toBe(
-      "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline'; " +
+      `default-src 'self'; script-src 'self' https://js.stripe.com 'nonce-${nonceOf(res)}'; ` +
+        "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: https://*.stripe.com; " +
         'frame-src https://js.stripe.com https://hooks.stripe.com; ' +
         'connect-src https://api.paybridge.example https://api.stripe.com; ' +
@@ -233,22 +304,13 @@ describe('the checkout page', () => {
     expect(frameAncestors(res)).toBe(SHOP);
   });
 
-  it('serves its script, briefly cached', async () => {
-    const res = await fetch(`${base}/assets/checkout.js`);
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toContain('javascript');
-    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
-    expect(await res.text()).toBe(built('checkout.js'));
-  });
-
   it("lets Stripe.js load, draw its Payment Element and reach Stripe's API, and nothing else", async () => {
     const res = await page(`key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
     const policy = res.headers.get('content-security-policy') ?? '';
     const directive = (name: string) =>
       new RegExp(`(?:^|; )${name} ([^;]+)`).exec(policy)?.[1]?.split(' ');
 
-    expect(directive('script-src')).toEqual(["'self'", 'https://js.stripe.com']);
+    expect(directive('script-src')).toEqual(["'self'", 'https://js.stripe.com', `'nonce-${nonceOf(res)}'`]);
     expect(directive('frame-src')).toEqual(['https://js.stripe.com', 'https://hooks.stripe.com']);
     expect(directive('connect-src')).toEqual(['https://api.paybridge.example', 'https://api.stripe.com']);
   });
@@ -257,8 +319,6 @@ describe('the checkout page', () => {
 describe('the return page', () => {
   const returnPage = () =>
     fetch(`${base}/return?paymentId=p1&key=${KEY}&back=${encodeURIComponent(`${SHOP}/`)}&vnp_ResponseCode=00`);
-  const policyOf = (res: Response) => res.headers.get('content-security-policy') ?? '';
-  const nonceOf = (res: Response) => /'nonce-([A-Za-z0-9+/=_-]+)'/.exec(policyOf(res))?.[1];
 
   it('is a top-level page that may not be framed, calling only the API', async () => {
     const res = await returnPage();
@@ -289,35 +349,11 @@ describe('the return page', () => {
   });
 
   it("puts the response's nonce on every script, inline ones included", async () => {
-    const res = await returnPage();
-    const tags = (await res.text()).match(/<script\b[^>]*>/g) ?? [];
-
-    expect(tags.some((tag) => !tag.includes(' src='))).toBe(true);
-    for (const tag of tags) expect(tag).toContain(`nonce="${nonceOf(res)}"`);
+    await expectNonceOnEveryScript(await returnPage());
   });
 
   it('takes its scripts, stylesheet and font from this app', async () => {
-    const html = await (await returnPage()).text();
-    const scripts = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!);
-    const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]!);
-
-    expect(scripts.length).toBeGreaterThan(0);
-    expect(styles.length).toBeGreaterThan(0);
-    for (const path of [...scripts, ...styles]) {
-      expect(path).toMatch(/^\/[^/]/);
-      expect((await fetch(`${base}${path}`)).status).toBe(200);
-    }
-    const sheets = await Promise.all(
-      styles.map(async (path) => ({ path, css: await (await fetch(`${base}${path}`)).text() })),
-    );
-    const fonts = sheets.flatMap(({ path, css }) =>
-      [...css.matchAll(/url\(["']?([^"')]+\.woff2[^"')]*)/g)].map((m) => new URL(m[1]!, `${base}${path}`)),
-    );
-    expect(fonts.length).toBeGreaterThan(0);
-    for (const font of fonts) {
-      expect(font.origin).toBe(base);
-      expect((await fetch(font)).status).toBe(200);
-    }
+    await expectOwnAssets(await returnPage());
   });
 
   it('answers HEAD with the same headers and no body', async () => {
@@ -525,6 +561,7 @@ describe('every other request', () => {
     '/healthz/',
     '/favicon.ico',
     '/assets/other.js',
+    '/assets/checkout.js',
     '/test-gateway',
     `/test-gateway/${ATTEMPT_KEY}/more`,
     `/test-gateway/${ATTEMPT_KEY}/`,

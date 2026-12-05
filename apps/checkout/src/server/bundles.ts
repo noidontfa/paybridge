@@ -4,7 +4,7 @@ import { join } from 'node:path';
 // The browser bundles `build.ts` writes to dist/public. They are bundled on
 // their own, outside Next.js, and read from the app's folder.
 
-export type Bundle = 'paybridge.js' | 'checkout.js';
+export type Bundle = 'paybridge.js';
 
 const read = new Map<Bundle, string>();
 

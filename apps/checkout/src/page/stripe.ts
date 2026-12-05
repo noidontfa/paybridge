@@ -1,6 +1,9 @@
-import type { NextAction } from '../shared/api.js';
-import { h } from '../shared/dom.js';
-import type { View } from './next-actions.js';
+import { buttonVariants } from '@paybridge/ui/components/button';
+// Without extensions: Next.js compiles this file.
+import type { NextAction } from '../shared/api';
+import { h } from '../shared/dom';
+import type { Look } from '../shared/look';
+import type { NextActionContext } from './next-actions';
 
 // The CLIENT_SDK NextAction (ADR 0003): Stripe.js and its Payment Element,
 // inside the PayBridge iframe, so card details go only to Stripe. The attempt's
@@ -68,30 +71,34 @@ export const loadStripeJs: StripeLoader = async (publishableKey) => {
 
 const LOG_PREFIX = '[PayBridge]';
 
-/** The page's theme, handed to the Payment Element so it matches. */
-function appearance(): Record<string, unknown> {
-  const root = document.documentElement;
-  const main = root.style.getPropertyValue('--pb-main').trim();
+/** The Pricing Table's theme and main colour, handed to the Payment Element so it matches. */
+function appearance({ theme, mainColor }: Look): Record<string, unknown> {
   return {
-    theme: root.dataset.theme === 'dark' ? 'night' : 'stripe',
-    ...(main ? { variables: { colorPrimary: main } } : {}),
+    theme: theme === 'dark' ? 'night' : 'stripe',
+    ...(mainColor ? { variables: { colorPrimary: mainColor } } : {}),
   };
 }
 
-export function clientSdkView(loadStripe: StripeLoader = loadStripeJs): View {
-  return (action, { t }) => {
+export function clientSdkView(
+  loadStripe: StripeLoader = loadStripeJs,
+): (action: NextAction, context: NextActionContext) => HTMLElement {
+  return (action, { t, look = {} }) => {
     const { token, clientParams } = action as Extract<NextAction, { type: 'CLIENT_SDK' }>;
     const publishableKey = clientParams?.publishableKey;
-    const section = h('section', { 'data-next-action': 'CLIENT_SDK', class: 'client-sdk' });
+    const section = h('section', { 'data-next-action': 'CLIENT_SDK', class: 'my-4 grid gap-3' });
     if (!token || !publishableKey?.startsWith('pk_')) {
-      section.append(h('p', { class: 'notice' }, t.methodNotSupported));
+      section.append(h('p', {}, t.methodNotSupported));
       return section;
     }
     const returnUrl = clientParams?.returnUrl ?? window.location.href;
 
     const form = h('div', { 'data-stripe-element': true });
-    const message = h('p', { class: 'notice', role: 'alert', hidden: true });
-    const pay = h('button', { type: 'button', class: 'primary', disabled: true }, t.payNow);
+    const message = h('p', { class: 'text-destructive', role: 'alert', hidden: true });
+    const pay = h(
+      'button',
+      { type: 'button', class: buttonVariants({ className: 'w-full' }), disabled: true },
+      t.payNow,
+    );
     section.append(form, message, pay);
 
     const say = (text: string | null) => {
@@ -101,7 +108,7 @@ export function clientSdkView(loadStripe: StripeLoader = loadStripeJs): View {
 
     void loadStripe(publishableKey)
       .then((stripe) => {
-        const elements = stripe.elements({ clientSecret: token, appearance: appearance(), locale: 'auto' });
+        const elements = stripe.elements({ clientSecret: token, appearance: appearance(look), locale: 'auto' });
         const element = elements.create('payment');
         element.on('ready', () => {
           pay.disabled = false;
@@ -120,7 +127,7 @@ export function clientSdkView(loadStripe: StripeLoader = loadStripeJs): View {
                 pay.disabled = false;
                 return;
               }
-              section.replaceChildren(h('p', { class: 'muted', role: 'status' }, t.processing));
+              section.replaceChildren(h('p', { class: 'text-muted-foreground', role: 'status' }, t.processing));
             })
             .catch((error: unknown) => {
               console.warn(`${LOG_PREFIX} Stripe could not confirm the payment.`, error);

@@ -2,11 +2,10 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
 
-// Bundles the scripts browsers load, outside Next.js, into dist/public/:
+// Bundles the script Organizations embed, outside Next.js, into dist/public/:
 //   paybridge.js  the SDK (served at /v1/paybridge.js and /v<version>/paybridge.js)
-//   checkout.js   the checkout page's script
 // `pnpm build` then runs `next build`. `--watch` (pnpm dev) rebuilds the
-// bundles on change and runs `next dev` beside them.
+// bundle on change and runs `next dev` beside it.
 
 const watch = process.argv.includes('--watch');
 
@@ -23,12 +22,11 @@ const browser: esbuild.BuildOptions = {
 
 const builds: esbuild.BuildOptions[] = [
   { ...browser, entryPoints: ['src/sdk/index.ts'], outfile: 'dist/public/paybridge.js' },
-  { ...browser, entryPoints: ['src/page/main.ts'], outfile: 'dist/public/checkout.js' },
 ];
 
 if (watch) {
   const contexts = await Promise.all(builds.map((options) => esbuild.context(options)));
-  // Every bundle exists before the app is up; later changes are picked up by `watch`.
+  // The bundle exists before the app is up; later changes are picked up by `watch`.
   await Promise.all(contexts.map((context) => context.rebuild()));
   await Promise.all(contexts.map((context) => context.watch()));
   const next = createRequire(import.meta.url).resolve('next/dist/bin/next');

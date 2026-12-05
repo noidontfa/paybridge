@@ -42,17 +42,17 @@ The Customer sees only "Payment is not available right now", in the Pricing Tabl
 
 ## How it fits together
 
-- Next.js serves every address from `src/app/`. The return page is a Next.js page (below). The rest are, for now, route handlers: the checkout page is an HTML shell (`src/server/html.ts`) around a script of its own, and the Test Gateway page (`/test-gateway/<attemptKey>`, `src/server/test-gateway.ts`) is plain HTML forms that run no script. `src/proxy.ts` refuses every method but `GET` and `HEAD` (the Test Gateway also takes `POST`), and unknown addresses, trailing slashes included, answer `Not found`.
+- Next.js serves every address from `src/app/`. The checkout page (`src/app/checkout/page.tsx`, `src/page/`) and the return page (below) are Next.js pages. The Test Gateway page (`/test-gateway/<attemptKey>`, `src/server/test-gateway.ts`) is, for now, a route handler writing plain HTML forms that run no script. `src/proxy.ts` refuses every method but `GET` and `HEAD` (the Test Gateway also takes `POST`), and unknown addresses, trailing slashes included, answer `Not found`.
 - Pages Next.js renders use the design system shared with the Console (`@paybridge/ui`, Tailwind 4 through `postcss.config.mjs`) and the Lexend font, downloaded at build time and served by this app (`src/app/layout.tsx`). `PageShell` (`src/components/page-shell.tsx`) gives a page the Pricing Table's language, light or dark theme and main colour, which takes the place of the theme's primary colour (with white text on it).
-- Such a page is rendered per request, and `src/proxy.ts` gives it its policy with a nonce made for that request (`src/server/nonce-page.ts`), so that Next.js's inline scripts run; `script-src` never gets `'unsafe-inline'` (`next dev` also needs `'unsafe-eval'` and a socket back to the app, added only there).
-- The SDK and the checkout page's script are bundled on their own by esbuild (`build.ts`) into `dist/public/`, outside Next.js. The SDK is served at `/v<major>/paybridge.js` and `/v<version>/paybridge.js` (`package.json`'s version), wrapped with the deployment's settings.
-- Files that Next.js compiles (`src/app/`, `src/server/`, `src/proxy.ts`, `src/instrumentation.ts`) import each other without an extension: Turbopack does not resolve `./x.js` to `./x.ts`.
+- Such a page is rendered per request, and `src/proxy.ts` gives it its policy (`src/server/policies.ts`) with a nonce made for that request (`src/server/nonce-page.ts`), so that Next.js's inline scripts run; `script-src` never gets `'unsafe-inline'` (`next dev` also needs `'unsafe-eval'` and a socket back to the app, added only there).
+- The SDK is bundled on its own by esbuild (`build.ts`) into `dist/public/`, outside Next.js. It is served at `/v<major>/paybridge.js` and `/v<version>/paybridge.js` (`package.json`'s version), wrapped with the deployment's settings.
+- Files that Next.js compiles (`src/app/`, `src/components/`, `src/page/`, `src/return/`, `src/server/`, `src/proxy.ts`, `src/instrumentation.ts`, and what they import from `src/shared/`) import each other without an extension: Turbopack does not resolve `./x.js` to `./x.ts`.
 - The SDK reads the Pricing Table from the API with the Publishable Key; the API checks the page's `Origin`.
 - The checkout page runs at `/checkout?key=...&hostOrigin=...` in an iframe. Before serving it, the app asks the API (`GET /api/checkout/frame`) which origins may frame it and sends them as `Content-Security-Policy: frame-ancestors`; a refused key or host page gets `'none'`.
 - The SDK and the page talk only through `postMessage`, each accepting messages only from the other's window and origin (`src/shared/messages.ts`).
 - From the iframe, API calls carry the checkout app's origin and `X-PayBridge-Host-Origin`; the API accepts them only from `CHECKOUT_APP_ORIGINS` and checks the host origin against the key.
 - The checkout session token lives in the iframe's `localStorage`, so reopening resumes the same open Payment. Without storage, every opening starts a new Payment.
-- NextAction views are in `src/page/next-actions.ts`: QR codes are drawn there; redirects take the whole tab to the gateway (then the return page, below); the client SDK kind mounts Stripe's Payment Element (`src/page/stripe.ts`, Stripe.js loaded from js.stripe.com, which the page's CSP allows).
+- What the page does (the steps, polling, the messages to the SDK) is `src/page/checkout-flow.ts`; `src/page/checkout-page.tsx` draws what it reports, with the shared components. NextAction views are in `src/page/next-actions.tsx`: QR codes are drawn there; redirects take the whole tab to the gateway (then the return page, below); the client SDK kind mounts Stripe's Payment Element (`src/page/stripe.ts`, Stripe.js loaded from js.stripe.com, which the page's CSP allows), in the Pricing Table's theme and main colour.
 - `data-ask-email` makes the checkout page ask for an email (`src/page/email.ts`, the API's rule) before it starts the Payment; it is sent as the Customer Reference's email.
 
 ## Running it
@@ -62,7 +62,7 @@ pnpm --filter @paybridge/checkout dev     # http://localhost:3200, API at http:/
 pnpm --filter @paybridge/checkout build && pnpm --filter @paybridge/checkout start
 ```
 
-`build` bundles the browser scripts into `dist/public/` and then runs `next build`; `start` is `next start` and needs both. `dev` rebuilds the scripts on change and runs `next dev` beside them.
+`build` bundles the SDK into `dist/public/` and then runs `next build`; `start` is `next start` and needs both. `dev` rebuilds the SDK on change and runs `next dev` beside it.
 
 Environment: `PORT` (3200), `HOST` (0.0.0.0), `CHECKOUT_PUBLIC_URL` (how browsers reach this app), `PAYBRIDGE_API_URL` (how browsers reach the API), `PAYBRIDGE_INTERNAL_API_URL` (how this server reaches it). They are read when the server starts, never at build time, so one build runs in any environment; the app does not start if one of the URLs is not a URL. The API must list `CHECKOUT_PUBLIC_URL` in `CHECKOUT_APP_ORIGINS` (it allows `http://localhost:3200` outside production by default).
 
