@@ -12,8 +12,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import { REVIEW_NOTE_MAX_LENGTH } from '@/features/reviews/review-resolution';
 import type { OperatorAttempt, OperatorPayment } from '@/features/payments/schemas';
 import { useResolveReview } from '@/features/reviews/hooks/review-resolution';
@@ -25,7 +25,7 @@ import {
   type ResolutionFormValues,
 } from '@/features/reviews/utils/review-resolution-form';
 import type { ReviewActions, Verdict } from '@/features/reviews/utils/review-resolution-rules';
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 
 const OPTIONS: { action: ResolutionAction; label: string; verdict: (actions: ReviewActions) => Verdict }[] = [
   { action: 'SUCCEEDED', label: 'Resolve to SUCCEEDED', verdict: (a) => a.succeed },

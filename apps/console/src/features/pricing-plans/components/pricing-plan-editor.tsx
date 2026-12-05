@@ -7,9 +7,9 @@ import { columnClass, columnsClass } from '@/components/shared/columns';
 import { ErrorState, NotFoundState } from '@/components/shared/data-states';
 import { fieldClass, FormSection, labelClass } from '@/components/shared/form-section';
 import { panelClass } from '@/components/shared/panel';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@paybridge/ui/components/badge';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/services/errors';
 import {

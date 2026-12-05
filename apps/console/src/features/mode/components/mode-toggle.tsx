@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 import { useMode } from '../hooks/use-mode';
 import { MODE_COOKIE, type Mode } from '../utils/mode';
 

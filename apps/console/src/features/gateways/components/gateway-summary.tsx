@@ -1,9 +1,9 @@
 import { CheckCircle2Icon, CircleAlertIcon, FlaskConicalIcon, ZapIcon } from 'lucide-react';
 import { CopyButton } from '@/components/shared/copy-button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@paybridge/ui/components/badge';
 import type { GatewayMode, GatewaySummary } from '@/features/gateways/api';
 import { TONE_CLASSES } from '@/components/shared/status-badges';
-import { cn } from '@/utils/cn';
+import { cn } from '@paybridge/ui/cn';
 
 /** Live is loud (solid red, bolt); test is quiet (neutral, flask), so real money is never mistaken for test traffic. */
 export function GatewayModeBadge({ mode }: { mode: GatewayMode }) {

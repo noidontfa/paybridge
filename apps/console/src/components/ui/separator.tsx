@@ -1,7 +1,7 @@
 "use client"
 
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator"
-import { cn } from "@/utils/cn"
+import { cn } from "@paybridge/ui/cn"
 
 function Separator({
   className,

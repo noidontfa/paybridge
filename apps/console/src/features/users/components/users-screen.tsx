@@ -3,8 +3,8 @@
 import type { ReactNode } from 'react';
 import { createDataTableColumnHelper, DataTable, type DataTableColumns } from '@/components/shared/data-table/data-table';
 import { EmptyListState } from '@/components/shared/data-states';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@paybridge/ui/components/badge';
+import { Button } from '@paybridge/ui/components/button';
 import type { ManagedUser } from '@/features/users/api/users';
 import { useCan } from '@/features/auth/hooks/use-operator';
 import { useChangeUser, useUserList } from '@/features/users/hooks/queries';

@@ -9,9 +9,9 @@ import { fieldClass, FormSection, labelClass } from '@/components/shared/form-se
 import { panelClass } from '@/components/shared/panel';
 import { CopyToLive } from '@/features/pricing-plans/components/copy-to-live';
 import { PRICING_MANAGE } from '@/features/pricing-plans/components/pricing-plans-screen';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@paybridge/ui/components/badge';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/services/errors';
 import type { PricingPlan } from '@/features/pricing-plans/api';

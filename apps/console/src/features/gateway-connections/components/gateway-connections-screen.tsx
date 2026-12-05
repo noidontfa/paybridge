@@ -3,9 +3,9 @@
 import { useId, useState } from 'react';
 import { OptionSelect } from '@/components/shared/option-select';
 import { ErrorState } from '@/components/shared/data-states';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@paybridge/ui/components/badge';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/services/errors';
 import { CREDENTIAL_FIELDS, type GatewayConnection } from '@/features/gateway-connections/api';

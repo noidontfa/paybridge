@@ -1,6 +1,6 @@
 import { Building2Icon, FileQuestionIcon, InboxIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { isApiError } from '@/services/errors';
 
 /** Shared empty / error states, so every data region fails the same way. */
