@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild';
+import { tailwind } from './src/test-gateway/stylesheet';
 
-// Bundles the script Organizations embed, outside Next.js, into dist/public/:
+// Bundles what is built outside Next.js into dist/public/:
 //   paybridge.js  the SDK (served at /v1/paybridge.js and /v<version>/paybridge.js)
-// `pnpm build` then runs `next build`. `--watch` (pnpm dev) rebuilds the
-// bundle on change and runs `next dev` beside it.
+// and into dist/public/test-gateway/ the Test Gateway page's stylesheet and
+// fonts. `pnpm build` then runs `next build`. `--watch` (pnpm dev) rebuilds the
+// bundles on change and runs `next dev` beside them.
 
 const watch = process.argv.includes('--watch');
 
@@ -22,11 +24,21 @@ const browser: esbuild.BuildOptions = {
 
 const builds: esbuild.BuildOptions[] = [
   { ...browser, entryPoints: ['src/sdk/index.ts'], outfile: 'dist/public/paybridge.js' },
+  {
+    entryPoints: ['src/test-gateway/page.css'],
+    outfile: 'dist/public/test-gateway/page.css',
+    bundle: true,
+    minify: !watch,
+    loader: { '.woff2': 'file' },
+    assetNames: '[name]-[hash]',
+    plugins: [tailwind],
+    logLevel: 'info',
+  },
 ];
 
 if (watch) {
   const contexts = await Promise.all(builds.map((options) => esbuild.context(options)));
-  // The bundle exists before the app is up; later changes are picked up by `watch`.
+  // Every bundle exists before the app is up; later changes are picked up by `watch`.
   await Promise.all(contexts.map((context) => context.rebuild()));
   await Promise.all(contexts.map((context) => context.watch()));
   const next = createRequire(import.meta.url).resolve('next/dist/bin/next');

@@ -6,7 +6,7 @@ export const LONG_CACHE = 'public, max-age=31536000, immutable';
 export function respond(
   status: number,
   contentType: string,
-  body: string,
+  body: string | Uint8Array<ArrayBuffer>,
   headers: Record<string, string> = {},
 ): Response {
   return new Response(body, { status, headers: { 'Content-Type': contentType, ...headers } });

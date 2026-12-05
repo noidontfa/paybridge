@@ -427,14 +427,51 @@ describe('the Test Gateway simulator page', () => {
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("form-action 'self'");
     expect(policy).toBe(
-      "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; " +
-        "base-uri 'none'; form-action 'self'",
+      "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(await res.text()).not.toContain('<script');
   });
+
+  it('takes its stylesheet and the Lexend font from the app itself', async () => {
+    const html = await (await simulator()).text();
+    const href = /<link rel="stylesheet" href="([^"]+)">/.exec(html)?.[1];
+    expect(href).toBe('/assets/test-gateway/page.css');
+
+    const stylesheet = await fetch(`${base}${href}`);
+    expect(stylesheet.status).toBe(200);
+    expect(stylesheet.headers.get('content-type')).toBe('text/css; charset=utf-8');
+    expect(stylesheet.headers.get('cache-control')).toBe('public, max-age=300');
+    const css = await stylesheet.text();
+    expect(css).toContain('Lexend');
+
+    const fonts = [...css.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map(
+      (match) => new URL(match[1]!, stylesheet.url),
+    );
+    expect(fonts.length).toBeGreaterThan(0);
+    for (const url of fonts) {
+      expect(url.origin).toBe(base);
+      const font = await fetch(url);
+      expect(font.status).toBe(200);
+      expect(font.headers.get('content-type')).toBe('font/woff2');
+      expect(font.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      // The signature every WOFF2 file starts with.
+      expect(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString('latin1')).toBe('wOF2');
+    }
+  });
+
+  it.each(['other.css', '..%2Fpaybridge.js', '..%2F..%2F..%2Fpackage.json'])(
+    'serves no other file as its asset %s',
+    async (file) => {
+      const res = await fetch(`${base}/assets/test-gateway/${file}`);
+
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe('Not found');
+    },
+  );
 
   it('answers HEAD with the same headers and no body', async () => {
     const res = await fetch(`${base}/test-gateway/${ATTEMPT_KEY}`, { method: 'HEAD' });

@@ -1,0 +1,13 @@
+/*
+ * The design system, compiled by Tailwind for the classes in the page's markup.
+ * `build.ts` makes the theme's `.dark` values apply to a device set to dark.
+ */
+@import '@paybridge/ui/theme.css';
+
+@source '../server/test-gateway.ts';
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  --font-inclusive: 'Lexend Variable';
+}
