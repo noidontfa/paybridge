@@ -34,6 +34,9 @@
       "dependsOn": ["build"],
       "cache": false
     },
+    "@paybridge/checkout#test": {
+      "dependsOn": ["build"]
+    },
     "@paybridge/checkout#test:e2e": {
       "dependsOn": ["build", "@paybridge/api#db:generate", "@paybridge/mcp-server#build"],
       "cache": false,

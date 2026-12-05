@@ -1,13 +1,10 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { html, respond } from './responses';
 
 // The Test Gateway's simulator page (ADR 0012): where the Test Gateway sends
 // the Customer instead of a real PaymentGateway. Whoever is testing chooses
 // how the attempt ends; the API records it and receives the signed Callback.
 // Rendered here, on the server, with plain forms: the page runs no script and
 // calls the API only from this server.
-
-/** `/test-gateway/<Attempt Key>`. */
-export const TEST_GATEWAY_PATH = /^\/test-gateway\/([^/]+)$/;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FORM_BYTES = 1024;
@@ -57,24 +54,29 @@ export interface TestGatewayDeps {
   readonly apiUrl: string;
 }
 
-/** Serves `GET` (the page) and `POST` (an outcome) for one Attempt Key. */
-export async function handleTestGateway(
-  req: IncomingMessage,
-  res: ServerResponse,
-  attemptKey: string,
-  deps: TestGatewayDeps,
-): Promise<void> {
-  if (!UUID.test(attemptKey)) return page(res, 404, notFound());
+/** Serves `GET` (the page) and `POST` (an outcome) at `/test-gateway/<Attempt Key>`. */
+export async function handleTestGateway(request: Request, deps: TestGatewayDeps): Promise<Response> {
+  // An Attempt Key needs no decoding; anything encoded is not one.
+  const attemptKey = new URL(request.url).pathname.split('/')[2] ?? '';
+  try {
+    return await simulate(request, attemptKey, deps);
+  } catch {
+    return respond(500, 'text/plain', 'Internal error');
+  }
+}
+
+async function simulate(request: Request, attemptKey: string, deps: TestGatewayDeps): Promise<Response> {
+  if (!UUID.test(attemptKey)) return page(404, notFound());
   const api = new URL(`/api/test-gateway/attempts/${attemptKey}`, deps.apiUrl);
 
   const read = await callApi(api, { method: 'GET' });
-  if (read.status === 404) return page(res, 404, notFound());
-  if (read.status !== 200) return page(res, 502, unavailable());
+  if (read.status === 404) return page(404, notFound());
+  if (read.status !== 200) return page(502, unavailable());
   const attempt = read.body as TestAttempt;
 
-  if (req.method !== 'POST') return page(res, 200, simulator(attempt));
+  if (request.method !== 'POST') return page(200, simulator(attempt));
 
-  const form = new URLSearchParams(await readBody(req));
+  const form = new URLSearchParams(await readBody(request));
   const outcome = form.get('outcome') ?? '';
   const amount = form.get('amount')?.trim();
   const chosen = await callApi(new URL(`${api.pathname}/outcome`, deps.apiUrl), {
@@ -84,17 +86,18 @@ export async function handleTestGateway(
   });
   if (chosen.status >= 200 && chosen.status < 300) {
     if (attempt.returnUrl && /^https?:\/\//.test(attempt.returnUrl)) {
-      res.writeHead(303, { Location: attempt.returnUrl, 'Cache-Control': 'no-store' });
-      res.end();
-      return;
+      return new Response(null, {
+        status: 303,
+        headers: { Location: attempt.returnUrl, 'Cache-Control': 'no-store' },
+      });
     }
-    return page(res, 200, done());
+    return page(200, done());
   }
   const message =
     typeof (chosen.body as { message?: unknown })?.message === 'string'
       ? (chosen.body as { message: string }).message
       : 'The outcome could not be recorded. Try again.';
-  return page(res, chosen.status >= 500 ? 502 : chosen.status, simulator(attempt, message));
+  return page(chosen.status >= 500 ? 502 : chosen.status, simulator(attempt, message));
 }
 
 async function callApi(url: URL, init: RequestInit): Promise<{ status: number; body: unknown }> {
@@ -113,13 +116,20 @@ async function callApi(url: URL, init: RequestInit): Promise<{ status: number; b
   }
 }
 
-async function readBody(req: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
+/** The posted form, read no further than the size limit. */
+async function readBody(request: Request): Promise<string> {
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > MAX_FORM_BYTES) break;
-    chunks.push(chunk as Buffer);
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done: ended, value } = await reader.read();
+    if (ended) break;
+    size += value.length;
+    if (size > MAX_FORM_BYTES) {
+      await reader.cancel();
+      break;
+    }
+    chunks.push(value);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -182,8 +192,8 @@ button { width: 100%; padding: 12px 16px; border-radius: 8px; font: inherit; fon
   border: 1px solid var(--main); background: var(--main); color: #fff; }
 `;
 
-function page(res: ServerResponse, status: number, body: string): void {
-  const html = `<!doctype html>
+function page(status: number, body: string): Response {
+  const document = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -194,14 +204,7 @@ function page(res: ServerResponse, status: number, body: string): void {
 </head>
 <body><main>${body}</main></body>
 </html>`;
-  res.writeHead(status, {
-    'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': testGatewayPagePolicy(),
-    'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.end(res.req.method === 'HEAD' ? undefined : html);
+  return html(status, document, testGatewayPagePolicy());
 }
 
 function escape(value: string): string {

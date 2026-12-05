@@ -38,7 +38,14 @@ pnpm dev
 | API         | <http://localhost:9999> |
 | Console     | <http://localhost:8888> |
 
-To check that the API is up, open <http://localhost:9999/api/health>. It should show `"status":"ok"`.
+To check that the API is up, open <http://localhost:9999/api/health>. It should show `"status":"ok"`. For the checkout app, open <http://localhost:3200/healthz>.
+
+The checkout app is a Next.js app. Under `pnpm dev` it runs `next dev`, and the scripts browsers load (the snippet's `paybridge.js` and the scripts of the checkout and return pages) are rebuilt when you change them; reload the page to see the change. To try the production build instead, stop `pnpm dev` and run the following, then start the API and the sample shop on their own:
+
+```bash
+pnpm --filter @paybridge/checkout build
+pnpm --filter @paybridge/checkout start
+```
 
 ## 2. Test a successful payment
 

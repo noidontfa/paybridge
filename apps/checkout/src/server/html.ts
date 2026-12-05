@@ -1,4 +1,4 @@
-import type { PublicConfig } from './server.js';
+import type { PublicConfig } from './deployment';
 
 const STYLES = `
 :root { --pb-main: #4f46e5; --pb-bg: #ffffff; --pb-fg: #111827; --pb-muted: #6b7280; --pb-border: #e5e7eb; }
