@@ -29,17 +29,23 @@ export const auditColumns: DataTableColumns<AuditEntry> = column.columns([
     id: 'createdAt',
     header: 'Time',
     enableSorting: false,
-    cell: ({ row }) => <TimeText iso={row.original.createdAt} />,
+    cell: ({ row }) => (
+      <span className="font-medium">
+        <TimeText compact iso={row.original.createdAt} />
+      </span>
+    ),
   }),
   column.accessor('entityType', {
     id: 'entityType',
     header: 'Entity',
     enableSorting: false,
     cell: ({ row }) => (
-      <div className="flex flex-col">
-        <span className="text-xs text-muted-foreground">{ENTITY_TYPE_LABELS[row.original.entityType]}</span>
-        <span className="block max-w-40 truncate font-mono text-xs">{row.original.entityId}</span>
-      </div>
+      <span className="flex items-center gap-2">
+        {ENTITY_TYPE_LABELS[row.original.entityType]}
+        <span title={row.original.entityId} className="block max-w-24 truncate text-muted-foreground">
+          {row.original.entityId}
+        </span>
+      </span>
     ),
   }),
   column.display({
@@ -62,13 +68,13 @@ export const auditColumns: DataTableColumns<AuditEntry> = column.columns([
     id: 'trigger',
     header: 'Trigger',
     enableSorting: false,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.trigger}</span>,
+    cell: ({ row }) => row.original.trigger,
   }),
   column.accessor('actor', {
     id: 'actor',
     header: 'Actor',
     enableSorting: false,
-    cell: ({ row }) => <span className="font-mono text-xs">{actorText(row.original)}</span>,
+    cell: ({ row }) => actorText(row.original),
   }),
   column.accessor('reason', {
     id: 'note',
@@ -84,7 +90,7 @@ export const auditColumns: DataTableColumns<AuditEntry> = column.columns([
     cell: ({ row }) => {
       const href = auditPaymentHref(row.original);
       return href ? (
-        <Link href={href} className="block max-w-40 truncate font-mono text-xs underline-offset-4 hover:underline focus-visible:underline">
+        <Link href={href} title={row.original.paymentId ?? undefined} className="block max-w-28 truncate underline-offset-4 hover:underline focus-visible:underline">
           {row.original.paymentId}
         </Link>
       ) : null;

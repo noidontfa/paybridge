@@ -14,15 +14,15 @@ export const callbackColumns: DataTableColumns<CallbackListItem> = column.column
     id: 'gatewayId',
     header: 'Gateway',
     enableSorting: false,
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.gatewayId}</span>,
+    cell: ({ row }) => row.original.gatewayId,
   }),
   column.accessor('providerEventId', {
     id: 'providerEventId',
     header: 'Provider event id',
     enableSorting: false,
     cell: ({ row }) => (
-      <Link href={callbackHref(row.original)} className="font-mono text-xs font-medium underline-offset-4 hover:underline focus-visible:underline">
-        {row.original.providerEventId ?? <span className="font-sans text-muted-foreground">No event id</span>}
+      <Link href={callbackHref(row.original)} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+        {row.original.providerEventId ?? <span className="text-muted-foreground">No event id</span>}
       </Link>
     ),
   }),
@@ -32,7 +32,9 @@ export const callbackColumns: DataTableColumns<CallbackListItem> = column.column
     enableSorting: false,
     cell: ({ row }) =>
       row.original.attemptKey ? (
-        <span className="font-mono text-xs break-all">{row.original.attemptKey}</span>
+        <span title={row.original.attemptKey} className="block max-w-40 truncate font-mono text-xs">
+          {row.original.attemptKey}
+        </span>
       ) : (
         <span className="text-muted-foreground">None</span>
       ),
@@ -54,13 +56,13 @@ export const callbackColumns: DataTableColumns<CallbackListItem> = column.column
     id: 'receivedAt',
     header: 'Received',
     enableSorting: false,
-    cell: ({ row }) => <TimeText iso={row.original.receivedAt} />,
+    cell: ({ row }) => <TimeText compact iso={row.original.receivedAt} />,
   }),
   column.accessor('processedAt', {
     id: 'processedAt',
     header: 'Processed',
     enableSorting: false,
     cell: ({ row }) =>
-      row.original.processedAt ? <TimeText iso={row.original.processedAt} /> : <span className="text-muted-foreground">Not processed</span>,
+      row.original.processedAt ? <TimeText compact iso={row.original.processedAt} /> : <span className="text-muted-foreground">Not processed</span>,
   }),
 ]);

@@ -5,6 +5,7 @@ import { ErrorState, NotFoundState } from '@/components/shared/data-states';
 import { CopyButton } from '@/components/shared/copy-button';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { TimeText } from '@/components/shared/time-text';
+import { Details, ViewPanel } from '@/components/shared/view-panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { isApiError } from '@/services/errors';
 import { usePaymentEvent } from '@/features/payment-events/hooks/queries';
@@ -16,7 +17,7 @@ export function EventDetailScreen({ id }: { id: string }) {
 
   if (isPending && !error) {
     return (
-      <div role="status" aria-label="Loading Payment Event" className="flex flex-col gap-6 px-4 pb-6">
+      <div role="status" aria-label="Loading Payment Event" className="flex flex-col gap-4 px-4 pb-6">
         <Skeleton className="h-28 w-full rounded-xl" />
         <Skeleton className="h-56 w-full rounded-xl" />
       </div>
@@ -36,53 +37,38 @@ export function EventDetailScreen({ id }: { id: string }) {
 
   const payload = JSON.stringify(data.payload, null, 2);
   return (
-    <div className="flex flex-col gap-6 px-4 pb-6">
-      <section aria-label="Payment Event summary" className="rounded-xl border p-4">
-        <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex flex-col gap-1">
-            <dt className="text-muted-foreground">Type</dt>
-            <dd>
-              <StatusBadge kind="event" value={data.type} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-muted-foreground">Payment</dt>
-            <dd className="min-w-0">
-              <Link href={paymentHref(data.paymentId)} className="block truncate font-mono text-xs underline-offset-4 hover:underline">
-                {data.paymentId}
-              </Link>
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-muted-foreground">Created</dt>
-            <dd>
-              <TimeText iso={data.createdAt} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-muted-foreground">Published</dt>
-            <dd>
-              {data.publishedAt ? (
+    <div className="flex flex-col gap-4 px-4 pb-6">
+      <ViewPanel title="Details" label="Payment Event summary">
+        <Details
+          className="lg:grid-cols-4"
+          items={[
+            { label: 'Type', value: <StatusBadge kind="event" value={data.type} /> },
+            {
+              label: 'Payment',
+              value: (
+                <Link href={paymentHref(data.paymentId)} className="font-mono break-all underline-offset-4 hover:underline">
+                  {data.paymentId}
+                </Link>
+              ),
+            },
+            { label: 'Created', value: <TimeText iso={data.createdAt} /> },
+            {
+              label: 'Published',
+              value: data.publishedAt ? (
                 <TimeText iso={data.publishedAt} />
               ) : (
                 <span className="inline-flex w-fit rounded-md bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning">
                   Unpublished
                 </span>
-              )}
-            </dd>
-          </div>
-        </dl>
-      </section>
+              ),
+            },
+          ]}
+        />
+      </ViewPanel>
 
-      <section aria-labelledby="payload-heading" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h2 id="payload-heading" className="text-base font-semibold">
-            Payload
-          </h2>
-          <CopyButton value={payload} label="payload" />
-        </div>
-        <pre className="overflow-x-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-relaxed">{payload}</pre>
-      </section>
+      <ViewPanel title="Payload" actions={<CopyButton value={payload} label="payload" />}>
+        <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed">{payload}</pre>
+      </ViewPanel>
     </div>
   );
 }

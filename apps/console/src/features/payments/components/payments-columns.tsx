@@ -42,7 +42,7 @@ export const paymentColumns: DataTableColumns<PaymentListItem> = column.columns(
       if (!latest) return <span className="text-muted-foreground">None yet</span>;
       return (
         <span className="flex items-center gap-2">
-          <span className="font-mono text-xs">{latest.gatewayId}</span>
+          <span>{latest.gatewayId}</span>
           <StatusBadge kind="transaction" value={latest.status} />
         </span>
       );
@@ -51,12 +51,12 @@ export const paymentColumns: DataTableColumns<PaymentListItem> = column.columns(
   column.accessor('createdAt', {
     id: 'createdAt',
     header: 'Created',
-    cell: ({ row }) => <TimeText iso={row.original.createdAt} />,
+    cell: ({ row }) => <TimeText compact iso={row.original.createdAt} />,
   }),
   column.accessor('expiresAt', {
     id: 'expiresAt',
     header: 'Expires',
     enableSorting: false,
-    cell: ({ row }) => <TimeText iso={row.original.expiresAt} />,
+    cell: ({ row }) => <TimeText compact iso={row.original.expiresAt} />,
   }),
 ]);

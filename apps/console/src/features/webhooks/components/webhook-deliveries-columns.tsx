@@ -15,7 +15,7 @@ export const webhookDeliveryColumns: DataTableColumns<WebhookDeliveryListItem> =
     header: 'Event',
     enableSorting: false,
     cell: ({ row }) => (
-      <Link href={webhookDeliveryHref(row.original)} className="font-mono text-xs font-medium underline-offset-4 hover:underline focus-visible:underline">
+      <Link href={webhookDeliveryHref(row.original)} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
         {row.original.eventKind}
       </Link>
     ),
@@ -24,7 +24,11 @@ export const webhookDeliveryColumns: DataTableColumns<WebhookDeliveryListItem> =
     id: 'endpoint',
     header: 'Webhook Endpoint',
     enableSorting: false,
-    cell: ({ row }) => <span className="font-mono text-xs break-all">{row.original.endpoint.url}</span>,
+    cell: ({ row }) => (
+      <span title={row.original.endpoint.url} className="block max-w-56 truncate">
+        {row.original.endpoint.url}
+      </span>
+    ),
   }),
   column.accessor('paymentId', {
     id: 'paymentId',
@@ -32,7 +36,11 @@ export const webhookDeliveryColumns: DataTableColumns<WebhookDeliveryListItem> =
     enableSorting: false,
     cell: ({ row }) =>
       row.original.paymentId ? (
-        <Link href={`/payments/${encodeURIComponent(row.original.paymentId)}`} className="font-mono text-xs break-all underline-offset-4 hover:underline">
+        <Link
+          href={`/payments/${encodeURIComponent(row.original.paymentId)}`}
+          title={row.original.paymentId}
+          className="block max-w-32 truncate font-mono text-xs underline-offset-4 hover:underline"
+        >
           {row.original.paymentId}
         </Link>
       ) : (
@@ -57,7 +65,7 @@ export const webhookDeliveryColumns: DataTableColumns<WebhookDeliveryListItem> =
     header: 'Last attempt',
     enableSorting: false,
     cell: ({ row }) =>
-      row.original.lastAttemptAt ? <TimeText iso={row.original.lastAttemptAt} /> : <span className="text-muted-foreground">Not yet</span>,
+      row.original.lastAttemptAt ? <TimeText compact iso={row.original.lastAttemptAt} /> : <span className="text-muted-foreground">Not yet</span>,
   }),
   column.accessor('lastHttpStatus', {
     id: 'lastHttpStatus',

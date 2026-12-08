@@ -19,7 +19,7 @@ export function ReviewModal({ paymentId, transactionId }: { paymentId: string; t
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{REVIEW_DESCRIPTION}</DialogDescription>
         </DialogHeader>
-        <div className="overflow-y-auto px-4 pb-4">
+        <div className="overflow-y-auto px-4 pt-px pb-4">
           <ReviewDetail paymentId={paymentId} transactionId={transactionId} />
         </div>
       </DialogContent>
