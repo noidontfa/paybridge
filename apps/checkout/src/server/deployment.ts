@@ -32,7 +32,8 @@ export function deployment(): Deployment {
 }
 
 function read(env: NodeJS.ProcessEnv): Deployment {
-  const publicUrl = env.CHECKOUT_PUBLIC_URL || `http://localhost:${env.PORT || 3200}`;
+  const publicUrl =
+    env.CHECKOUT_PUBLIC_URL || `http://localhost:${env.PORT || 3200}`;
   const apiUrl = env.PAYBRIDGE_API_URL || 'http://localhost:9999';
   return {
     publicConfig: {

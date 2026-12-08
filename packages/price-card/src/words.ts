@@ -20,7 +20,11 @@ export const CARD_WORDS = {
 } as const satisfies Record<Language, Record<string, string>>;
 
 /** An Amount (decimal string, major unit) in the language's format. */
-export function formatAmount(amount: string, currency: string, language: Language): string {
+export function formatAmount(
+  amount: string,
+  currency: string,
+  language: Language,
+): string {
   return new Intl.NumberFormat(language === 'vi' ? 'vi-VN' : 'en-US', {
     style: 'currency',
     currency,

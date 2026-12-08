@@ -1,7 +1,7 @@
 import {
   checkoutApi,
-  CheckoutRequestError,
   CheckoutUnavailableError,
+  failureReason,
   type CheckoutApi,
   type CheckoutPayment,
   type PaymentStatus,
@@ -31,7 +31,11 @@ type Ended = Exclude<ReturnOutcome, 'processing'>;
 export type ReturnView =
   | { readonly kind: 'loading' }
   /** `back`: the way to the host page, offered once the page has stopped asking. */
-  | { readonly kind: 'processing'; readonly gaveUp: boolean; readonly back: string | null }
+  | {
+      readonly kind: 'processing';
+      readonly gaveUp: boolean;
+      readonly back: string | null;
+    }
   | {
       readonly kind: 'finished';
       readonly status: PaymentStatus;
@@ -50,7 +54,12 @@ export interface FollowInput {
   readonly signal: AbortSignal;
 }
 
-export async function followPayment({ link, apiUrl, show, signal }: FollowInput): Promise<void> {
+export async function followPayment({
+  link,
+  apiUrl,
+  show,
+  signal,
+}: FollowInput): Promise<void> {
   const api = checkoutApi({
     apiUrl,
     publishableKey: link.publishableKey,
@@ -86,7 +95,11 @@ export async function followPayment({ link, apiUrl, show, signal }: FollowInput)
         requery(apiUrl, payment.id, payment.attempt.id);
       }
       if (Date.now() - startedAt > POLL_FOR_MS) {
-        report({ kind: 'processing', gaveUp: true, back: hostPage(link, payment, allowedOrigins) });
+        report({
+          kind: 'processing',
+          gaveUp: true,
+          back: hostPage(link, payment, allowedOrigins),
+        });
         return;
       }
       report({ kind: 'processing', gaveUp: false, back: null });
@@ -96,19 +109,17 @@ export async function followPayment({ link, apiUrl, show, signal }: FollowInput)
     }
   } catch (error) {
     if (signal.aborted) return;
-    const reason =
-      error instanceof CheckoutUnavailableError
-        ? error.reason
-        : error instanceof CheckoutRequestError
-          ? error.code
-          : 'UNEXPECTED_ERROR';
+    const reason = failureReason(error);
     console.warn(`${LOG_PREFIX} Could not read the Payment. Reason: ${reason}`);
     report({ kind: 'unavailable' });
   }
 }
 
 /** The Payment as it is now, or as it was after a transient failure. */
-async function nextRead(api: CheckoutApi, last: CheckoutPayment): Promise<CheckoutPayment> {
+async function nextRead(
+  api: CheckoutApi,
+  last: CheckoutPayment,
+): Promise<CheckoutPayment> {
   try {
     return await api.payment(last.id);
   } catch (error) {
@@ -118,7 +129,10 @@ async function nextRead(api: CheckoutApi, last: CheckoutPayment): Promise<Checko
 }
 
 function forwardLater(target: string, signal: AbortSignal): void {
-  const timer = setTimeout(() => window.location.replace(target), FORWARD_AFTER_MS);
+  const timer = setTimeout(
+    () => window.location.replace(target),
+    FORWARD_AFTER_MS,
+  );
   signal.addEventListener('abort', () => clearTimeout(timer));
 }
 
@@ -128,9 +142,14 @@ function forwardLater(target: string, signal: AbortSignal): void {
  * waiting. The answer is not read; the status is polled as usual.
  */
 function requery(apiUrl: string, paymentId: string, attemptId: string): void {
-  const url = new URL(`/api/payments/${encodeURIComponent(paymentId)}/return`, apiUrl);
+  const url = new URL(
+    `/api/payments/${encodeURIComponent(paymentId)}/return`,
+    apiUrl,
+  );
   url.searchParams.set('attemptId', attemptId);
-  void fetch(url, { mode: 'no-cors', credentials: 'omit' }).catch(() => undefined);
+  void fetch(url, { mode: 'no-cors', credentials: 'omit' }).catch(
+    () => undefined,
+  );
 }
 
 function hostPage(
@@ -139,5 +158,7 @@ function hostPage(
   allowedOrigins: readonly string[],
 ): string | null {
   const url = returnTargetsOf(link, payment.returnContext).hostPageUrl;
-  return URL.canParse(url) && allowedOrigins.includes(new URL(url).origin) ? url : null;
+  return URL.canParse(url) && allowedOrigins.includes(new URL(url).origin)
+    ? url
+    : null;
 }

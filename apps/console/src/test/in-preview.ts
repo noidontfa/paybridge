@@ -7,7 +7,9 @@ import { within } from '@testing-library/react';
  * queries that element.
  */
 export function inPreview(element: Element) {
-  const host = [...element.querySelectorAll('*')].find((child) => child.shadowRoot);
+  const host = [...element.querySelectorAll('*')].find(
+    (child) => child.shadowRoot,
+  );
   // A ShadowRoot supports everything the queries use.
   return within((host?.shadowRoot ?? element) as unknown as HTMLElement);
 }

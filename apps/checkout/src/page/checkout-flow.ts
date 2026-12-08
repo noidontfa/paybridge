@@ -2,6 +2,7 @@ import {
   checkoutApi,
   CheckoutRequestError,
   CheckoutUnavailableError,
+  failureReason,
   type CheckoutApi,
   type CheckoutAttempt,
   type CheckoutPayment,
@@ -97,7 +98,10 @@ export interface OpenInput extends CheckoutPageContext {
   readonly signal: AbortSignal;
 }
 
-type Opened = OpenInput & { readonly publishableKey: string; readonly hostOrigin: string };
+type Opened = OpenInput & {
+  readonly publishableKey: string;
+  readonly hostOrigin: string;
+};
 
 function post(hostOrigin: string, message: CheckoutMessage): void {
   window.parent.postMessage(fromCheckoutPage(message), hostOrigin);
@@ -107,7 +111,9 @@ function post(hostOrigin: string, message: CheckoutMessage): void {
 export function openCheckout(input: OpenInput): void {
   const { publishableKey, hostOrigin, show, signal } = input;
   if (!publishableKey || !hostOrigin || window.parent === window) {
-    console.warn(`${LOG_PREFIX} The checkout page must be opened by paybridge.js.`);
+    console.warn(
+      `${LOG_PREFIX} The checkout page must be opened by paybridge.js.`,
+    );
     show({ view: { kind: 'notOpened' }, language: 'en', look: {} });
     return;
   }
@@ -117,10 +123,28 @@ export function openCheckout(input: OpenInput): void {
   window.addEventListener(
     'message',
     (event) => {
-      const message = readSdkMessage(event, { origin: hostOrigin, source: window.parent });
+      const message = readSdkMessage(event, {
+        origin: hostOrigin,
+        source: window.parent,
+      });
       if (!message || started) return;
       started = true;
       void new Checkout(api, message, opened).start();
+    },
+    { signal },
+  );
+  // Keys pressed in this iframe never reach the host page, whose SDK closes the
+  // window on Escape: ask it to. An Escape that ends an IME composition is not one.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.key === 'Escape' &&
+        !event.isComposing &&
+        !event.defaultPrevented
+      ) {
+        post(hostOrigin, { type: 'close' });
+      }
     },
     { signal },
   );
@@ -177,7 +201,9 @@ class Checkout {
       const plan = table.plans.find((p) => p.id === this.init.planId);
       if (!plan) throw new CheckoutUnavailableError('PRICING_PLAN_NOT_FOUND');
       if (!plan.buyable) {
-        throw new CheckoutUnavailableError(plan.unavailableReason ?? 'PRICING_PLAN_UNAVAILABLE');
+        throw new CheckoutUnavailableError(
+          plan.unavailableReason ?? 'PRICING_PLAN_UNAVAILABLE',
+        );
       }
       this.plan = plan;
       if (this.init.askEmail) {
@@ -221,7 +247,9 @@ class Checkout {
     const payment = await this.api.startPayment({
       pricingPlanId: this.plan!.id,
       sessionToken: checkoutSessionToken(() => window.localStorage),
-      ...(this.init.customerReference ? { customerReference: this.init.customerReference } : {}),
+      ...(this.init.customerReference
+        ? { customerReference: this.init.customerReference }
+        : {}),
       ...(customerEmail ? { customerEmail } : {}),
     });
     this.payment = payment;
@@ -258,11 +286,14 @@ class Checkout {
 
   private async choose(gatewayId: string): Promise<void> {
     try {
-      const { attempt, payment } = await this.api.startAttempt(this.payment!.id, {
-        gatewayId,
-        returnUrl: this.returnUrl(),
-        returnContext: this.returnContext(),
-      });
+      const { attempt, payment } = await this.api.startAttempt(
+        this.payment!.id,
+        {
+          gatewayId,
+          returnUrl: this.returnUrl(),
+          returnContext: this.returnContext(),
+        },
+      );
       this.payment = payment;
       if (this.settle(payment)) return;
       if (attempt.status === 'FAILED' || !attempt.nextAction) {
@@ -358,13 +389,10 @@ class Checkout {
 
   private fail(error: unknown): void {
     this.stop();
-    const reason =
-      error instanceof CheckoutUnavailableError
-        ? error.reason
-        : error instanceof CheckoutRequestError
-          ? error.code
-          : 'UNEXPECTED_ERROR';
-    console.warn(`${LOG_PREFIX} Payment is not available right now. Reason: ${reason}`);
+    const reason = failureReason(error);
+    console.warn(
+      `${LOG_PREFIX} Payment is not available right now. Reason: ${reason}`,
+    );
     this.show({ kind: 'unavailable' });
     this.post({ type: 'error', paymentId: this.payment?.id ?? null, reason });
   }

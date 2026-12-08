@@ -1,6 +1,6 @@
 'use client';
 
-import { PriceTable, type PriceCardLook } from '@paybridge/price-card';
+import { PricingTableCards, type PriceCardLook } from '@paybridge/price-card';
 import type { PricingPlan } from '@/features/pricing-plans/api';
 import { InShadowRoot } from './in-shadow-root';
 
@@ -27,7 +27,7 @@ export function PricingTablePreview({
         </p>
       ) : (
         <InShadowRoot>
-          <PriceTable
+          <PricingTableCards
             look={look}
             plans={plans.map((plan) => ({
               ...plan,

@@ -19,7 +19,10 @@ export async function frameAncestors(
     fetch: (input, init) =>
       fetch(input, {
         ...init,
-        headers: { ...(init?.headers as Record<string, string>), Origin: publicConfig.checkoutUrl },
+        headers: {
+          ...(init?.headers as Record<string, string>),
+          Origin: publicConfig.checkoutUrl,
+        },
       }),
   });
   try {

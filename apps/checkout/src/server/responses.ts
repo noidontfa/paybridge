@@ -9,10 +9,17 @@ export function respond(
   body: string | Uint8Array<ArrayBuffer>,
   headers: Record<string, string> = {},
 ): Response {
-  return new Response(body, { status, headers: { 'Content-Type': contentType, ...headers } });
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': contentType, ...headers },
+  });
 }
 
-export function script(body: string, cacheControl: string, headers: Record<string, string> = {}): Response {
+export function script(
+  body: string,
+  cacheControl: string,
+  headers: Record<string, string> = {},
+): Response {
   return respond(200, 'text/javascript; charset=utf-8', body, {
     'Cache-Control': cacheControl,
     ...headers,
@@ -35,4 +42,5 @@ export function html(status: number, body: string, policy: string): Response {
 
 export const notFound = (): Response => respond(404, 'text/plain', 'Not found');
 
-export const methodNotAllowed = (): Response => respond(405, 'text/plain', 'Method not allowed');
+export const methodNotAllowed = (): Response =>
+  respond(405, 'text/plain', 'Method not allowed');

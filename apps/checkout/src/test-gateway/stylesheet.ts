@@ -15,11 +15,17 @@ const followDeviceTheme: Plugin = {
     let found = false;
     root.walkRules('.dark', (rule) => {
       found = true;
-      const media = new AtRule({ name: 'media', params: '(prefers-color-scheme: dark)' });
+      const media = new AtRule({
+        name: 'media',
+        params: '(prefers-color-scheme: dark)',
+      });
       media.append(new Rule({ selector: ':root', nodes: rule.clone().nodes }));
       rule.replaceWith(media);
     });
-    if (!found) throw new Error('The theme has no `.dark` rule for the Test Gateway page to follow.');
+    if (!found)
+      throw new Error(
+        'The theme has no `.dark` rule for the Test Gateway page to follow.',
+      );
   },
 };
 
@@ -37,7 +43,9 @@ export const tailwind: esbuild.Plugin = {
         contents: result.css,
         loader: 'css',
         resolveDir: dirname(path),
-        watchFiles: result.messages.flatMap((m) => (m.type === 'dependency' ? [m.file as string] : [])),
+        watchFiles: result.messages.flatMap((m) =>
+          m.type === 'dependency' ? [m.file as string] : [],
+        ),
       };
     });
   },

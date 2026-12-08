@@ -110,6 +110,25 @@ test('closes the checkout window on Escape, which cancels', async ({ page }) => 
   expect((await outcomes(page)).map((o) => o.outcome)).toEqual(['cancel', 'cancel']);
 });
 
+// Keys pressed inside the iframe never reach the host page: the checkout page asks to be closed.
+for (const [name, path] of [
+  ['the current script', '/'],
+  ['the 1.0.0 script', '/?sdk=1.0.0'],
+] as const) {
+  test(`closes the checkout window on Escape pressed inside it, with ${name}`, async ({ page }) => {
+    await page.goto(path);
+    await card(page, SEED.plans.basic).getByRole('button', { name: 'Mua ngay' }).click();
+    const gateway = checkoutFrame(page).getByRole('button', { name: 'Fake QR' });
+    await gateway.focus();
+    await expect(gateway).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('[data-paybridge-modal]')).toHaveCount(0);
+    expect((await outcomes(page)).map((o) => o.outcome)).toEqual(['cancel', 'cancel']);
+  });
+}
+
 test.describe('on a host page with an unusual base font size', () => {
   /** The sizes of the cards and of the checkout window, as the Customer gets them. */
   async function sizes(page: Page, rootFontSize: string) {

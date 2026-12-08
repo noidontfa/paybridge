@@ -1,6 +1,8 @@
 import { cn } from '@paybridge/ui/cn';
 import { badgeVariants } from '@paybridge/ui/components/badge';
 import { buttonVariants } from '@paybridge/ui/components/button';
+import { cardClasses } from '@paybridge/ui/components/card';
+import { inputClasses } from '@paybridge/ui/components/input';
 import { html, respond } from './responses';
 
 // The Test Gateway's simulator page (ADR 0012): where the Test Gateway sends
@@ -8,7 +10,7 @@ import { html, respond } from './responses';
 // how the attempt ends; the API records it and receives the signed Callback.
 // Rendered here, on the server, with plain forms: the page runs no script and
 // calls the API only from this server. It has the design system's look without
-// its React components: their classes on plain HTML, styled by a stylesheet of
+// rendering its React components: their classes on plain HTML, styled by a stylesheet of
 // its own (src/test-gateway/) that follows the device's light or dark setting.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,13 +150,11 @@ function formatAmount(amount: string, currency: string): string {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ${currency}`;
 }
 
-// The classes of the design system's Button and Badge. Its Card and Input
-// (packages/ui) offer none apart from their components: these look like them.
+// The classes of the design system's components. The card pads itself, as it
+// holds no CardContent, and sets its parts a little closer.
 const BUTTON = cn(buttonVariants(), 'w-full cursor-pointer');
 const BADGE = cn(badgeVariants(), 'bg-test text-test-foreground');
-const CARD = 'flex flex-col gap-4 rounded-xl bg-card p-5 text-sm text-card-foreground shadow-xs ring-1 ring-border';
-const INPUT =
-  'h-control w-full min-w-0 rounded-lg border border-input bg-background px-3 py-1 text-base transition-colors hover:border-foreground placeholder:text-muted-foreground md:text-sm';
+const CARD = cn(cardClasses, 'gap-4 px-(--card-spacing)');
 
 function simulator(attempt: TestAttempt, error?: string): string {
   const offered = OUTCOMES.filter((o) => o.open === attempt.open);
@@ -162,7 +162,7 @@ function simulator(attempt: TestAttempt, error?: string): string {
     .map((o) => {
       const amountField =
         o.value === 'PAID_DIFFERENT_AMOUNT'
-          ? `<label class="grid gap-1.5 font-medium">Amount paid <input class="${INPUT}" name="amount" inputmode="numeric" pattern="\\d+" placeholder="${escape(attempt.amount.split('.')[0] ?? '')}"></label>`
+          ? `<label class="grid gap-1.5 font-medium">Amount paid <input class="${inputClasses}" name="amount" inputmode="numeric" pattern="\\d+" placeholder="${escape(attempt.amount.split('.')[0] ?? '')}"></label>`
           : '';
       return `<form method="post" class="grid gap-2">
 <input type="hidden" name="outcome" value="${o.value}">${amountField}

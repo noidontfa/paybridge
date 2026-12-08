@@ -1,6 +1,23 @@
 /* "Payment is not available right now", where the cards would be. Sizes in px,
-   system font; the values are the shared tokens, which come before this. */
-:host { all: initial; display: block; }
-.pb-message { box-sizing: border-box; margin: 0; padding: 16px; text-align: center;
-  font: 400 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background: var(--background); color: var(--muted-foreground); border-radius: calc(var(--radius) * 1.4); }
+   system font; the values are the shared theme's, which come before this. */
+:host {
+  all: initial;
+  display: block;
+}
+.pb-message {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font:
+    400 var(--text-sm)/var(--text-sm--line-height) system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  background: var(--background);
+  color: var(--muted-foreground);
+  border-radius: var(--radius-xl);
+}

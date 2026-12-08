@@ -6,11 +6,14 @@
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
-    ".": "./src/price-table.tsx",
+    ".": "./src/pricing-table-cards.tsx",
+    "./look": "./src/look.ts",
     "./words": "./src/words.ts",
     "./shadow-tokens": "./src/styles.generated.ts"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "styles": "node scripts/build-styles.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",

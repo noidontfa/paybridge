@@ -9,5 +9,5 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
-  --font-inclusive: 'Lexend Variable';
+  --font-lexend: 'Lexend Variable';
 }

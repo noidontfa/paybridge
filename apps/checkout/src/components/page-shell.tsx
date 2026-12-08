@@ -1,5 +1,6 @@
 'use client';
 
+import { mainColorTokens } from '@paybridge/price-card/look';
 import { cn } from '@paybridge/ui/cn';
 import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import type { Language } from '../shared/i18n';
@@ -30,7 +31,7 @@ export function PageShell({
     <div
       lang={language}
       className={cn('min-h-svh bg-background text-foreground', dark && 'dark')}
-      style={look?.mainColor ? mainColorStyle(look.mainColor) : undefined}
+      style={look?.mainColor ? pageMainColorStyle(look.mainColor) : undefined}
     >
       <main id="app" aria-live="polite" className="mx-auto max-w-[440px] p-6">
         {children}
@@ -39,11 +40,10 @@ export function PageShell({
   );
 }
 
-/** Text on the main colour is white, whatever the colour. */
-function mainColorStyle(color: string): CSSProperties {
+/** The main colour's values, and the hover colour the pages' buttons need beside them. */
+function pageMainColorStyle(color: string): CSSProperties {
   return {
-    '--primary': color,
+    ...mainColorTokens(color),
     '--primary-hover': `color-mix(in srgb, ${color} 85%, black)`,
-    '--primary-foreground': '#fff',
   } as CSSProperties;
 }
