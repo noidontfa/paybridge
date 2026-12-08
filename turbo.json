@@ -20,11 +20,14 @@
     "typecheck": {
       "dependsOn": ["^typecheck", "db:generate"]
     },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "lint": {
-      "dependsOn": ["db:generate"]
+      "dependsOn": ["transit", "db:generate"]
     },
     "test": {
-      "dependsOn": ["db:generate"]
+      "dependsOn": ["transit", "db:generate"]
     },
     "test:e2e": {
       "dependsOn": ["db:generate"],
@@ -33,6 +36,9 @@
     "@paybridge/console#test:e2e": {
       "dependsOn": ["build"],
       "cache": false
+    },
+    "@paybridge/checkout#test": {
+      "dependsOn": ["transit", "build"]
     },
     "@paybridge/checkout#test:e2e": {
       "dependsOn": ["build", "@paybridge/api#db:generate", "@paybridge/mcp-server#build"],

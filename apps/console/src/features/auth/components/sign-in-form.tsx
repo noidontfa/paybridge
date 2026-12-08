@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 
 /** Messages for the API's sign-in refusals. Unknown email and wrong password read the same. */
 export function signInMessage(status: number, code: string | undefined): string {
@@ -43,7 +43,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Sign in">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Sign in">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="email" className="text-sm font-medium">
           Email

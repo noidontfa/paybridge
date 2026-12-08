@@ -1,5 +1,5 @@
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/utils/cn';
+import { Badge } from '@paybridge/ui/components/badge';
+import { cn } from '@paybridge/ui/cn';
 import { statusBadge, TONE_CLASSES, type BadgeKind } from '@/components/shared/status-badges';
 
 /** The one way to show a status: label, tone and icon come from `./status-badges`. */

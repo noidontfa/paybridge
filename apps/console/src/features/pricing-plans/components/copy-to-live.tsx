@@ -1,7 +1,7 @@
 'use client';
 
 import { panelClass } from '@/components/shared/panel';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { useMode } from '@/features/mode/hooks/use-mode';
 
 interface CopyToLiveProps {

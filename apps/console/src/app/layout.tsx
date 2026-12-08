@@ -19,7 +19,7 @@ import { PRODUCT_NAME } from '@/components/layout/navigation';
 import './globals.css';
 
 // Lexend is drawn for reading ease and covers Vietnamese, which names and Pricing Plans use.
-const font = Lexend({ subsets: ['latin', 'latin-ext', 'vietnamese'], variable: '--font-inclusive', display: 'swap' });
+const font = Lexend({ subsets: ['latin', 'latin-ext', 'vietnamese'], variable: '--font-lexend', display: 'swap' });
 
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s | ${PRODUCT_NAME}` },

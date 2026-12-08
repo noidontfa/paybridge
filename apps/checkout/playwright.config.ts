@@ -36,7 +36,7 @@ export default defineConfig({
       stdout: 'pipe',
     },
     {
-      command: 'node dist/server.js',
+      command: 'pnpm start',
       url: `${CHECKOUT_URL}/healthz`,
       timeout: 30_000,
       reuseExistingServer: false,

@@ -1,13 +1,17 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { cn } from '@paybridge/ui/cn';
+import { badgeVariants } from '@paybridge/ui/components/badge';
+import { buttonVariants } from '@paybridge/ui/components/button';
+import { cardClasses } from '@paybridge/ui/components/card';
+import { inputClasses } from '@paybridge/ui/components/input';
+import { html, respond } from './responses';
 
 // The Test Gateway's simulator page (ADR 0012): where the Test Gateway sends
 // the Customer instead of a real PaymentGateway. Whoever is testing chooses
 // how the attempt ends; the API records it and receives the signed Callback.
 // Rendered here, on the server, with plain forms: the page runs no script and
-// calls the API only from this server.
-
-/** `/test-gateway/<Attempt Key>`. */
-export const TEST_GATEWAY_PATH = /^\/test-gateway\/([^/]+)$/;
+// calls the API only from this server. It has the design system's look without
+// rendering its React components: their classes on plain HTML, styled by a stylesheet of
+// its own (src/test-gateway/) that follows the device's light or dark setting.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FORM_BYTES = 1024;
@@ -40,12 +44,16 @@ const OUTCOMES = [
   },
 ] as const;
 
-/** The simulator page's policy: no script, top level only, forms post to itself. */
+/**
+ * The simulator page's policy: no script, top level only, forms post to itself,
+ * and from this app alone its stylesheet and font.
+ */
 export function testGatewayPagePolicy(): string {
   return [
     `default-src 'none'`,
     `script-src 'none'`,
-    `style-src 'unsafe-inline'`,
+    `style-src 'self' 'unsafe-inline'`,
+    `font-src 'self'`,
     `frame-ancestors 'none'`,
     `base-uri 'none'`,
     `form-action 'self'`,
@@ -57,24 +65,29 @@ export interface TestGatewayDeps {
   readonly apiUrl: string;
 }
 
-/** Serves `GET` (the page) and `POST` (an outcome) for one Attempt Key. */
-export async function handleTestGateway(
-  req: IncomingMessage,
-  res: ServerResponse,
-  attemptKey: string,
-  deps: TestGatewayDeps,
-): Promise<void> {
-  if (!UUID.test(attemptKey)) return page(res, 404, notFound());
+/** Serves `GET` (the page) and `POST` (an outcome) at `/test-gateway/<Attempt Key>`. */
+export async function handleTestGateway(request: Request, deps: TestGatewayDeps): Promise<Response> {
+  // An Attempt Key needs no decoding; anything encoded is not one.
+  const attemptKey = new URL(request.url).pathname.split('/')[2] ?? '';
+  try {
+    return await simulate(request, attemptKey, deps);
+  } catch {
+    return respond(500, 'text/plain', 'Internal error');
+  }
+}
+
+async function simulate(request: Request, attemptKey: string, deps: TestGatewayDeps): Promise<Response> {
+  if (!UUID.test(attemptKey)) return page(404, notFound());
   const api = new URL(`/api/test-gateway/attempts/${attemptKey}`, deps.apiUrl);
 
   const read = await callApi(api, { method: 'GET' });
-  if (read.status === 404) return page(res, 404, notFound());
-  if (read.status !== 200) return page(res, 502, unavailable());
+  if (read.status === 404) return page(404, notFound());
+  if (read.status !== 200) return page(502, unavailable());
   const attempt = read.body as TestAttempt;
 
-  if (req.method !== 'POST') return page(res, 200, simulator(attempt));
+  if (request.method !== 'POST') return page(200, simulator(attempt));
 
-  const form = new URLSearchParams(await readBody(req));
+  const form = new URLSearchParams(await readBody(request));
   const outcome = form.get('outcome') ?? '';
   const amount = form.get('amount')?.trim();
   const chosen = await callApi(new URL(`${api.pathname}/outcome`, deps.apiUrl), {
@@ -84,17 +97,18 @@ export async function handleTestGateway(
   });
   if (chosen.status >= 200 && chosen.status < 300) {
     if (attempt.returnUrl && /^https?:\/\//.test(attempt.returnUrl)) {
-      res.writeHead(303, { Location: attempt.returnUrl, 'Cache-Control': 'no-store' });
-      res.end();
-      return;
+      return new Response(null, {
+        status: 303,
+        headers: { Location: attempt.returnUrl, 'Cache-Control': 'no-store' },
+      });
     }
-    return page(res, 200, done());
+    return page(200, done());
   }
   const message =
     typeof (chosen.body as { message?: unknown })?.message === 'string'
       ? (chosen.body as { message: string }).message
       : 'The outcome could not be recorded. Try again.';
-  return page(res, chosen.status >= 500 ? 502 : chosen.status, simulator(attempt, message));
+  return page(chosen.status >= 500 ? 502 : chosen.status, simulator(attempt, message));
 }
 
 async function callApi(url: URL, init: RequestInit): Promise<{ status: number; body: unknown }> {
@@ -113,13 +127,20 @@ async function callApi(url: URL, init: RequestInit): Promise<{ status: number; b
   }
 }
 
-async function readBody(req: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
+/** The posted form, read no further than the size limit. */
+async function readBody(request: Request): Promise<string> {
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > MAX_FORM_BYTES) break;
-    chunks.push(chunk as Buffer);
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done: ended, value } = await reader.read();
+    if (ended) break;
+    size += value.length;
+    if (size > MAX_FORM_BYTES) {
+      await reader.cancel();
+      break;
+    }
+    chunks.push(value);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -129,79 +150,69 @@ function formatAmount(amount: string, currency: string): string {
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ${currency}`;
 }
 
+// The classes of the design system's components. The card pads itself, as it
+// holds no CardContent, and sets its parts a little closer.
+const BUTTON = cn(buttonVariants(), 'w-full cursor-pointer');
+const BADGE = cn(badgeVariants(), 'bg-test text-test-foreground');
+const CARD = cn(cardClasses, 'gap-4 px-(--card-spacing)');
+
 function simulator(attempt: TestAttempt, error?: string): string {
   const offered = OUTCOMES.filter((o) => o.open === attempt.open);
   const buttons = offered
     .map((o) => {
       const amountField =
         o.value === 'PAID_DIFFERENT_AMOUNT'
-          ? `<label>Amount paid <input name="amount" inputmode="numeric" pattern="\\d+" placeholder="${escape(attempt.amount.split('.')[0] ?? '')}"></label>`
+          ? `<label class="grid gap-1.5 font-medium">Amount paid <input class="${inputClasses}" name="amount" inputmode="numeric" pattern="\\d+" placeholder="${escape(attempt.amount.split('.')[0] ?? '')}"></label>`
           : '';
-      return `<form method="post" class="outcome">
+      return `<form method="post" class="grid gap-2">
 <input type="hidden" name="outcome" value="${o.value}">${amountField}
-<button type="submit" data-testid="outcome-${o.value}">${escape(o.label)}</button>
-<p class="muted">${escape(o.hint)}</p>
+<button type="submit" class="${BUTTON}" data-testid="outcome-${o.value}">${escape(o.label)}</button>
+<p class="text-xs text-muted-foreground">${escape(o.hint)}</p>
 </form>`;
     })
     .join('\n');
-  return `<h1>Test Gateway</h1>
-<p class="badge">Test data: no money moves</p>
-<p class="muted">Choose how this payment ends.</p>
-<p class="amount" data-testid="amount">${escape(formatAmount(attempt.amount, attempt.currency))}</p>
-${attempt.open ? '' : `<p class="notice">This attempt is closed (${escape(attempt.status)}). It can still be paid late.</p>`}
-${error ? `<p class="notice error" role="alert">${escape(error)}</p>` : ''}
+  return `<p class="${BADGE}">Test data: no money moves</p>
+<p class="text-muted-foreground">Choose how this payment ends.</p>
+<p class="text-2xl font-semibold tabular-nums" data-testid="amount">${escape(formatAmount(attempt.amount, attempt.currency))}</p>
+${attempt.open ? '' : notice(`This attempt is closed (${escape(attempt.status)}). It can still be paid late.`)}
+${error ? `<p class="rounded-lg border border-destructive bg-destructive-subtle p-3 text-destructive" role="alert">${escape(error)}</p>` : ''}
 ${buttons}`;
 }
 
+/** A message in a box. It is HTML: whatever is not written here must be escaped. */
+function notice(markup: string): string {
+  return `<p class="rounded-lg border bg-muted p-3">${markup}</p>`;
+}
+
 function notFound(): string {
-  return `<h1>Test Gateway</h1><p class="notice">No Test Gateway payment has this link.</p>`;
+  return notice('No Test Gateway payment has this link.');
 }
 
 function unavailable(): string {
-  return `<h1>Test Gateway</h1><p class="notice">The Test Gateway is unavailable. Try again later.</p>`;
+  return notice('The Test Gateway is unavailable. Try again later.');
 }
 
 function done(): string {
-  return `<h1>Test Gateway</h1><p class="notice">The outcome was recorded. You can close this page.</p>`;
+  return notice('The outcome was recorded. You can close this page.');
 }
 
-const STYLES = `
-:root { color-scheme: light dark; --main: #4f46e5; --muted: #6b7280; --border: #e5e7eb; --warn: #b45309; }
-body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { padding: 24px 16px; max-width: 440px; margin: 0 auto; }
-h1 { font-size: 18px; margin: 0 0 4px; }
-.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 13px; }
-.amount { font-size: 24px; font-weight: 700; margin: 8px 0 20px; }
-.muted { color: var(--muted); margin: 4px 0 0; font-size: 13px; }
-.notice { padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
-.error { border-color: #dc2626; }
-.outcome { margin: 0 0 16px; }
-.outcome label { display: block; margin-bottom: 8px; }
-.outcome input[name="amount"] { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); font: inherit; box-sizing: border-box; }
-button { width: 100%; padding: 12px 16px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
-  border: 1px solid var(--main); background: var(--main); color: #fff; }
-`;
-
-function page(res: ServerResponse, status: number, body: string): void {
-  const html = `<!doctype html>
+/** A whole page: one card, holding the heading and then `content`. */
+function page(status: number, content: string): Response {
+  const document = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>PayBridge Test Gateway</title>
-<style>${STYLES}</style>
+<link rel="stylesheet" href="/assets/test-gateway/page.css">
 </head>
-<body><main>${body}</main></body>
+<body><main class="mx-auto w-full max-w-md px-4 py-6"><div class="${CARD}">
+<h1 class="font-heading text-lg font-semibold">Test Gateway</h1>
+${content}
+</div></main></body>
 </html>`;
-  res.writeHead(status, {
-    'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': testGatewayPagePolicy(),
-    'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.end(res.req.method === 'HEAD' ? undefined : html);
+  return html(status, document, testGatewayPagePolicy());
 }
 
 function escape(value: string): string {

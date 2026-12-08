@@ -1,5 +1,6 @@
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { signInMessage } from './sign-in-form';
+import { SignInForm, signInMessage } from './sign-in-form';
 
 describe('signInMessage', () => {
   it('says the same thing for every credentials failure', () => {
@@ -13,5 +14,12 @@ describe('signInMessage', () => {
 
   it('says so when the API cannot be reached', () => {
     expect(signInMessage(502, 'API_UNREACHABLE')).toMatch(/could not reach/);
+  });
+});
+
+describe('SignInForm', () => {
+  it('never puts the password in the address, even if submitted before the page has loaded its script', () => {
+    render(<SignInForm />);
+    expect(screen.getByRole('form', { name: 'Sign in' })).toHaveAttribute('method', 'post');
   });
 });

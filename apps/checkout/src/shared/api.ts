@@ -90,6 +90,12 @@ export class CheckoutRequestError extends Error {
   }
 }
 
+/** Why a checkout cannot go on, from what was thrown: for the developer console and the host page. */
+export function failureReason(error: unknown): string {
+  if (error instanceof CheckoutUnavailableError) return error.reason;
+  return error instanceof CheckoutRequestError ? error.code : 'UNEXPECTED_ERROR';
+}
+
 export interface CheckoutApiOptions {
   /** The API's base URL, e.g. `https://api.paybridge.example` (no `/api`). */
   readonly apiUrl: string;

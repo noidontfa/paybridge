@@ -31,7 +31,7 @@ export default defineConfig({
       stdout: 'pipe',
     },
     {
-      command: 'node ../checkout/dist/server.js',
+      command: 'pnpm --filter @paybridge/checkout start',
       url: `${CHECKOUT_URL}/healthz`,
       timeout: 30_000,
       reuseExistingServer: false,

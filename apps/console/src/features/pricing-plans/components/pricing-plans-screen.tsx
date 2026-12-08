@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { createDataTableColumnHelper, DataTable, type DataTableColumns } from '@/components/shared/data-table/data-table';
 import { EmptyListState } from '@/components/shared/data-states';
-import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { Badge } from '@paybridge/ui/components/badge';
+import { buttonVariants } from '@paybridge/ui/components/button';
 import type { PricingPlan } from '@/features/pricing-plans/api';
 import { formatMoney } from '@/utils/format';
 import { useCan } from '@/features/auth/hooks/use-operator';

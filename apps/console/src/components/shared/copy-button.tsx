@@ -2,7 +2,7 @@
 
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 
 /** Copies `value` to the clipboard with one click. `label` names it, e.g. "Payment id". */
 export function CopyButton({ value, label }: { value: string; label: string }) {

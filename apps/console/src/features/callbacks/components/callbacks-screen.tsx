@@ -4,7 +4,7 @@ import { InboxIcon, SearchXIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { DataTable } from '@/components/shared/data-table/data-table';
 import { ClearFiltersButton, DataTableToolbar, FilterSelect, SearchInput } from '@/components/shared/data-table/toolbar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@paybridge/ui/components/button';
 import { CALLBACK_STATUSES } from '@/features/callbacks/api';
 import { CALLBACK_LIST_URL_CONFIG, useCallbackList } from '@/features/callbacks/hooks/queries';
 import { statusBadge } from '@/components/shared/status-badges';

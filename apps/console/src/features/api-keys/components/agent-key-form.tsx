@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 import { API_KEY_LABEL_MAX_LENGTH } from '@/features/api-keys/api';
 import { useAgentKeyPermissions } from '@/features/api-keys/hooks/queries';
 import { describeAgentPermission } from '@/features/api-keys/utils/agent-permissions';

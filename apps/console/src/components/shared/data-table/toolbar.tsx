@@ -8,8 +8,8 @@
 import { SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { OptionSelect } from '@/components/shared/option-select';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@paybridge/ui/components/button';
+import { Input } from '@paybridge/ui/components/input';
 
 export function DataTableToolbar({ children }: { children: ReactNode }) {
   return (

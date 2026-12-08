@@ -1,0 +1,7 @@
+/*
+ * The Test Gateway page's stylesheet. The page runs no script and is written by
+ * a route handler, so `build.ts` builds this on its own, with the font files it
+ * names, into dist/public/test-gateway/.
+ */
+@import '@fontsource-variable/lexend/wght.css';
+@import './theme.tailwind.css';
