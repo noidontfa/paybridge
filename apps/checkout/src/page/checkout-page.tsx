@@ -4,8 +4,14 @@ import { Button } from '@paybridge/ui/components/button';
 import { Input } from '@paybridge/ui/components/input';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PageShell } from '../components/page-shell';
-import { Notice, Result } from '../components/status';
-import { formatAmount, gatewayName, strings, type Language, type Strings } from '../shared/i18n';
+import { Notice, outcomeText, Result } from '../components/status';
+import {
+  formatAmount,
+  gatewayName,
+  strings,
+  type Language,
+  type Strings,
+} from '../shared/i18n';
 import {
   openCheckout,
   type CheckoutPageContext,
@@ -24,7 +30,10 @@ export function CheckoutPage(context: CheckoutPageContext) {
   const { publishableKey, hostOrigin, checkoutUrl, apiUrl } = context;
   // `shown` counts the views: each is drawn afresh, so nothing (a disabled
   // button, a focused one) carries over from the one before it.
-  const [{ screen, shown }, setState] = useState<{ screen: Screen; shown: number }>({
+  const [{ screen, shown }, setState] = useState<{
+    screen: Screen;
+    shown: number;
+  }>({
     screen: { view: { kind: 'loading' }, language: 'en', look: {} },
     shown: 0,
   });
@@ -36,7 +45,8 @@ export function CheckoutPage(context: CheckoutPageContext) {
       hostOrigin,
       checkoutUrl,
       apiUrl,
-      show: (next) => setState((last) => ({ screen: next, shown: last.shown + 1 })),
+      show: (next) =>
+        setState((last) => ({ screen: next, shown: last.shown + 1 })),
       signal: gone.signal,
     });
     return () => gone.abort();
@@ -87,7 +97,12 @@ function Content({ screen: { view, language, look } }: { screen: Screen }) {
             action={view.attempt.nextAction!}
             context={{ attempt: view.attempt, t, fresh: view.fresh, look }}
           />
-          <Button variant="outline" className="w-full" data-testid="switch-gateway" onClick={view.chooseAnother}>
+          <Button
+            variant="outline"
+            className="w-full"
+            data-testid="switch-gateway"
+            onClick={view.chooseAnother}
+          >
             {t.otherMethod}
           </Button>
         </>
@@ -97,7 +112,13 @@ function Content({ screen: { view, language, look } }: { screen: Screen }) {
   }
 }
 
-function PlanHeader({ header, language }: { header: Header; language: Language }) {
+function PlanHeader({
+  header,
+  language,
+}: {
+  header: Header;
+  language: Language;
+}) {
   return (
     <header className="mb-5 flex flex-col gap-1 pr-6">
       <h1 className="text-lg font-semibold" data-testid="plan-name">
@@ -142,7 +163,11 @@ function EmailStep({ view, t }: { view: View<'email'>; t: Strings }) {
           aria-describedby={view.notice ? 'customer-email-error' : undefined}
         />
         {view.notice ? (
-          <p role="alert" id="customer-email-error" className="text-sm text-destructive">
+          <p
+            role="alert"
+            id="customer-email-error"
+            className="text-sm text-destructive"
+          >
             {view.notice}
           </p>
         ) : null}
@@ -185,13 +210,14 @@ function Choice({ view, t }: { view: View<'choice'>; t: Strings }) {
   );
 }
 
+const ENDED_AS = {
+  SUCCEEDED: 'succeeded',
+  CANCELLED: 'cancelled',
+  EXPIRED: 'expired',
+} as const;
+
 function Outcome({ view, t }: { view: View<'result'>; t: Strings }) {
-  const [title, body] =
-    view.status === 'SUCCEEDED'
-      ? [t.succeeded, t.succeededBody]
-      : view.status === 'EXPIRED'
-        ? [t.expired, t.expiredBody]
-        : [t.cancelled, t.cancelledBody];
+  const [title, body] = outcomeText(ENDED_AS[view.status], t);
   return (
     <Result title={title} data-result={view.status}>
       <p className="text-muted-foreground">{body}</p>

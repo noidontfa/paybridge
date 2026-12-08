@@ -1,4 +1,5 @@
-import { mainColorStyle, type PriceCardLook } from '@paybridge/price-card';
+import type { PriceCardLook } from '@paybridge/price-card';
+import { mainColorTokens, shadowRootClass } from '@paybridge/price-card/look';
 import { SHADOW_TOKENS_CSS } from '@paybridge/price-card/shadow-tokens';
 import { createRef, render, type RefObject } from 'preact';
 import { strings } from '../shared/i18n.js';
@@ -46,15 +47,31 @@ interface WindowProps {
   readonly closeButton: RefObject<HTMLButtonElement | null>;
 }
 
-function CheckoutWindow({ look, src, failed, onClose, frame, closeButton }: WindowProps) {
+function CheckoutWindow({
+  look,
+  src,
+  failed,
+  onClose,
+  frame,
+  closeButton,
+}: WindowProps) {
   const t = strings(look.language);
   return (
     <>
       <style>{SHADOW_TOKENS_CSS + WINDOW_CSS}</style>
-      <div className={look.theme === 'dark' ? 'pb-root dark' : 'pb-root'} style={mainColorStyle(look.mainColor)}>
+      <div
+        className={shadowRootClass(look.theme)}
+        style={mainColorTokens(look.mainColor)}
+      >
         <div className="pb-backdrop">
           <div className="pb-dialog" role="dialog" aria-modal="true">
-            <button ref={closeButton} className="pb-close" type="button" aria-label={t.close} onClick={onClose}>
+            <button
+              ref={closeButton}
+              className="pb-close"
+              type="button"
+              aria-label={t.close}
+              onClick={onClose}
+            >
               ×
             </button>
             {failed ? (
@@ -63,7 +80,13 @@ function CheckoutWindow({ look, src, failed, onClose, frame, closeButton }: Wind
               </p>
             ) : (
               // The policy for the referrer is set before the address is.
-              <iframe ref={frame} referrerPolicy="origin" allow="payment" title="PayBridge Checkout" src={src} />
+              <iframe
+                ref={frame}
+                referrerPolicy="origin"
+                allow="payment"
+                title="PayBridge Checkout"
+                src={src}
+              />
             )}
           </div>
         </div>
@@ -72,7 +95,9 @@ function CheckoutWindow({ look, src, failed, onClose, frame, closeButton }: Wind
   );
 }
 
-export function openCheckoutModal(options: CheckoutModalOptions): CheckoutModal {
+export function openCheckoutModal(
+  options: CheckoutModalOptions,
+): CheckoutModal {
   const checkoutOrigin = new URL(options.checkoutUrl).origin;
   const src = new URL('/checkout', checkoutOrigin);
   src.searchParams.set('key', options.publishableKey);
@@ -115,7 +140,10 @@ export function openCheckoutModal(options: CheckoutModalOptions): CheckoutModal 
   function onWindowMessage(event: MessageEvent): void {
     const page = frame.current?.contentWindow;
     if (!page) return;
-    const message = readCheckoutMessage(event, { origin: checkoutOrigin, source: page });
+    const message = readCheckoutMessage(event, {
+      origin: checkoutOrigin,
+      source: page,
+    });
     if (!message) return;
     if (message.type === 'ready') {
       ready = true;

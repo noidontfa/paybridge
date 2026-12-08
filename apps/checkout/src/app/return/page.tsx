@@ -16,7 +16,13 @@ export default async function Page({
   await connection();
   const url = new URL('http://return.invalid/return');
   for (const [name, value] of Object.entries(await searchParams)) {
-    for (const each of [value ?? []].flat()) url.searchParams.append(name, each);
+    for (const each of [value ?? []].flat())
+      url.searchParams.append(name, each);
   }
-  return <ReturnPage link={readReturnLink(url)} apiUrl={deployment().publicConfig.apiUrl} />;
+  return (
+    <ReturnPage
+      link={readReturnLink(url)}
+      apiUrl={deployment().publicConfig.apiUrl}
+    />
+  );
 }

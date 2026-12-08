@@ -35,9 +35,16 @@ function QrCode({ action, context: { t } }: ViewProps) {
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let gone = false;
-    void QRCode.toString(payload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then((svg) => {
+    void QRCode.toString(payload, {
+      type: 'svg',
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    }).then((svg) => {
       if (gone) return;
-      const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+      const parsed = new DOMParser().parseFromString(
+        svg,
+        'image/svg+xml',
+      ).documentElement;
       holder.current?.replaceChildren(document.importNode(parsed, true));
     });
     return () => {
@@ -45,7 +52,10 @@ function QrCode({ action, context: { t } }: ViewProps) {
     };
   }, [payload]);
   return (
-    <section data-next-action="QR_CODE" className="my-4 flex flex-col gap-4 text-center">
+    <section
+      data-next-action="QR_CODE"
+      className="my-4 flex flex-col gap-4 text-center"
+    >
       <p>{t.scanQr}</p>
       {/* White around the code in either theme, so that a camera reads it. */}
       <div
@@ -72,8 +82,15 @@ function Redirect({ action, context }: ViewProps) {
   if (!safe) return <Unsupported action={action} context={context} />;
   return (
     <section data-next-action="REDIRECT" className="my-4 flex flex-col gap-3">
-      {fresh ? <p className="text-muted-foreground">{t.redirectingToGateway}</p> : null}
-      <a href={url} target="_top" rel="noopener" className={buttonVariants({ className: 'w-full' })}>
+      {fresh ? (
+        <p className="text-muted-foreground">{t.redirectingToGateway}</p>
+      ) : null}
+      <a
+        href={url}
+        target="_top"
+        rel="noopener"
+        className={buttonVariants({ className: 'w-full' })}
+      >
         {t.continueToGateway}
       </a>
     </section>
@@ -85,7 +102,10 @@ function leaveFor(url: string): void {
   try {
     window.top!.location.href = url;
   } catch (error) {
-    console.warn('[PayBridge] Could not leave for the payment page; use the link.', error);
+    console.warn(
+      '[PayBridge] Could not leave for the payment page; use the link.',
+      error,
+    );
   }
 }
 
@@ -95,7 +115,9 @@ function ClientSdk({ action, context }: ViewProps) {
   const first = useRef({ action, context });
   useEffect(() => {
     if (holder.current!.hasChildNodes()) return;
-    holder.current!.append(clientSdkView()(first.current.action, first.current.context));
+    holder.current!.append(
+      clientSdkView()(first.current.action, first.current.context),
+    );
   }, []);
   return <div ref={holder} />;
 }

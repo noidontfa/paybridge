@@ -6,7 +6,10 @@ import './globals.css';
 // The frame of the checkout app's pages. Each page puts a `PageShell` in it,
 // which gives it the Pricing Table's theme, main colour and language.
 
-export const metadata: Metadata = { title: 'PayBridge Checkout', robots: { index: false } };
+export const metadata: Metadata = {
+  title: 'PayBridge Checkout',
+  robots: { index: false },
+};
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 

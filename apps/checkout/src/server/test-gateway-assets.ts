@@ -13,16 +13,26 @@ const KINDS = {
 
 export function serveTestGatewayAsset(file: string): Response {
   // A plain file name only: nothing that could leave the folder.
-  const kind = /^[\w-]+\.(css|woff2)$/.exec(file)?.[1] as keyof typeof KINDS | undefined;
+  const kind = /^[\w-]+\.(css|woff2)$/.exec(file)?.[1] as
+    keyof typeof KINDS | undefined;
   if (!kind) return notFound();
   let content: Uint8Array<ArrayBuffer>;
   try {
     content = new Uint8Array(
-      readFileSync(join(/* turbopackIgnore: true */ process.cwd(), 'dist/public/test-gateway', file)),
+      readFileSync(
+        join(
+          /* turbopackIgnore: true */ process.cwd(),
+          'dist/public/test-gateway',
+          file,
+        ),
+      ),
     );
   } catch {
     return notFound();
   }
   const { contentType, cache } = KINDS[kind];
-  return respond(200, contentType, content, { 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' });
+  return respond(200, contentType, content, {
+    'Cache-Control': cache,
+    'X-Content-Type-Options': 'nosniff',
+  });
 }

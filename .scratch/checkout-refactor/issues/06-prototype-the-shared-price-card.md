@@ -66,16 +66,16 @@ Build setup:
 
 esbuild 0.28.2 with the SDK's settings; gzip level 9 by Node (it reports today's SDK as 5973 B where the ticket 01 baseline run said 5950 B).
 
-| Bundle | Minified | Gzip |
-|---|---|---|
-| Today's SDK | 15071 B | 5973 B |
-| Today's SDK with `cards.ts` replaced by the shared card, Preact + compat | 33412 B | 13331 B |
-| The same, Preact core only | 28916 B | 11494 B |
-| Card and a minimal host, Preact + compat | 21562 B | 8924 B |
-| Card and a minimal host, Preact core only | 17073 B | 7061 B |
-| Card and a minimal host, React + react-dom | 228475 B | 71331 B |
-| Of which the stylesheet string (all tokens + card) | 4119 B | 1481 B |
-| Preact runtime alone (`render` + JSX), core / compat | 10935 / 15531 B | 4670 / 6544 B |
+| Bundle                                                                   | Minified        | Gzip          |
+| ------------------------------------------------------------------------ | --------------- | ------------- |
+| Today's SDK                                                              | 15071 B         | 5973 B        |
+| Today's SDK with `cards.ts` replaced by the shared card, Preact + compat | 33412 B         | 13331 B       |
+| The same, Preact core only                                               | 28916 B         | 11494 B       |
+| Card and a minimal host, Preact + compat                                 | 21562 B         | 8924 B        |
+| Card and a minimal host, Preact core only                                | 17073 B         | 7061 B        |
+| Card and a minimal host, React + react-dom                               | 228475 B        | 71331 B       |
+| Of which the stylesheet string (all tokens + card)                       | 4119 B          | 1481 B        |
+| Preact runtime alone (`render` + JSX), core / compat                     | 10935 / 15531 B | 4670 / 6544 B |
 
 The "whole SDK" rows are estimates for 1.1.0: the checkout window is still today's hand-written code, and the card words are bundled twice.
 
@@ -85,15 +85,15 @@ Because the card uses only the JSX runtime, aliasing just `react/jsx-runtime` to
 
 Reading used: "keep checking the same things" means the same observable facts, with selectors and SDK wording following the card. Under it, **none of these needs a maintainer decision**. `tests/console-preview.test.tsx` shows the component tests rewritten this way and passing.
 
-| Today's test expects | Shared card | Ticket 07 should |
-|---|---|---|
-| `listitem` named by Pricing Plan (component tests twice, `e2e/pricing-tables.spec.ts` lines 40-41) | `article` named by Pricing Plan | Query `article`. Do not wrap the SDK's cards in a list to suit the test: that changes what Customers' assistive technology reads. Order is still asserted by `aria-label`. |
-| `Đề xuất` | `Khuyên dùng` | Update the string. Operators see the new word; the spec asks for it. |
-| Button `Tạm ngừng bán`, disabled | Button keeps the button text (`Mua ngay`), disabled, with `Hiện chưa thể thanh toán` below | Assert both the disabled button and the note, so nothing is weakened. |
-| `Mua ngay` enabled | Same | Keep. Also assert it is not a tab stop. |
-| Two `Buy now` buttons (e2e) | Same, both plans being active | Keep. An archived plan's button would now carry the same name. |
-| Region `Preview` with `data-theme`; `Recommended` inside it | Same | Keep `section[aria-label=Preview][data-theme]` and the empty text "Pick a Pricing Plan to see its card." in the Console's light DOM, with only the cards in the shadow root. |
-| `within(preview)` queries | Testing Library does not enter shadow roots | Add the helper (`tests/in-preview.ts`): given the region it queries inside the shadow root; given a card, that card. Playwright enters open shadow roots by itself. |
+| Today's test expects                                                                               | Shared card                                                                                | Ticket 07 should                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listitem` named by Pricing Plan (component tests twice, `e2e/pricing-tables.spec.ts` lines 40-41) | `article` named by Pricing Plan                                                            | Query `article`. Do not wrap the SDK's cards in a list to suit the test: that changes what Customers' assistive technology reads. Order is still asserted by `aria-label`.   |
+| `Đề xuất`                                                                                          | `Khuyên dùng`                                                                              | Update the string. Operators see the new word; the spec asks for it.                                                                                                         |
+| Button `Tạm ngừng bán`, disabled                                                                   | Button keeps the button text (`Mua ngay`), disabled, with `Hiện chưa thể thanh toán` below | Assert both the disabled button and the note, so nothing is weakened.                                                                                                        |
+| `Mua ngay` enabled                                                                                 | Same                                                                                       | Keep. Also assert it is not a tab stop.                                                                                                                                      |
+| Two `Buy now` buttons (e2e)                                                                        | Same, both plans being active                                                              | Keep. An archived plan's button would now carry the same name.                                                                                                               |
+| Region `Preview` with `data-theme`; `Recommended` inside it                                        | Same                                                                                       | Keep `section[aria-label=Preview][data-theme]` and the empty text "Pick a Pricing Plan to see its card." in the Console's light DOM, with only the cards in the shadow root. |
+| `within(preview)` queries                                                                          | Testing Library does not enter shadow roots                                                | Add the helper (`tests/in-preview.ts`): given the region it queries inside the shadow root; given a card, that card. Playwright enters open shadow roots by itself.          |
 
 Also changing, with no current test on it: description moves above price (add an assertion); prices use the SDK's `Intl` format (English shows `₫99,000`, not `99.000 ₫`); feature marks become `✓`/`✗` labelled in the table's language instead of lucide icons labelled in English; the preview takes the card's flex layout.
 

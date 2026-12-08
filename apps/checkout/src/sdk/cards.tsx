@@ -1,4 +1,4 @@
-import { PriceTable } from '@paybridge/price-card';
+import { PricingTableCards } from '@paybridge/price-card';
 import { SHADOW_TOKENS_CSS } from '@paybridge/price-card/shadow-tokens';
 import { render } from 'preact';
 import type { PricingTable, PricingTablePlan } from '../shared/api.js';
@@ -14,7 +14,10 @@ export function drawCards(
   table: PricingTable,
   onChoose: (plan: PricingTablePlan) => void,
 ): void {
-  render(<PriceTable look={table} plans={table.plans} onChoose={onChoose} />, shadow);
+  render(
+    <PricingTableCards look={table} plans={table.plans} onChoose={onChoose} />,
+    shadow,
+  );
 }
 
 /** "Payment is not available right now", when the table cannot be shown. */

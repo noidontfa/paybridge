@@ -10,13 +10,13 @@ Date: 2026-12-05. Question: instead of framework-free TypeScript, can a framewor
 
 ## Sizes
 
-| Item | gzip | Source |
-|---|---|---|
-| Current SDK, whole (15.1 KB minified) | 5.9 KB | measured, local esbuild 0.28.2 |
-| React 19.3.1 + react-dom, rendering one `div` | 68.6 KB | measured, same |
-| Preact core | about 3 KB (page gives no gzip qualifier) | https://preactjs.com/ |
-| Lit | about 5 KB, "minified and compressed" | https://lit.dev/ |
-| Svelte | not verified | |
+| Item                                          | gzip                                      | Source                         |
+| --------------------------------------------- | ----------------------------------------- | ------------------------------ |
+| Current SDK, whole (15.1 KB minified)         | 5.9 KB                                    | measured, local esbuild 0.28.2 |
+| React 19.3.1 + react-dom, rendering one `div` | 68.6 KB                                   | measured, same                 |
+| Preact core                                   | about 3 KB (page gives no gzip qualifier) | https://preactjs.com/          |
+| Lit                                           | about 5 KB, "minified and compressed"     | https://lit.dev/               |
+| Svelte                                        | not verified                              |                                |
 
 Preact and Lit totals with our code were not built; expect current size plus the runtime, less some DOM code.
 
