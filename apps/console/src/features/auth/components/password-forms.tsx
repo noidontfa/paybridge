@@ -94,7 +94,7 @@ export function ForgotPasswordForm() {
     );
   }
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Forgot password">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Forgot password">
       <Field id="email" label="Email" type="email" autoComplete="username" autoFocus />
       <ErrorText message={error} />
       <Button type="submit" disabled={pending}>
@@ -140,7 +140,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Reset password">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Reset password">
       <Field id="password" label="New password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus />
       <Field id="confirmation" label="Repeat the new password" type="password" autoComplete="new-password" />
       <ErrorText message={error} />
@@ -187,7 +187,7 @@ export function AcceptInvitationForm({ token }: { token: string | undefined }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Accept invitation">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Accept invitation">
       <Field id="name" label="Your name" autoComplete="name" autoFocus />
       <Field id="password" label="Password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} />
       <Field id="confirmation" label="Repeat the password" type="password" autoComplete="new-password" />
@@ -207,7 +207,9 @@ export function ChangePasswordForm() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    // Kept now: React clears currentTarget once the handler first awaits.
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const newPassword = field(form, 'newPassword');
     const problem = newPasswordProblem(newPassword, field(form, 'confirmation'));
     if (problem) return setError(problem);
@@ -216,7 +218,7 @@ export function ChangePasswordForm() {
     const outcome = await submit('/api/auth/change-password', { currentPassword: form.get('currentPassword'), newPassword });
     if (outcome.ok) {
       setDone(true);
-      event.currentTarget.reset();
+      element.reset();
     } else if (outcome.code === 'SESSION_EXPIRED') {
       window.location.assign('/sign-in');
     } else {
@@ -226,7 +228,7 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4" aria-label="Change password">
+    <form method="post" onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4" aria-label="Change password">
       <Field id="currentPassword" label="Current password" type="password" autoComplete="current-password" />
       <Field id="newPassword" label="New password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} />
       <Field id="confirmation" label="Repeat the new password" type="password" autoComplete="new-password" />

@@ -43,7 +43,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Sign in">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4" aria-label="Sign in">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="email" className="text-sm font-medium">
           Email
