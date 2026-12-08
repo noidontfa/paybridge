@@ -28,7 +28,8 @@ export const eventColumns: DataTableColumns<PaymentEventSummary> = column.column
     cell: ({ row }) => (
       <Link
         href={paymentHref(row.original.paymentId)}
-        className="block max-w-48 truncate font-mono text-xs underline-offset-4 hover:underline focus-visible:underline"
+        title={row.original.paymentId}
+        className="block max-w-48 truncate underline-offset-4 hover:underline focus-visible:underline"
       >
         {row.original.paymentId}
       </Link>
@@ -38,7 +39,7 @@ export const eventColumns: DataTableColumns<PaymentEventSummary> = column.column
     id: 'createdAt',
     header: 'Created',
     enableSorting: false,
-    cell: ({ row }) => <TimeText iso={row.original.createdAt} />,
+    cell: ({ row }) => <TimeText compact iso={row.original.createdAt} />,
   }),
   column.accessor('publishedAt', {
     id: 'publishedAt',
@@ -46,7 +47,7 @@ export const eventColumns: DataTableColumns<PaymentEventSummary> = column.column
     enableSorting: false,
     cell: ({ row }) =>
       row.original.publishedAt ? (
-        <TimeText iso={row.original.publishedAt} />
+        <TimeText compact iso={row.original.publishedAt} />
       ) : (
         <span className="inline-flex rounded-md bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning">
           Unpublished

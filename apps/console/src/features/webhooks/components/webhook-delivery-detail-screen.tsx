@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { CopyButton } from '@/components/shared/copy-button';
 import { ErrorState, NotFoundState } from '@/components/shared/data-states';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { TimeText } from '@/components/shared/time-text';
+import { Copyable, Details, ViewPanel } from '@/components/shared/view-panel';
 import { Badge } from '@paybridge/ui/components/badge';
 import { Button } from '@paybridge/ui/components/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,15 +12,6 @@ import { isApiError } from '@/services/errors';
 import type { WebhookDeliveryAttempt, WebhookDeliveryDetail } from '@/features/webhooks/api/webhook-deliveries';
 import { useCan } from '@/features/auth/hooks/use-operator';
 import { useResendWebhookDelivery, useWebhookDelivery } from '@/features/webhooks/hooks/webhook-deliveries';
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="flex items-center gap-1 text-sm">{children}</dd>
-    </div>
-  );
-}
 
 /** Who asked for an attempt: a Super Admin is shown as the platform. */
 const requester = (attempt: WebhookDeliveryAttempt) =>
@@ -76,7 +67,7 @@ export function WebhookDeliveryDetailScreen({ id }: { id: string }) {
 
   if (isPending && !error) {
     return (
-      <div role="status" aria-label="Loading Webhook delivery" className="flex flex-col gap-6 px-4 pb-6">
+      <div role="status" aria-label="Loading Webhook delivery" className="flex flex-col gap-4 px-4 pb-6">
         <Skeleton className="h-40 w-full rounded-xl" />
         <Skeleton className="h-48 w-full rounded-xl" />
       </div>
@@ -95,43 +86,32 @@ export function WebhookDeliveryDetailScreen({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 pb-6">
-      <section aria-label="Delivery summary" className="rounded-xl border p-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-lg font-semibold tracking-tight">{data.eventKind}</span>
-            <StatusBadge kind="webhookDelivery" value={data.status} />
-          </div>
-          <Resend delivery={data} />
-        </div>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Event id">
-            <span className="font-mono break-all">{data.eventId}</span>
-            <CopyButton value={data.eventId} label="event id" />
-          </Field>
-          <Field label="Webhook Endpoint">
-            <span className="font-mono break-all">{data.endpoint.url}</span>
-          </Field>
-          <Field label="Payment">
-            {data.paymentId ? (
-              <Link href={`/payments/${encodeURIComponent(data.paymentId)}`} className="font-medium underline-offset-4 hover:underline">
-                View Payment
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">None (test event)</span>
-            )}
-          </Field>
-          <Field label="Event happened">
-            <TimeText iso={data.eventCreatedAt} />
-          </Field>
-          <Field label="Attempts">
-            <span className="tabular-nums">{data.attempts}</span>
-          </Field>
-        </dl>
-      </section>
+    <div className="flex flex-col gap-4 px-4 pb-6">
+      <ViewPanel title="Details" label="Delivery summary" actions={<Resend delivery={data} />}>
+        <Details
+          className="lg:grid-cols-3"
+          items={[
+            { label: 'Event', value: <span className="font-mono">{data.eventKind}</span> },
+            { label: 'Status', value: <StatusBadge kind="webhookDelivery" value={data.status} /> },
+            { label: 'Event id', value: <Copyable value={data.eventId} label="event id" /> },
+            { label: 'Webhook Endpoint', value: <span className="font-mono break-all">{data.endpoint.url}</span> },
+            {
+              label: 'Payment',
+              value: data.paymentId ? (
+                <Link href={`/payments/${encodeURIComponent(data.paymentId)}`} className="font-medium underline-offset-4 hover:underline">
+                  View Payment
+                </Link>
+              ) : (
+                <span className="text-muted-foreground">None (test event)</span>
+              ),
+            },
+            { label: 'Event happened', value: <TimeText iso={data.eventCreatedAt} /> },
+            { label: 'Attempts', value: <span className="tabular-nums">{data.attempts}</span> },
+          ]}
+        />
+      </ViewPanel>
 
-      <section aria-label="Attempts" className="rounded-xl border p-4">
-        <h2 className="mb-2 text-sm font-medium">Attempts, newest first</h2>
+      <ViewPanel title="Attempts, newest first" label="Attempts">
         {data.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">No attempt yet.</p>
         ) : (
@@ -141,7 +121,7 @@ export function WebhookDeliveryDetailScreen({ id }: { id: string }) {
             ))}
           </ol>
         )}
-      </section>
+      </ViewPanel>
     </div>
   );
 }

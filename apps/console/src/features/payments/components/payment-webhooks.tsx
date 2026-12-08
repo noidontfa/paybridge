@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ErrorState } from '@/components/shared/data-states';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { TimeText } from '@/components/shared/time-text';
+import { ViewPanel } from '@/components/shared/view-panel';
 import { Button } from '@paybridge/ui/components/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/features/auth/hooks/use-operator';
@@ -20,8 +21,7 @@ function PaymentWebhookList({ paymentId }: { paymentId: string }) {
   const list = usePaymentWebhookDeliveries(paymentId);
 
   return (
-    <section aria-label="Webhook deliveries" className="rounded-xl border p-4">
-      <h2 className="mb-3 text-sm font-medium">Webhook deliveries</h2>
+    <ViewPanel title="Webhook deliveries">
       {list.isPending && !list.error ? (
         <Skeleton role="status" aria-label="Loading Webhook deliveries" className="h-16 w-full rounded-lg" />
       ) : list.error ? (
@@ -29,7 +29,7 @@ function PaymentWebhookList({ paymentId }: { paymentId: string }) {
       ) : list.rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Webhook was sent for this Payment.</p>
       ) : (
-        <>
+        <div>
           <ul className="flex flex-col">
             {list.rows.map((delivery) => (
               <li key={delivery.id} className="flex flex-wrap items-center gap-3 border-t py-2 text-sm first:border-t-0">
@@ -54,8 +54,8 @@ function PaymentWebhookList({ paymentId }: { paymentId: string }) {
               Show more
             </Button>
           )}
-        </>
+        </div>
       )}
-    </section>
+    </ViewPanel>
   );
 }

@@ -27,7 +27,7 @@ export function PaymentDetailScreen({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 pb-6">
+    <div className="flex flex-col gap-4 px-4 pb-6">
       <PaymentSummary payment={data} />
       <TransactionTimeline attempts={data.attempts} payment={data} />
       <PaymentEvents events={data.events} />
@@ -38,7 +38,7 @@ export function PaymentDetailScreen({ id }: { id: string }) {
 
 function PaymentDetailSkeleton() {
   return (
-    <div role="status" aria-label="Loading payment" className="flex flex-col gap-6 px-4 pb-6">
+    <div role="status" aria-label="Loading payment" className="flex flex-col gap-4 px-4 pb-6">
       <Skeleton className="h-40 w-full rounded-xl" />
       <Skeleton className="h-56 w-full rounded-xl" />
       <Skeleton className="h-32 w-full rounded-xl" />

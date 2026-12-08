@@ -21,7 +21,7 @@ export function reviewColumns(onOpen: (review: ReviewItem) => void): DataTableCo
           type="button"
           aria-label={`Review ${row.original.payment.upstreamReference}`}
           onClick={() => onOpen(row.original)}
-          className="flex min-h-control-sm cursor-pointer items-center rounded-md"
+          className="-my-1.5 flex min-h-control-sm cursor-pointer items-center rounded-md"
         >
           <StatusBadge kind="review" value={row.original.reason} />
         </button>
@@ -31,13 +31,17 @@ export function reviewColumns(onOpen: (review: ReviewItem) => void): DataTableCo
       id: 'payment',
       header: 'Payment',
       enableSorting: false,
-      cell: ({ row }) => <span className="font-medium">{row.original.payment.upstreamReference}</span>,
+      cell: ({ row }) => (
+        <span title={row.original.payment.upstreamReference} className="block max-w-48 truncate font-medium">
+          {row.original.payment.upstreamReference}
+        </span>
+      ),
     }),
     column.accessor('gatewayId', {
       id: 'gatewayId',
       header: 'Gateway',
       enableSorting: false,
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.gatewayId}</span>,
+      cell: ({ row }) => row.original.gatewayId,
     }),
     column.display({
       id: 'amount',
