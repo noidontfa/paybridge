@@ -3,6 +3,7 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
+  randomUUID,
   sign,
   verify,
   type KeyObject,
@@ -15,8 +16,19 @@ import {
   type AccessClaims,
   type JsonWebKeySet,
 } from '../../domain/services/access-token.service.js';
+import {
+  CONNECTION_TICKET_TTL_SECONDS,
+  type CheckoutTicket,
+  type CheckoutTicketClaims,
+  type ConnectionTicketSigner,
+  type ConsoleTicket,
+  type ConsoleTicketClaims,
+} from '../../domain/services/connection-ticket-signer.js';
 
 export const TOKEN_ISSUER = 'paybridge';
+/** The `aud` of a login token: the only audience the API accepts. */
+const API_AUDIENCE = 'api';
+const REALTIME_AUDIENCE = 'realtime';
 
 const encode = (value: unknown): string =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -29,18 +41,36 @@ const thumbprint = (key: KeyObject): string => {
     .digest('base64url');
 };
 
+const epochSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
+
+/** The claims both kinds of connection ticket carry. */
+function ticketClaims(now: Date) {
+  const iat = epochSeconds(now);
+  return {
+    iss: TOKEN_ISSUER,
+    aud: REALTIME_AUDIENCE,
+    jti: randomUUID(),
+    iat,
+    exp: iat + CONNECTION_TICKET_TTL_SECONDS,
+  } as const;
+}
+
 const unescapePem = (pem: string): string => pem.replace(/\\n/g, '\n');
 
 /**
- * Access JWTs signed with ES256 (ADR 0008). Anyone holding the published
- * public keys (the JWKS) can verify a token; no lookup is needed.
+ * Access JWTs and connection tickets, signed with ES256 (ADR 0008, 0018).
+ * Anyone holding the published public keys (the JWKS) can verify one; no
+ * lookup is needed.
  *
  * Rotation: sign with the current key and keep the previous public keys as
  * retired keys. Tokens carry their `kid`, so tokens signed before the
  * rotation still verify (and are published in the JWKS) until the retired
  * key is dropped, after the access-token lifetime.
  */
-export class Es256AccessTokenService extends AccessTokenService {
+export class Es256AccessTokenService
+  extends AccessTokenService
+  implements ConnectionTicketSigner
+{
   private readonly privateKey: KeyObject;
   private readonly kid: string;
   /** Verification keys by `kid`: the current key first, then the retired ones. */
@@ -50,10 +80,7 @@ export class Es256AccessTokenService extends AccessTokenService {
    * `privatePem`: a PKCS#8 PEM EC (P-256) key; omitted => a fresh key (dev,
    * tests). `retiredPublicPems`: public keys (SPKI PEM) of earlier signing keys.
    */
-  constructor(
-    privatePem?: string,
-    retiredPublicPems: readonly string[] = [],
-  ) {
+  constructor(privatePem?: string, retiredPublicPems: readonly string[] = []) {
     super();
     let publicKey: KeyObject;
     if (privatePem) {
@@ -73,10 +100,10 @@ export class Es256AccessTokenService extends AccessTokenService {
   }
 
   sign(claims: AccessClaims, now: Date): string {
-    const iat = Math.floor(now.getTime() / 1000);
-    const header = encode({ alg: 'ES256', typ: 'JWT', kid: this.kid });
-    const payload = encode({
+    const iat = epochSeconds(now);
+    return this.signJwt({
       iss: TOKEN_ISSUER,
+      aud: API_AUDIENCE,
       sub: claims.userId,
       role: claims.role,
       ...(claims.organizationId && { org: claims.organizationId }),
@@ -84,6 +111,33 @@ export class Es256AccessTokenService extends AccessTokenService {
       iat,
       exp: iat + Math.floor(ACCESS_TOKEN_TTL_MS / 1000),
     });
+  }
+
+  signConsoleTicket(ticket: ConsoleTicket, now: Date): string {
+    const claims: ConsoleTicketClaims = {
+      ...ticketClaims(now),
+      sub: ticket.userId,
+      role: ticket.role,
+      org: ticket.organizationId,
+      mode: ticket.mode,
+      permissions: ticket.permissions,
+    };
+    return this.signJwt(claims);
+  }
+
+  signCheckoutTicket(ticket: CheckoutTicket, now: Date): string {
+    const claims: CheckoutTicketClaims = {
+      ...ticketClaims(now),
+      payment: ticket.paymentId,
+      org: ticket.organizationId,
+      mode: ticket.mode,
+    };
+    return this.signJwt(claims);
+  }
+
+  private signJwt(claims: object): string {
+    const header = encode({ alg: 'ES256', typ: 'JWT', kid: this.kid });
+    const payload = encode(claims);
     const signature = sign('sha256', Buffer.from(`${header}.${payload}`), {
       key: this.privateKey,
       dsaEncoding: 'ieee-p1363',
@@ -116,6 +170,10 @@ export class Es256AccessTokenService extends AccessTokenService {
       ) as Record<string, unknown>;
       if (
         body.iss !== TOKEN_ISSUER ||
+        // The same key signs connection tickets (ADR 0018), so a token for
+        // any other audience is not a login token. One with no `aud` was
+        // issued before `aud` was added.
+        (body.aud !== undefined && body.aud !== API_AUDIENCE) ||
         typeof body.exp !== 'number' ||
         now.getTime() >= body.exp * 1000 ||
         typeof body.sub !== 'string' ||

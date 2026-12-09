@@ -15,6 +15,11 @@ export {
   AgentEndpoint,
   CurrentAgent,
 } from '../infrastructure/http/agent-endpoint.js';
+export {
+  ConnectionTicketSigner,
+  type CheckoutTicket,
+  type ConsoleTicket,
+} from '../domain/services/connection-ticket-signer.js';
 export { OrganizationProvisioner } from '../domain/services/organization-provisioner.js';
 export { IdentityModule } from '../identity.module.js';
 export {

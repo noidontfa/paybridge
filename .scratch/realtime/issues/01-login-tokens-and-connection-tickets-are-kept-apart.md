@@ -1,6 +1,6 @@
 # 01: Login tokens and connection tickets are kept apart
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Blocked by:** None (can start immediately)
 
@@ -12,8 +12,14 @@ Spec: [../spec.md](../spec.md) · [ADR 0018](../../../docs/adr/0018-realtime-con
 
 No endpoint hands out tickets yet. Tickets 05 and 10 add those.
 
-- [ ] Login tokens are signed with `aud: "api"`.
-- [ ] The API refuses a bearer token whose `aud` is `"realtime"` or any value other than `"api"`.
-- [ ] The API still accepts a valid login token without `aud`, and one with `aud: "api"`.
-- [ ] `identity` signs Console and Checkout tickets with the claims above, `aud: "realtime"`, a unique `jti` and `exp` 60 seconds after `iat`, verifiable with the published JWKS.
-- [ ] Integration tests cover: a Console ticket presented to the API is refused, a pre-change token without `aud` is accepted, and each ticket's claims are exactly those listed.
+- [x] Login tokens are signed with `aud: "api"`.
+- [x] The API refuses a bearer token whose `aud` is `"realtime"` or any value other than `"api"`.
+- [x] The API still accepts a valid login token without `aud`, and one with `aud: "api"`.
+- [x] `identity` signs Console and Checkout tickets with the claims above, `aud: "realtime"`, a unique `jti` and `exp` 60 seconds after `iat`, verifiable with the published JWKS.
+- [x] Integration tests cover: a Console ticket presented to the API is refused, a pre-change token without `aud` is accepted, and each ticket's claims are exactly those listed.
+
+## Comments
+
+- Signer: `ConnectionTicketSigner`, exported from `identity/port` (and by `IdentityModule`). It is the same instance as `AccessTokenService`, so one key and one JWKS.
+- Claim names on the wire. Both: `iss`, `aud`, `jti`, `iat`, `exp`, `org`, `mode` (`LIVE`/`TEST`). Console adds `sub` (User), `role`, `permissions`; Checkout adds `payment`. There is no `kind` claim: a Checkout ticket is the one with `payment`.
+- The claim types are in `identity/domain/services/connection-ticket-signer.ts` for now. Align them with `@paybridge/realtime/contract` (ticket 02) after merge.
