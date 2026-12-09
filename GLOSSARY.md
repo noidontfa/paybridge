@@ -156,3 +156,7 @@ _Avoid_: Callback, Notification
 **Webhook Endpoint**:
 A URL of the Organization's system that receives Webhooks, with its own signing secret and the kinds of Payment Event it wants. It belongs to one Mode and receives only that Mode's Webhooks. An Organization can have several in each Mode.
 _Avoid_: Webhook URL, Subscription, Listener
+
+**Realtime Update**:
+A message telling an open Console or Checkout page that something it shows has changed, so it reads it again. It says only what changed, never the new data, so it is never trusted, and it may be lost: a page that missed some reads everything again. A User hears only about their own Organization and the Mode they are viewing; a Customer hears only about their own Payment.
+_Avoid_: Notification, Event, Live update, Push
