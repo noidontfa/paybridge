@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   CLOSE_CODES,
+  TICKET_LIFETIME_SECONDS,
   type ConnectionTicketClaims,
   type RevocationMessage,
 } from '@paybridge/realtime/contract';
@@ -21,6 +22,14 @@ interface Owner {
   readonly userId: string | undefined;
   /** Set for a User of an Organization; a Super Admin viewing one has none. */
   readonly organizationId: string | undefined;
+}
+
+/** How long a revocation is remembered: past a ticket's life no ticket predates it. */
+const REVOCATION_MEMORY_MS = (TICKET_LIFETIME_SECONDS + 10) * 1000;
+
+interface RememberedRevocation {
+  readonly message: RevocationMessage;
+  readonly at: number;
 }
 
 const ownerOf = (claims: ConnectionTicketClaims): Owner =>
@@ -43,6 +52,8 @@ export class OpenSockets implements OnModuleInit, OnModuleDestroy {
   /** Every socket that has passed the origin check, with whether it has ponged. */
   private readonly alive = new Map<WebSocket, boolean>();
   private readonly owners = new Map<WebSocket, Owner>();
+  /** Revocations of the last minute or so, for sockets still being verified. */
+  private recentRevocations: RememberedRevocation[] = [];
   private heartbeat: NodeJS.Timeout | undefined;
 
   constructor(
@@ -72,7 +83,21 @@ export class OpenSockets implements OnModuleInit, OnModuleDestroy {
 
   /** The socket's ticket was accepted: its life is now limited. */
   accept(socket: WebSocket, claims: ConnectionTicketClaims): void {
-    this.owners.set(socket, ownerOf(claims));
+    const owner = ownerOf(claims);
+    // A revocation after the ticket was issued has not seen this socket: it
+    // arrived while the ticket was being checked, or before the socket
+    // connected. The ticket's `iat` is in whole seconds, so a revocation in
+    // the same second counts: a spurious close only makes the page reconnect.
+    const issuedAt = 'iat' in claims ? claims.iat * 1000 : 0;
+    const revoked = this.forgetOldRevocations().find(
+      ({ message, at }) => at >= issuedAt && this.concerns(message, owner),
+    );
+    if (revoked) {
+      this.logger.log('Revoked while connecting: socket closed');
+      socket.close(CLOSE_CODES.revoked, 'revoked');
+      return;
+    }
+    this.owners.set(socket, owner);
     const timer = setTimeout(() => {
       this.logger.log('Lifetime ended: socket closed, the page reconnects');
       socket.close(CLOSE_CODES.lifetimeEnded, 'lifetime ended');
@@ -86,25 +111,34 @@ export class OpenSockets implements OnModuleInit, OnModuleDestroy {
    * its Users.
    */
   revoke(message: RevocationMessage): void {
-    const [subject, matches] =
+    this.forgetOldRevocations().push({ message, at: Date.now() });
+    const subject =
       'userId' in message
-        ? ([
-            `User ${message.userId}`,
-            (owner: Owner) => owner.userId === message.userId,
-          ] as const)
-        : ([
-            `Organization ${message.organizationId}`,
-            (owner: Owner) => owner.organizationId === message.organizationId,
-          ] as const);
+        ? `User ${message.userId}`
+        : `Organization ${message.organizationId}`;
     let closed = 0;
     for (const [socket, owner] of this.owners) {
-      if (!matches(owner)) continue;
+      if (!this.concerns(message, owner)) continue;
       socket.close(CLOSE_CODES.revoked, 'revoked');
       closed += 1;
     }
     if (closed > 0) {
       this.logger.log(`Revoked: ${subject}, ${closed} socket(s) closed`);
     }
+  }
+
+  private concerns(message: RevocationMessage, owner: Owner): boolean {
+    return 'userId' in message
+      ? owner.userId === message.userId
+      : owner.organizationId === message.organizationId;
+  }
+
+  private forgetOldRevocations(): RememberedRevocation[] {
+    const oldest = Date.now() - REVOCATION_MEMORY_MS;
+    this.recentRevocations = this.recentRevocations.filter(
+      ({ at }) => at >= oldest,
+    );
+    return this.recentRevocations;
   }
 
   private ping(): void {

@@ -6,7 +6,13 @@ import {
   startTestRealtime,
   type TestRealtime,
 } from '../src/testing/harness.js';
-import { connect, receivedBy, type TestSocket } from './support/socket.js';
+import {
+  connect,
+  openSocket,
+  receivedBy,
+  sendTicket,
+  type TestSocket,
+} from './support/socket.js';
 
 const logged: string[] = [];
 const record = (...parts: unknown[]) => {
@@ -118,11 +124,28 @@ describe('revocation', () => {
 
   it('does not disturb a socket that connects after the revocation', async () => {
     await realtime.publish({ type: 'revocation', userId: 'user-h' });
-    await wait(100);
+    // A ticket's issue time is in whole seconds: a later one is surely later.
+    await wait(1_100);
 
     const tab = await consoleTab('user-h');
 
     expect(await closedWithin(tab, 150)).toBeUndefined();
+  });
+
+  it('closes a socket whose ticket was issued before the revocation, even when it is presented after', async () => {
+    const ticket = realtime.signer.consoleTicket({
+      userId: 'user-j',
+      organizationId: 'org-1',
+      mode: 'TEST',
+    });
+    const tab = await openSocket(realtime);
+
+    await realtime.publish({ type: 'revocation', userId: 'user-j' });
+    await wait(100);
+    sendTicket(tab, ticket);
+
+    expect(await closedWithin(tab, 2_000)).toBe(CLOSE_CODES.revoked);
+    expect(tab.messages).toEqual([]);
   });
 
   it('reaches every instance', async () => {

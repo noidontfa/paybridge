@@ -1,5 +1,6 @@
 import {
   organizationRoom,
+  REALTIME_UPDATE_KINDS,
   type RealtimeUpdateMessage,
 } from '@paybridge/realtime/contract';
 import type { OrganizationScope } from '../../payment-core/port/organization-scope.js';
@@ -16,7 +17,7 @@ export function deliveryFinished(
   return {
     type: 'update',
     room: organizationRoom(scope.organizationId, scope.mode),
-    kind: 'webhook-delivery.finished',
+    kind: REALTIME_UPDATE_KINDS.webhookDeliveryFinished,
     id: deliveryId,
     permission: 'webhook-deliveries:view',
   };

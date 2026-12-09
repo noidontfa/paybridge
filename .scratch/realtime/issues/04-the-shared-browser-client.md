@@ -61,3 +61,5 @@ What a consumer must know:
 - The browser answers the app's heartbeat pings by itself; the client sends nothing but the ticket.
 - Consumers add `@paybridge/realtime` to `dependencies` and `transpilePackages` (and their Dockerfile). The client has no runtime imports.
 - Tests are `apps/realtime/test/client.int-spec.ts` (`test:int`, needs Redis).
+
+- `onReconnected` also fires when the first attempt fails (ticket fetch rejected, refused, or closed) and a later one succeeds; only a first attempt that succeeds does not call it. Pinned by a test in `apps/realtime/test/client.int-spec.ts`.

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import {
   LastSuperAdminError,
   UserNotFoundError,
@@ -41,7 +42,7 @@ export class ManageSuperAdmins {
       await repos.users.update(userId, { active: false });
       await repos.refreshTokens.revokeAllOfUser(userId, now);
     });
-    this.realtime.publish([{ type: 'revocation', userId }]);
+    this.realtime.publish([revokeUser(userId)]);
   }
 
   reactivate(userId: string): Promise<void> {
