@@ -23,6 +23,8 @@ Spec: [../spec.md](../spec.md)
 | Console | `CONSOLE_REALTIME_URL` | `ws://localhost:9996` | `wss://realtime.paybridge.dev` |
 | Checkout | `PAYBRIDGE_REALTIME_URL` | `ws://localhost:9996` | not deployed by this Terraform |
 
+Pass the value as the `url` of `startRealtimeClient` (ticket 04); when empty, do not start a client.
+
 For 05 (Console):
 - Read it on the server at request time, for instance as `realtimeUrl` in `getEnvironment()` (`src/lib/environment.ts`, server-only), and hand only that value to the client from the root layout (already `force-dynamic`). Client code cannot read `process.env.CONSOLE_REALTIME_URL`.
 - `.env.development` sets it, and Playwright runs `next dev`: mock mode must use the fake client whatever the URL says.
