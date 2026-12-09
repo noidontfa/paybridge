@@ -40,6 +40,7 @@ import {
   BestEffortCancel,
   type CancellableAttempt,
 } from '../best-effort-cancel.js';
+import { raisePaymentChanged } from '../raise-payment-changed.js';
 import { recordAttemptTransition } from '../record-attempt-transition.js';
 import {
   QUERY_ATTEMPT_JOB,
@@ -343,6 +344,7 @@ export class StartAttempt {
         trigger: 'start_attempt',
         actor: CUSTOMER,
       });
+      raisePaymentChanged(repos, scope, payment.id);
       return { payment, attempt, switchedFrom };
     });
   }

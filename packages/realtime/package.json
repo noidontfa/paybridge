@@ -1,0 +1,24 @@
+{
+  "name": "@paybridge/realtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Realtime Updates shared code: the contract between the API, the realtime app and the browser, shipped as TypeScript source",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    "./contract": "./src/contract.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint --type-aware src/"
+  },
+  "devDependencies": {
+    "@paybridge/typescript-config": "workspace:*",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2008",
+    "typescript": "^6.0.3"
+  }
+}

@@ -77,6 +77,7 @@ function inMemory(payment: Payment) {
         return Promise.resolve(e);
       },
     },
+    realtime: { raise: () => {} },
   } as unknown as Repositories;
   return { repos, transitions, outbox, scopes };
 }

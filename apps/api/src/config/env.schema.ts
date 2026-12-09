@@ -1,3 +1,4 @@
+import { DEFAULT_REALTIME_CHANNEL } from '@paybridge/realtime/contract';
 import { z } from 'zod';
 
 export const LOG_LEVELS = [
@@ -78,6 +79,14 @@ const envObject = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]+$/, 'letters, digits, _ and - only')
     .default('paybridge'),
+  /**
+   * Redis channel of Realtime Updates (ADR 0017). The realtime app must use
+   * the same one.
+   */
+  REALTIME_CHANNEL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().default(DEFAULT_REALTIME_CHANNEL),
+  ),
   /** Most Payments the expiry sweep queues per run (it runs every minute). */
   EXPIRY_SWEEP_BATCH_SIZE: z.coerce.number().int().positive().default(100),
   /** Most provider queries per second the expiry worker makes. */

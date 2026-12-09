@@ -8,8 +8,8 @@ import {
 // from TEST_DATABASE_NAME (default paybridge_test); the global setup recreates
 // it and runs `prisma migrate deploy`. Files share one database, so they run
 // one at a time; reset tables with test/setup/reset-db.ts in beforeEach.
-// BullMQ keys use the database name as prefix, so parallel runs on the shared
-// Redis do not collide.
+// BullMQ keys and the realtime channel carry the database name, so parallel
+// runs on the shared Redis do not collide.
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
@@ -20,6 +20,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl(),
       QUEUE_PREFIX: testDatabaseName(),
+      REALTIME_CHANNEL: `${testDatabaseName()}:realtime`,
     },
     globalSetup: ['./test/setup/db.global-setup.ts'],
     fileParallelism: false,

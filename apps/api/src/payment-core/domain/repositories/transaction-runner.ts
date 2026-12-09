@@ -18,7 +18,8 @@ export interface TransactionOptions {
 export abstract class TransactionRunner {
   /**
    * Runs `work` in one transaction with repositories bound to it. Commits when
-   * `work` resolves; rolls back every write when it throws.
+   * `work` resolves; rolls back every write when it throws. What `work` raises
+   * on `repos.realtime` is published after the commit, never after a rollback.
    */
   abstract run<T>(
     work: (repos: Repositories) => Promise<T>,

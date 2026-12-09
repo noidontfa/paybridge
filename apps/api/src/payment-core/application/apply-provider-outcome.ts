@@ -16,6 +16,7 @@ import { canTransitionPayment } from '../domain/rules/payment-transitions.js';
 import type { ReviewReason } from '../domain/statuses.js';
 import type { Repositories } from '../domain/repositories/repositories.js';
 import type { NormalizedOutcome } from '../port/index.js';
+import { raisePaymentChanged } from './raise-payment-changed.js';
 import {
   recordAttemptTransition,
   type TransitionCause,
@@ -177,6 +178,7 @@ export async function succeedPayment(
     actorName: cause.actorName ?? null,
     reason: `attempt ${attempt.id} succeeded`,
   });
+  raisePaymentChanged(repos, scope, payment.id);
   await repos.outbox.add(scope, {
     eventType: 'PaymentSucceeded',
     paymentId: payment.id,

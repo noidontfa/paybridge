@@ -23,6 +23,7 @@ import {
   type Repositories,
 } from '../../domain/repositories/repositories.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
+import { raisePaymentChanged } from '../raise-payment-changed.js';
 
 export interface CreatePaymentInput {
   /** Decimal string in the currency's major unit (VND: whole dong). */
@@ -155,6 +156,7 @@ export class CreatePayment {
           trigger: 'create_payment',
           actor: 'merchant',
         });
+        raisePaymentChanged(repos, scope, payment.id);
         await repos.outbox.add(scope, {
           eventType: 'PaymentCreated',
           paymentId: payment.id,

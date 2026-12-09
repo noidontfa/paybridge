@@ -19,6 +19,7 @@ import {
   BestEffortCancel,
   type CancellableAttempt,
 } from '../best-effort-cancel.js';
+import { raisePaymentChanged } from '../raise-payment-changed.js';
 import { recordAttemptTransition } from '../record-attempt-transition.js';
 
 const CANCEL_CAUSE = { trigger: 'merchant_cancel', actor: 'merchant' } as const;
@@ -75,6 +76,7 @@ export class CancelPayment {
         toStatus: updated.status,
         ...CANCEL_CAUSE,
       });
+      raisePaymentChanged(repos, scope, locked.id);
       await repos.outbox.add(scope, {
         eventType: 'PaymentCancelled',
         paymentId: locked.id,
