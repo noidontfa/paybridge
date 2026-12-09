@@ -5,6 +5,7 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 import { APP_GUARD } from '@nestjs/core';
 import {
   AuthenticateAgentKey,
@@ -25,6 +26,7 @@ import {
   SetPublishableKeyOrigins,
 } from './application/use-cases/publishable-keys.js';
 import { PublishableKeysController } from './infrastructure/http/publishable-keys.controller.js';
+import { RealtimeTicketsController } from './infrastructure/http/realtime-tickets.controller.js';
 import { AgentPublishableKeysController } from './infrastructure/http/agent-publishable-keys.controller.js';
 import { CheckoutCorsMiddleware } from './infrastructure/http/checkout-cors.middleware.js';
 import { PublishableKeyRules } from './domain/services/publishable-key-rules.js';
@@ -72,6 +74,7 @@ import { ConsoleLogEmailSender } from './infrastructure/email/console-log-email-
 import { PrismaTransactionRunner } from './infrastructure/prisma/transaction-runner.js';
 import { TransactionRunner } from './domain/repositories/transaction-runner.js';
 import { AccessTokenService } from './domain/services/access-token.service.js';
+import { ConnectionTicketSigner } from './domain/services/connection-ticket-signer.js';
 import { IdentityClock, SystemIdentityClock } from './domain/services/clock.js';
 import { EmailSender } from './domain/services/email-sender.js';
 import { OrganizationRepository } from './domain/repositories/organization.repository.js';
@@ -85,6 +88,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
  * Needs the global `PrismaModule`.
  */
 @Module({
+  imports: [RealtimeModule],
   controllers: [
     AuthController,
     JwksController,
@@ -95,6 +99,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     AgentPublishableKeysController,
     UsersController,
     SuperAdminsController,
+    RealtimeTicketsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: PrincipalGuard },
@@ -115,6 +120,8 @@ import { UserRepository } from './domain/repositories/user.repository.js';
             .filter(Boolean),
         ),
     },
+    // The same instance, so tickets are signed with the key the JWKS publishes.
+    { provide: ConnectionTicketSigner, useExisting: AccessTokenService },
     { provide: TransactionRunner, useClass: PrismaTransactionRunner },
     {
       provide: OrganizationRepository,
@@ -174,6 +181,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     ManageSuperAdmins,
   ],
   exports: [
+    ConnectionTicketSigner,
     EmailSender,
     GetActivePublishableKey,
     GetOrganization,

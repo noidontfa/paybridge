@@ -68,6 +68,11 @@ export interface CheckoutPayment {
   /** What the checkout page sent with its latest attempt (null: none yet). */
   readonly returnContext: ReturnContext | null;
   readonly attempt: CheckoutAttempt | null;
+  /**
+   * A connection ticket for hearing when this Payment changes: it opens one
+   * connection, within a minute.
+   */
+  readonly realtimeTicket?: string;
   readonly resumed?: boolean;
 }
 

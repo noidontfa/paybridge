@@ -1,3 +1,4 @@
+import type { RealtimeUpdates } from '../../../common/realtime/realtime-updates.js';
 import type { SealedValue } from '../services/credential-cipher.js';
 import type { GatewayConnection } from '../entities/gateway-connection.js';
 import type {
@@ -355,6 +356,8 @@ export interface TestGatewayAttemptRepository {
 }
 
 export interface Repositories {
+  /** Realtime Updates of the writes made with these repositories (ADR 0017). */
+  readonly realtime: RealtimeUpdates;
   readonly payments: PaymentRepository;
   readonly outbox: OutboxRepository;
   readonly webhookInbox: WebhookInboxRepository;

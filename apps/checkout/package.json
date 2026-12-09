@@ -39,6 +39,7 @@
   "dependencies": {
     "@paybridge/checkout-snippet": "workspace:*",
     "@paybridge/price-card": "workspace:*",
+    "@paybridge/realtime": "workspace:*",
     "@paybridge/ui": "workspace:*",
     "next": "^16.4.6",
     "qrcode": "^1.5.4",

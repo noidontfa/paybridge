@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@paybridge/checkout-snippet',
     '@paybridge/price-card',
+    '@paybridge/realtime',
     '@paybridge/ui',
   ],
   // Minimal production server copied by apps/console/Dockerfile.

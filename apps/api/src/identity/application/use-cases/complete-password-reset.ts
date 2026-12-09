@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import { InvalidResetTokenError } from '../../domain/errors.js';
 import { assertStrongPassword } from '../../domain/entities/user.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
@@ -17,13 +19,14 @@ export class CompletePasswordReset {
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(PasswordHasher) private readonly hasher: PasswordHasher,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(token: string, newPassword: string): Promise<void> {
     assertStrongPassword(newPassword);
     const passwordHash = await this.hasher.hash(newPassword);
     const now = this.clock.now();
-    await this.runner.run(async (repos) => {
+    const userId = await this.runner.run(async (repos) => {
       const reset = await repos.passwordResets.findByHash(
         hashResetToken(token),
       );
@@ -37,6 +40,8 @@ export class CompletePasswordReset {
       }
       await repos.users.setPasswordHash(user.id, passwordHash);
       await repos.refreshTokens.revokeAllOfUser(user.id, now);
+      return user.id;
     });
+    this.realtime.publish([revokeUser(userId)]);
   }
 }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { resolveCredentialKeys, type Env } from '../config/env.schema.js';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 import { ConnectionPlugins } from './application/connection-plugins.js';
 import { ImportEnvStripeAccount } from './application/use-cases/import-env-stripe-account.js';
 import {
@@ -76,7 +77,7 @@ import {
  * Later tickets register their providers here, keeping each array sorted.
  */
 @Module({
-  imports: [ConsoleReadModule, QueueModule],
+  imports: [ConsoleReadModule, QueueModule, RealtimeModule],
   controllers: [
     AttemptsController,
     BrowserReturnController,

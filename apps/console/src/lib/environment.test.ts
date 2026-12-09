@@ -21,6 +21,11 @@ describe('server environment', () => {
     expect(env.mockMode).toBe(false);
   });
 
+  it("hands out the realtime app's URL, empty when there is none", () => {
+    expect(getEnvironment({ CONSOLE_REALTIME_URL: 'wss://realtime.example.com' }).realtimeUrl).toBe('wss://realtime.example.com');
+    expect(getEnvironment({}).realtimeUrl).toBe('');
+  });
+
   it('refuses mock mode in a production build, like the BFF does', () => {
     expect(() => getEnvironment({ CONSOLE_API_MOCKS: 'true', NODE_ENV: 'production' })).toThrow(/production/);
   });

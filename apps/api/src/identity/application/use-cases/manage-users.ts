@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import {
   LastOrganizationAdminError,
   UserNotFoundError,
@@ -21,6 +23,7 @@ export class ManageUsers {
   constructor(
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   list(organizationId: string): Promise<User[]> {
@@ -55,7 +58,7 @@ export class ManageUsers {
     }));
   }
 
-  private change(
+  private async change(
     organizationId: string,
     userId: string,
     decide: (user: User) => {
@@ -65,7 +68,7 @@ export class ManageUsers {
     },
   ): Promise<void> {
     const now = this.clock.now();
-    return this.runner.run(async (repos) => {
+    const revoked = await this.runner.run(async (repos) => {
       // Serialize concurrent changes in one Organization, so two admins
       // cannot each remove the other.
       await repos.organizations.lockForUpdate(organizationId);
@@ -81,6 +84,9 @@ export class ManageUsers {
       }
       await repos.users.update(userId, changes);
       if (revoke) await repos.refreshTokens.revokeAllOfUser(userId, now);
+      return revoke;
     });
+    // Only once the revocation has committed (ADR 0018).
+    if (revoked) this.realtime.publish([revokeUser(userId)]);
   }
 }

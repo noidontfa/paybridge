@@ -28,6 +28,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/mcp-server/package.json apps/mcp-server/package.json
 COPY packages/typescript-config/package.json packages/typescript-config/package.json
 COPY packages/checkout-snippet/package.json packages/checkout-snippet/package.json
+COPY packages/realtime/package.json packages/realtime/package.json
 
 # ---- deps: full install (dev deps included) for build / migrate --------------
 FROM manifests AS deps
@@ -38,6 +39,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 FROM deps AS build
 COPY packages/typescript-config packages/typescript-config
 COPY packages/checkout-snippet packages/checkout-snippet
+COPY packages/realtime packages/realtime
 COPY apps/api apps/api
 WORKDIR /repo/apps/api
 # prisma.config.ts requires DATABASE_URL to be set, but generate never connects.
@@ -64,8 +66,9 @@ COPY --from=prod-deps --chown=node:node /repo/node_modules /repo/node_modules
 COPY --from=prod-deps --chown=node:node /repo/apps/api/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/api/dist ./dist
 COPY --chown=node:node apps/api/package.json ./package.json
-# A workspace dependency shipped as TypeScript source, which node_modules links to.
+# Workspace dependencies shipped as TypeScript source, which node_modules links to.
 COPY --chown=node:node packages/checkout-snippet /repo/packages/checkout-snippet
+COPY --chown=node:node packages/realtime /repo/packages/realtime
 
 USER node
 EXPOSE 3000

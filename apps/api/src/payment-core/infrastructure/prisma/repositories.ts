@@ -10,7 +10,9 @@ import { PrismaTestGatewayAttemptRepository } from './test-gateway-attempt.repos
 import { PrismaWebhookInboxRepository } from './webhook-inbox.repository.js';
 
 /** Every Prisma repository, bound to one database handle. Add new ones here. */
-export function createRepositories(ctx: DbContext): Repositories {
+export function createRepositories(
+  ctx: DbContext,
+): Omit<Repositories, 'realtime'> {
   return {
     payments: new PrismaPaymentRepository(ctx),
     outbox: new PrismaOutboxRepository(ctx),

@@ -27,3 +27,9 @@ variable "console_operator_name" {
   description = "The name of the operator that the Console says is signed in"
   default     = "Operator"
 }
+
+variable "console_realtime_url" {
+  type        = string
+  description = "The realtime app's WebSocket URL as browsers reach it (not the cluster service name). Empty turns realtime off"
+  default     = "ws://localhost:9996"
+}

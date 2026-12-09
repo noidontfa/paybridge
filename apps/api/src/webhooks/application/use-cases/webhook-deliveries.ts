@@ -31,7 +31,10 @@ import {
   isFailing,
 } from '../../domain/services/endpoint-health.js';
 import { newWebhookId, WebhooksClock } from '../../domain/services/ports.js';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { publishAfterCommit } from '../../../common/realtime/realtime-updates.js';
 import { AttemptDelivery, refused } from '../attempt-delivery.js';
+import { deliveryFinished } from '../delivery-finished.js';
 import { WEBHOOK_DELIVERY_LOCK_TIMEOUT_MS } from '../workers/deliver-webhook.js';
 
 export class WebhookDeliveryNotFoundError extends Error {
@@ -112,6 +115,7 @@ export class SendWebhooksByHand {
     private readonly runner: TransactionRunner,
     @Inject(AttemptDelivery) private readonly attempt: AttemptDelivery,
     @Inject(WebhooksClock) private readonly clock: WebhooksClock,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   /**
@@ -151,14 +155,17 @@ export class SendWebhooksByHand {
         : endpoint.status === 'DISABLED'
           ? refused(at, 'The Webhook Endpoint is disabled')
           : await this.attempt.post(delivery, endpoint, at);
-      await this.runner.run((tx) =>
-        tx.manualAttempts.recordResend(
-          scope,
-          deliveryId,
-          newWebhookId(),
-          result,
-          actor,
-        ),
+      await publishAfterCommit(this.realtime, (updates) =>
+        this.runner.run(async (tx) => {
+          const recorded = await tx.manualAttempts.recordResend(
+            scope,
+            deliveryId,
+            newWebhookId(),
+            result,
+            actor,
+          );
+          if (recorded) updates.raise(deliveryFinished(scope, deliveryId));
+        }),
       );
     } catch (error) {
       await repos.manualAttempts.release(scope, deliveryId);
@@ -184,14 +191,17 @@ export class SendWebhooksByHand {
     const at = this.clock.now();
     const delivery = testDelivery(scope, endpoint, at);
     const result = await this.attempt.post(delivery, endpoint, at);
-    await this.runner.run((tx) =>
-      tx.manualAttempts.recordTestSend(
-        scope,
-        delivery,
-        newWebhookId(),
-        result,
-        actor,
-      ),
+    await publishAfterCommit(this.realtime, (updates) =>
+      this.runner.run(async (tx) => {
+        await tx.manualAttempts.recordTestSend(
+          scope,
+          delivery,
+          newWebhookId(),
+          result,
+          actor,
+        );
+        updates.raise(deliveryFinished(scope, delivery.id));
+      }),
     );
     return delivery.id;
   }

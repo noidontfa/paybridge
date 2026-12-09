@@ -17,6 +17,7 @@ import type { QueryResult } from '../../port/index.js';
 import { ProviderQueryRateLimiter } from '../provider-query-rate-limiter.js';
 import { applyProviderOutcome } from '../apply-provider-outcome.js';
 import { BestEffortCancel } from '../best-effort-cancel.js';
+import { raisePaymentChanged } from '../raise-payment-changed.js';
 import { recordAttemptTransition } from '../record-attempt-transition.js';
 import type { Repositories } from '../../domain/repositories/repositories.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
@@ -248,6 +249,7 @@ async function expirePayment(
     trigger: 'expiry',
     actor: 'system',
   });
+  raisePaymentChanged(repos, scope, payment.id);
   await repos.outbox.add(scope, {
     eventType: 'PaymentExpired',
     paymentId: payment.id,

@@ -19,10 +19,12 @@ export default async function Page({
     for (const each of [value ?? []].flat())
       url.searchParams.append(name, each);
   }
+  const { publicConfig, realtimeUrl } = deployment();
   return (
     <ReturnPage
       link={readReturnLink(url)}
-      apiUrl={deployment().publicConfig.apiUrl}
+      apiUrl={publicConfig.apiUrl}
+      realtimeUrl={realtimeUrl}
     />
   );
 }

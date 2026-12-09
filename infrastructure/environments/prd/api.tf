@@ -11,6 +11,8 @@ resource "kubernetes_secret_v1" "api_secret" {
     SWAGGER_ENABLED = var.api_swagger_enabled
     DATABASE_URL    = local.api_database_url
     REDIS_URL       = var.api_redis_url
+    # Read by the realtime app too (realtime.tf).
+    REALTIME_CHANNEL = var.realtime_channel
 
     # Required when NODE_ENV=production (the API refuses to start without them).
     AUTH_JWT_PRIVATE_KEY    = var.auth_jwt_private_key

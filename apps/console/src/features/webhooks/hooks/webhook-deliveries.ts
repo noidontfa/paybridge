@@ -10,6 +10,7 @@ import {
   type WebhookDeliveryListQuery,
 } from '@/features/webhooks/api/webhook-deliveries';
 import type { TableUrlConfig, TableUrlState } from '@/components/shared/data-table/url-state/table-url-state';
+import { LIVE_REFETCH_INTERVAL_MS } from '@/features/realtime/utils/polling';
 import { webhookEndpointKeys } from './webhook-endpoints';
 
 export const webhookDeliveryKeys = {
@@ -34,6 +35,7 @@ function useDeliveryPages(query: WebhookDeliveryListQuery, cursor?: string) {
     initialPageParam: cursor,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
+    refetchInterval: LIVE_REFETCH_INTERVAL_MS,
   });
   const rows = result.data?.pages.flatMap((page) => page.items) ?? EMPTY;
   return { ...result, rows };
@@ -53,6 +55,7 @@ export function useWebhookDelivery(id: string) {
   return useQuery({
     queryKey: webhookDeliveryKeys.detail(id),
     queryFn: ({ signal }) => getWebhookDelivery(id, signal),
+    refetchInterval: LIVE_REFETCH_INTERVAL_MS,
   });
 }
 

@@ -10,6 +10,8 @@ resource "kubernetes_secret_v1" "console_secret" {
     CONSOLE_API_MOCKS     = var.console_api_mocks
     CONSOLE_OPERATOR_ID   = var.console_operator_id
     CONSOLE_OPERATOR_NAME = var.console_operator_name
+    # The realtime app as BROWSERS reach it; empty, the Console only polls.
+    CONSOLE_REALTIME_URL = var.console_realtime_url
   }
 }
 

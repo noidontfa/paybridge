@@ -16,9 +16,11 @@ import type { ReturnLink } from './return-context';
 export function ReturnPage({
   link,
   apiUrl,
+  realtimeUrl,
 }: {
   link: ReturnLink | null;
   apiUrl: string;
+  realtimeUrl: string | null;
 }) {
   const [view, setView] = useState<ReturnView>({ kind: 'loading' });
   // The server's page may hand over an equal link as a new object; only a change restarts.
@@ -36,11 +38,12 @@ export function ReturnPage({
     void followPayment({
       link: current,
       apiUrl,
+      realtimeUrl,
       show: setView,
       signal: gone.signal,
     });
     return () => gone.abort();
-  }, [linkJson, apiUrl]);
+  }, [linkJson, apiUrl, realtimeUrl]);
 
   const language = link?.language ?? 'en';
   const t = strings(language);

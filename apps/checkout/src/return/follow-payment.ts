@@ -1,4 +1,10 @@
 import {
+  POLL_INTERVAL_MS,
+  watchPayment,
+  type PaymentWatch,
+  type RealtimeSettings,
+} from '../realtime/payment-watch';
+import {
   checkoutApi,
   CheckoutUnavailableError,
   failureReason,
@@ -20,7 +26,6 @@ import {
 // the host page they started from. Next.js compiles this file.
 
 const LOG_PREFIX = '[PayBridge]';
-const POLL_INTERVAL_MS = 2_000;
 /** How long the page keeps asking before it stops and says so. */
 const POLL_FOR_MS = 5 * 60_000;
 /** How long the outcome shows before the Customer is forwarded. */
@@ -45,7 +50,7 @@ export type ReturnView =
     }
   | { readonly kind: 'unavailable' };
 
-export interface FollowInput {
+export interface FollowInput extends RealtimeSettings {
   readonly link: ReturnLink;
   /** The API's origin as browsers reach it. */
   readonly apiUrl: string;
@@ -59,6 +64,8 @@ export async function followPayment({
   apiUrl,
   show,
   signal,
+  realtimeUrl,
+  startRealtime,
 }: FollowInput): Promise<void> {
   const api = checkoutApi({
     apiUrl,
@@ -68,6 +75,10 @@ export async function followPayment({
   const report = (view: ReturnView) => {
     if (!signal.aborted) show(view);
   };
+  // Started once there is something to wait for.
+  let watch: PaymentWatch | undefined;
+  const stopWatching = () => watch?.stop();
+  signal.addEventListener('abort', stopWatching);
   try {
     const [first, allowedOrigins] = await Promise.all([
       api.payment(link.paymentId),
@@ -103,7 +114,14 @@ export async function followPayment({
         return;
       }
       report({ kind: 'processing', gaveUp: false, back: null });
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      watch ??= watchPayment({
+        realtimeUrl,
+        startRealtime,
+        payment,
+        read: () => api.payment(link.paymentId),
+      });
+      // A long wait is cut short, so that the page gives up on time.
+      await watch.due(startedAt + POLL_FOR_MS + POLL_INTERVAL_MS - Date.now());
       if (signal.aborted) return;
       payment = await nextRead(api, payment);
     }
@@ -112,6 +130,8 @@ export async function followPayment({
     const reason = failureReason(error);
     console.warn(`${LOG_PREFIX} Could not read the Payment. Reason: ${reason}`);
     report({ kind: 'unavailable' });
+  } finally {
+    stopWatching();
   }
 }
 

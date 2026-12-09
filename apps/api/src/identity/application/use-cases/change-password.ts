@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import {
   InvalidCurrentPasswordError,
   OrganizationSuspendedError,
@@ -29,6 +31,7 @@ export class ChangePassword {
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(PasswordHasher) private readonly hasher: PasswordHasher,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(input: ChangePasswordInput): Promise<void> {
@@ -65,5 +68,7 @@ export class ChangePassword {
         await repos.refreshTokens.revokeAllOfUser(user.id, now);
       }
     });
+    // Their own sockets close too: the page reconnects with a fresh ticket.
+    this.realtime.publish([revokeUser(user.id)]);
   }
 }
