@@ -3,6 +3,9 @@ import {
   ALL_ORGANIZATIONS,
   scopeOfRow,
 } from '../../../payment-core/port/organization-scope.js';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { publishAfterCommit } from '../../../common/realtime/realtime-updates.js';
+import { deliveryFinished } from '../delivery-finished.js';
 import { refused, AttemptDelivery } from '../attempt-delivery.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
 import { retryDelayMs } from '../../domain/services/backoff.js';
@@ -48,6 +51,7 @@ export class DeliverWebhook {
     @Inject(WebhooksClock) private readonly clock: WebhooksClock,
     @Inject(DeliveryDispatcher) private readonly dispatcher: DeliveryDispatcher,
     @Inject(RetryJitter) private readonly jitter: RetryJitter,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(deliveryId: string): Promise<DeliverWebhookResult> {
@@ -84,14 +88,17 @@ export class DeliverWebhook {
         : retryDelayMs(attempt, this.jitter.next());
     const nextAttemptAt =
       delay === null ? null : new Date(attemptedAt.getTime() + delay);
-    await this.runner.run((tx) =>
-      tx.deliveries.recordAttempt(
-        scope,
-        delivery.id,
-        newWebhookId(),
-        result,
-        nextAttemptAt,
-      ),
+    await publishAfterCommit(this.realtime, (updates) =>
+      this.runner.run(async (tx) => {
+        await tx.deliveries.recordAttempt(
+          scope,
+          delivery.id,
+          newWebhookId(),
+          result,
+          nextAttemptAt,
+        );
+        updates.raise(deliveryFinished(scope, delivery.id));
+      }),
     );
     if (result.succeeded) return 'succeeded';
     if (!nextAttemptAt) return 'failed';

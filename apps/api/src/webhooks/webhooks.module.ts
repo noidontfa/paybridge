@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 import { resolveCredentialKeys, type Env } from '../config/env.schema.js';
 import { AesCredentialCipher } from '../payment-core/port/credential-cipher.js';
 import { AttemptDelivery } from './application/attempt-delivery.js';
@@ -64,6 +65,7 @@ import {
  */
 @Module({
   imports: [
+    RealtimeModule,
     BullModule.registerQueue(
       ...Object.values(WEBHOOK_QUEUES).map((name) => ({ name })),
     ),
