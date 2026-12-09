@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import {
   LastOrganizationAdminError,
   UserNotFoundError,
@@ -86,6 +87,6 @@ export class ManageUsers {
       return revoke;
     });
     // Only once the revocation has committed (ADR 0018).
-    if (revoked) this.realtime.publish([{ type: 'revocation', userId }]);
+    if (revoked) this.realtime.publish([revokeUser(userId)]);
   }
 }

@@ -150,6 +150,19 @@ describe('the browser client', () => {
     expect(fetched).toBe(2);
   });
 
+  it('says it reconnected when the first attempt fails before any socket and a later one succeeds', async () => {
+    let fetched = 0;
+    const page = openPage({
+      fetchTicket: async () => {
+        if (++fetched === 1) throw new Error('ticket endpoint down');
+        return signer.checkoutTicket({ paymentId: 'pay-5' });
+      },
+    });
+
+    await page.hears('connected', 'reconnected');
+    expect(fetched).toBe(2);
+  });
+
   it('gives up when its origin is refused', async () => {
     const page = openPage({ WebSocket: socketFrom('http://elsewhere.test') });
     await vi.waitFor(() => expect(page.tickets).toHaveLength(1));

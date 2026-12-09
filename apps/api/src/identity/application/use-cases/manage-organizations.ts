@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeOrganization } from '../../../common/realtime/revocations.js';
 import {
   EmailTakenError,
   InvitationPendingError,
@@ -108,7 +109,7 @@ export class SetOrganizationSuspension {
       }
     });
     if (suspended) {
-      this.realtime.publish([{ type: 'revocation', organizationId }]);
+      this.realtime.publish([revokeOrganization(organizationId)]);
     }
   }
 }

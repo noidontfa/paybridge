@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import { InvalidResetTokenError } from '../../domain/errors.js';
 import { assertStrongPassword } from '../../domain/entities/user.js';
 import { TransactionRunner } from '../../domain/repositories/transaction-runner.js';
@@ -41,6 +42,6 @@ export class CompletePasswordReset {
       await repos.refreshTokens.revokeAllOfUser(user.id, now);
       return user.id;
     });
-    this.realtime.publish([{ type: 'revocation', userId }]);
+    this.realtime.publish([revokeUser(userId)]);
   }
 }

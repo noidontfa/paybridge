@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
+import { revokeUser } from '../../../common/realtime/revocations.js';
 import {
   InvalidCurrentPasswordError,
   OrganizationSuspendedError,
@@ -68,6 +69,6 @@ export class ChangePassword {
       }
     });
     // Their own sockets close too: the page reconnects with a fresh ticket.
-    this.realtime.publish([{ type: 'revocation', userId: user.id }]);
+    this.realtime.publish([revokeUser(user.id)]);
   }
 }
