@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@paybridge/typescript-config/next.json",
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

@@ -7,6 +7,7 @@ import { canTransitionAttempt } from '../domain/rules/attempt-transitions.js';
 import type { AttemptStatus } from '../domain/statuses.js';
 import { scopeOfRow } from '../domain/value-objects/organization-scope.js';
 import type { Repositories } from '../domain/repositories/repositories.js';
+import { raisePaymentChanged } from './raise-payment-changed.js';
 
 /** What caused an attempt transition, written to the status-transition trail. */
 export interface TransitionCause {
@@ -25,7 +26,8 @@ export interface TransitionCause {
  * Moves an attempt to `to` and writes its status transition, with the
  * transaction-bound repositories of the caller (who holds the Payment lock).
  * Every use case and worker that changes an attempt's status goes through
- * this, so the state table and the audit trail are applied in one place.
+ * this, so the state table, the audit trail and *Payment changed* are applied
+ * in one place.
  *
  * - Moving to the status the attempt already has does nothing (spec:
  *   transitions are idempotent) and returns the attempt unchanged.
@@ -60,5 +62,6 @@ export async function recordAttemptTransition(
     actorName: cause.actorName ?? null,
     reason: cause.reason ?? null,
   });
+  raisePaymentChanged(repos, scope, attempt.paymentId);
   return updated;
 }

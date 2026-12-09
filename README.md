@@ -33,6 +33,7 @@ apps/
 packages/
   checkout-snippet/         the Embedded Checkout snippet contract (@paybridge/checkout-snippet)
   price-card/               the price cards, drawn by the checkout SDK and the Console's preview (@paybridge/price-card)
+  realtime/                 the Realtime Update contract: channel, rooms, kinds, ticket claims (@paybridge/realtime)
   typescript-config/        shared tsconfig presets
   ui/                       design system: theme and shared components (@paybridge/ui)
 docker-compose.yml          PostgreSQL 18 + Redis 7 for local development
