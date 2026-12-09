@@ -190,6 +190,34 @@ public keys. A page connects, sends `{ "type": "auth", "ticket": "…" }` as its
 | `API_JWKS_URL`     | _required_           | The API's `/.well-known/jwks.json`                       |
 | `ALLOWED_ORIGINS`  | _required_           | Origins of the Console and checkout app, comma-separated |
 
+### Deploying it
+
+Build `apps/realtime/Dockerfile` from the repository root and give the container the variables above. Run 2 or more
+instances behind a load balancer that passes WebSocket upgrades, keeps idle connections longer than the 30 s
+heartbeat and needs no sticky sessions: every instance hears every message and serves its own sockets. Send traffic
+only to instances whose `GET /health` answers 200, and do not restart them on a 503, which a Redis outage causes on
+all of them at once.
+
+`infrastructure/environments/{dev,prd}` does this (`realtime.tf`; replicas, channel and origins are in
+`variables.realtime.tf`). The API and the realtime app get the same Redis URL and `realtime_channel`.
+
+|                            | dev                                              | prd                                                               |
+| -------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
+| Browsers reach it at       | `ws://localhost:9996` (LoadBalancer)             | `wss://realtime.paybridge.dev` (Traefik ingress)                  |
+| `realtime_allowed_origins` | `http://localhost:8888`, `http://localhost:3200` | `https://console.paybridge.dev`, `https://checkout.paybridge.dev` |
+| `console_realtime_url`     | `ws://localhost:9996`                            | `wss://realtime.paybridge.dev`                                    |
+
+Pages find it through a setting read when their server starts, so one build runs anywhere. Empty or unset, they only
+poll.
+
+| App      | Variable                 | Local default (`.env.development`) |
+| -------- | ------------------------ | ---------------------------------- |
+| Console  | `CONSOLE_REALTIME_URL`   | `ws://localhost:9996`              |
+| Checkout | `PAYBRIDGE_REALTIME_URL` | `ws://localhost:9996`              |
+
+The Terraform does not deploy the checkout app. Wherever you run it, set `PAYBRIDGE_REALTIME_URL` there and put its
+origin in `realtime_allowed_origins`.
+
 ## Integrations
 
 - [Taking Stripe card payments](docs/integrations/stripe.md): merchant guide (Payment Element, webhook setup, smoke test).
