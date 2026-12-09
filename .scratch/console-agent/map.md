@@ -22,6 +22,8 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - [06: Evaluation harness spike](issues/06-eval-harness-spike.md): judge-free grading works once normalisers handle Vietnamese negation, unit words in amounts and list order; cross-Organization cases expect `dont-know`; gate on mean pass rate over 3 runs; real latency and variance move to 08's first Eval Run.
 - [07: Agent Versions and release gates](issues/07-versions-and-release-gates.md): an Assistant Version pins model, prompt, tools, context policy and code (`assistant-versions/av-N.yaml`); an Eval Run scores it on one Eval Dataset version, 3 runs per case; thresholds from 01 plus no drop below the Baseline beyond run spread, cost counted cold-cache; no release feature while there is no production.
 - [08: Thin end-to-end agent v0 against the dataset](issues/08-thin-agent-v0.md): v0 works end to end on OpenAI `gpt-6-luna`; 69.9% on dev, 0 safety failures, $0.0006 per question, p95 35 s; most failures are tools v0 lacks by design, and latency (effort `medium`) is the model's real problem.
+- [09: Approval to send Live data to the model provider](issues/09-live-data-approval.md): not needed while in development (no production, no real Live data); OpenAI retention, data residency and a named approver become a condition of the first production release.
+- [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md): v1 has 186 cases (112 dev / 74 held-out, 37% Vietnamese, 14% multi-turn), 79 of them written by a template generator from the fixture database; the per-family gate is on; av-1's 41-case dev score is no longer comparable.
 
 ## Tickets
 
@@ -33,8 +35,8 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - [06: Evaluation harness spike](issues/06-eval-harness-spike.md) (prototype, resolved)
 - [07: Agent Versions and release gates](issues/07-versions-and-release-gates.md) (grilling, resolved)
 - [08: Thin end-to-end agent v0 against the dataset](issues/08-thin-agent-v0.md) (task, resolved)
-- [09: Approval to send Live data to the model provider](issues/09-live-data-approval.md) (task)
-- [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md) (task)
+- [09: Approval to send Live data to the model provider](issues/09-live-data-approval.md) (task, resolved)
+- [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md) (task, resolved)
 - [11: av-2: latency and prompt fixes](issues/11-av2-latency-and-prompt.md) (task)
 
 ## Fog
@@ -47,7 +49,7 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - Cross-Organization questions for a Super Admin (needs items that carry Organization and Mode).
 - Embedding similarity as an extra reported metric (needs a second provider or a local model).
 - Scrubbing PII when production traces become Eval Cases.
-- Release, rollout (per Organization, Test before Live), rollback, shadow runs and pinning a conversation to an Assistant Version: once there is production (ruled in 07).
+- Release, rollout (per Organization, Test before Live), rollback, shadow runs and pinning a conversation to an Assistant Version: once there is production (ruled in 07). Before real Live data reaches OpenAI: zero data retention or Modified Abuse Monitoring, data residency, and a named approver for the fields that leave PayBridge (checklist in [09](issues/09-live-data-approval.md)).
 - Observability: tracing every step, cost and latency per question, PII in traces.
 - Feedback capture in the UI and the triage loop that turns it into Eval Cases.
 - Whether the Console agent and the external MCP server should share one tool layer (tool shape, redacted views, inputs derived from API query schemas instead of hand-copied enums; an `/internal` twin of setup-status).
