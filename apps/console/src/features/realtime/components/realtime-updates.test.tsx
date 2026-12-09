@@ -69,6 +69,24 @@ describe("the Console's realtime client", () => {
     expect(clients[1]!.stop).toHaveBeenCalled();
   });
 
+  it("follows a Super Admin from one Organization to the next, then to all of them, with a ticket each time", async () => {
+    const first = '0197a000-0000-7000-8000-000000000002';
+    const second = '0197a000-0000-7000-8000-000000000003';
+    const { clients, start } = fakeClients();
+    const view = render(element({ start, organization: viewedOrganization('SUPER_ADMIN', first) }));
+
+    view.rerender(element({ start, organization: viewedOrganization('SUPER_ADMIN', second) }));
+
+    expect(clients).toHaveLength(2);
+    expect(clients[0]!.stop).toHaveBeenCalled();
+    expect(await clients[1]!.options.fetchTicket()).toBe('ticket-1');
+
+    view.rerender(element({ start, organization: viewedOrganization('SUPER_ADMIN', 'all') }));
+
+    expect(clients).toHaveLength(2);
+    expect(clients[1]!.stop).toHaveBeenCalled();
+  });
+
   it.each([
     ['the realtime URL is empty', { url: '' }],
     ['no single Organization is on screen', { organization: null }],
