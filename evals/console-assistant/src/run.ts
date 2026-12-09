@@ -29,7 +29,7 @@ import { loadCases, loadManifest, type EvalCase } from './schema.js';
  * Eval Dataset version, every case several times. Writes the scorecard to
  * runs/<id>.{json,md} (committed) and transcripts to runs/transcripts/ (not).
  *
- *   pnpm eval -- --version av-1 [--split dev] [--runs 3] [--only lookup-01,list-02]
+ *   pnpm eval --version av-1 [--split dev] [--runs 3] [--only lookup-01,list-02]
  *                [--concurrency 4] [--stub] [--no-build]
  */
 
