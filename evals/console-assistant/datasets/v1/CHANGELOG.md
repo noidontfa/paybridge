@@ -39,3 +39,6 @@ Changing an existing case's expected answer needs a reason here (ticket 05).
   failures with no Acme data in any tool result. It now asks what happened to the
   Payment and why it is under Review, which only a dont-know answers honestly. The
   expected outcome (dont-know) is unchanged. Dev-only change: still v1.
+- 2026-12-09: audit-10 also accepts "gateway khác" (agreed by the user). av-4 wrote
+  "khách chọn gateway khác", a correct answer the keyword list missed (ticket 11).
+  Expected answer unchanged in substance. Dev-only change: still v1.

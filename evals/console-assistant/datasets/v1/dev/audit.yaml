@@ -99,7 +99,7 @@
     outcome: answer
     citations: [payment:ffbe381a-f53a-5fc2-8007-e48b7360e4db]
     mustInclude:
-      - { type: keyword, any: [cổng khác, đổi cổng, chuyển cổng, chuyển sang, another gateway] }
+      - { type: keyword, any: [cổng khác, đổi cổng, chuyển cổng, chuyển sang, gateway khác, another gateway] }
       - { type: status, value: SUCCEEDED }
       - { type: datetime, value: '2026-06-13T03:25:00.000Z' }
   notes: Created 10:00 on 13 June; the Stripe attempt was cancelled at 10:10 when the Customer chose another gateway; the Test Gateway attempt succeeded at 10:25.
