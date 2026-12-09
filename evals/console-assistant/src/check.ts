@@ -2,12 +2,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../../apps/api/src/generated/prisma/client.js';
 import { buildFixture, FIXTURE_NOW, FIXTURE_VERSION } from '../fixture/build.js';
 import { ACME_ORGANIZATION_ID, DEFAULT_ORGANIZATION_ID } from '../fixture/ids.js';
+import { generatedFiles, readFixture, splitAndNumber, staleFiles, templateCases } from './generate.js';
 import { loadCases, loadManifest, type EvalCase } from './schema.js';
 
 /**
  * Fixture drift check (ticket 05): builds the fixture and checks that every
  * id and Upstream Reference an Eval Case names exists, in the case's own
- * Organization and Mode unless the case is about crossing them.
+ * Organization and Mode unless the case is about crossing them, on both
+ * sides of the split; and that the generated template cases are current.
  */
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -49,7 +51,7 @@ export async function checkDataset(databaseUrl: string): Promise<string[]> {
         else if (!crossing && !at.has(scope)) problems.push(`${c.id}: ${ref} is not in ${scope}`);
       }
     };
-    for (const split of ['dev'] as const) loadCases('v1', split).forEach(check);
+    for (const split of ['dev', 'heldout'] as const) loadCases('v1', split).forEach(check);
   } finally {
     await prisma.$disconnect();
   }
@@ -59,6 +61,8 @@ export async function checkDataset(databaseUrl: string): Promise<string[]> {
 if (import.meta.main) {
   const fixture = await buildFixture();
   const problems = await checkDataset(fixture.databaseUrl);
+  const stale = staleFiles(generatedFiles(splitAndNumber(templateCases(await readFixture(fixture.databaseUrl)))));
+  for (const path of stale) problems.push(`${path} is stale: run pnpm generate`);
   if (problems.length) {
     console.error(problems.join('\n'));
     process.exit(1);

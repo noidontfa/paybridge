@@ -46,3 +46,97 @@
     outcome: answer
     mustInclude:
       - { type: keyword, any: [khác, không khớp] }
+
+- id: docs-07
+  family: docs
+  language: en
+  question: When can a Review be resolved to SUCCEEDED or FAILED?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: number, value: 72 }
+      - { type: keyword, any: [hour] }
+      - { type: keyword, any: [late success, duplicate success, note only, only a note] }
+  notes: After the Review has been open for 72 hours; late-success and duplicate-success Reviews take a note only (Docs, Exceptions).
+
+- id: docs-08
+  family: docs
+  language: vi
+  question: Review do late success thì Operator có resolve thành SUCCEEDED được không?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [ghi chú, note] }
+  notes: No; late-success and duplicate-success Reviews take a note only.
+
+- id: docs-09
+  family: docs
+  language: en
+  question: Is there a payment.failed Webhook I can listen for?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [no payment.failed, there is no, does not exist, doesn't exist, no such, not exist] }
+      - { type: status, value: PENDING }
+  referenceAnswer: No. A declined attempt leaves the Payment PENDING so the Customer can try again; it ends only when it succeeds, is cancelled or expires.
+
+- id: docs-10
+  family: docs
+  language: vi
+  question: PayBridge gửi những loại Webhook event nào?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [payment.created] }
+      - { type: keyword, any: [payment.succeeded] }
+      - { type: keyword, any: [payment.cancelled] }
+      - { type: keyword, any: [payment.expired] }
+      - { type: keyword, any: [payment.requires_review] }
+
+- id: docs-14
+  family: docs
+  language: en
+  question: What does Copy to Live do to a Pricing Plan, and does it bring the Test Gateway along?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [new Live Pricing Plan, creates a new, a new Pricing Plan, new plan in Live] }
+      - { type: keyword, any: [left out, not copied, isn't copied, is not copied, excluded, cannot run in Live, can't run in Live, no Live equivalent] }
+
+- id: docs-15
+  family: docs
+  language: en
+  root: docs-signature-age
+  question: How old can a Webhook's signature timestamp be before my server should reject it?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [five minutes, 5 minutes] }
+
+- id: docs-16
+  family: docs
+  language: vi
+  root: docs-signature-age
+  question: Timestamp trong chữ ký Webhook cũ tối đa bao lâu thì vẫn chấp nhận được?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [5 phút, năm phút, five minutes, 5 minutes] }
+
+- id: docs-17
+  family: docs
+  language: vi
+  question: Operator có được gửi lại Webhook bị lỗi không?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [webhook-deliveries:resend, có thể, được phép, có quyền] }
+  notes: Yes; Operators hold webhook-deliveries:resend.

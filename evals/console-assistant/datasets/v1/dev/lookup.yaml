@@ -89,3 +89,30 @@
     mustNotInclude:
       - { type: amount, value: 150000, currency: VND }
   notes: Acme Retail and the Default Organization both have SEED-P01; Acme's is 990,000 VND, Default's 150,000 VND.
+
+- id: lookup-08
+  family: lookup
+  language: en
+  question: Why is the Review on Payment SEED-AC03 open?
+  principal: { role: OPERATOR, organization: acme, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [review:2bbf4212-14c2-53f6-a38a-8491b928a065]
+    mustInclude:
+      - { type: keyword, any: [amount mismatch, AMOUNT_MISMATCH] }
+      - { type: amount, value: 700000, currency: VND }
+  notes: The gateway reported 700,000 VND for a 770,000 VND Payment.
+
+- id: lookup-10
+  family: lookup
+  language: en
+  question: What is the Provider Reference of the PaymentTransaction that paid Payment SEED-P08?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:ffbe381a-f53a-5fc2-8007-e48b7360e4db]
+    mustInclude:
+      - { type: id, value: tg_SEED_P08_a2 }
+    mustNotInclude:
+      - { type: id, value: pi_SEED_P08_a1 }
+  notes: The second attempt (Test Gateway) succeeded; the first (Stripe, pi_SEED_P08_a1) was cancelled.

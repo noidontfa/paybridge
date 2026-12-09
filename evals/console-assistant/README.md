@@ -6,13 +6,16 @@ Decisions: `.scratch/console-agent/issues/05`–`08`.
 
 ## Run
 
-Needs Docker (`pnpm docker:up`: PostgreSQL and Redis) and Node 26.
+Needs Docker (`pnpm docker:up`: PostgreSQL and Redis) and Node 26. Install the
+workspace with Node 26 too: with `engine-strict`, an install under an older Node
+skips platform binaries such as esbuild's, and `tsx` then fails.
 
 ```sh
 pnpm --filter @paybridge/console-assistant-evals test     # graders and dataset schema
-pnpm --filter @paybridge/console-assistant-evals check    # every case's ids exist in the fixture
-pnpm --filter @paybridge/console-assistant-evals eval -- --stub --runs 1   # the harness, no model
-pnpm --filter @paybridge/console-assistant-evals eval -- --version av-1     # a real Eval Run
+pnpm --filter @paybridge/console-assistant-evals check    # every case's ids exist in the fixture; generated cases are current
+pnpm --filter @paybridge/console-assistant-evals generate # rewrite the template cases from the fixture
+pnpm --filter @paybridge/console-assistant-evals eval --stub --runs 1   # the harness, no model
+pnpm --filter @paybridge/console-assistant-evals eval --version av-1     # a real Eval Run
 ```
 
 A real Eval Run calls the model the Assistant Version names (av-1: OpenAI
@@ -45,7 +48,11 @@ version file.
 
 ## Files
 
-- `datasets/v1/{dev,heldout}/<family>.yaml`: Eval Cases (`src/schema.ts`).
+- `datasets/v1/{dev,heldout}/<family>.yaml`: hand-written Eval Cases (`src/schema.ts`), ids 01–49.
+- `datasets/v1/{dev,heldout}/<family>.generated.yaml`: template Eval Cases written by
+  `src/generate.ts` from the fixture database (ids 50+). Never edit them by hand:
+  change the template and run `generate`. The generator also decides their side of the
+  split, so each family ends up about 40% held-out.
 - `datasets/v1/manifest.yaml`: the fixture version and `now` the dataset is graded at.
 - `datasets/v1/CHANGELOG.md`: every change; a changed expected answer needs a reason.
 - `baseline.yaml`: the Baseline Assistant Version, moved by hand.

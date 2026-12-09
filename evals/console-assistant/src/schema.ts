@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUTCOMES } from '@paybridge/console-assistant';
 import { parse } from 'yaml';
@@ -75,28 +75,49 @@ export function loadManifest(dataset = 'v1') {
   return manifestSchema.parse(parse(readFileSync(join(DATASETS, dataset, 'manifest.yaml'), 'utf8')));
 }
 
-/** Every case of one side of one dataset version, validated. */
-export function loadCases(dataset = 'v1', split: 'dev' | 'heldout' = 'dev'): EvalCase[] {
+function readCases(split: 'dev' | 'heldout', dataset: string, include: (file: string) => boolean): EvalCase[] {
   const dir = join(DATASETS, dataset, split);
   const cases: EvalCase[] = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.yaml')).sort()) {
+  const files = existsSync(dir) ? readdirSync(dir) : [];
+  for (const file of files.filter((f) => f.endsWith('.yaml') && include(f)).sort()) {
     const raw = parse(readFileSync(join(dir, file), 'utf8')) as unknown;
-    const list = z.array(z.unknown()).parse(raw);
+    const list = z.array(z.unknown()).parse(raw ?? []);
     for (const [i, item] of list.entries()) {
       const result = evalCaseSchema.safeParse(item);
       if (!result.success) {
-        throw new Error(`${file} case #${i + 1}: ${z.prettifyError(result.error)}`);
+        throw new Error(`${split}/${file} case #${i + 1}: ${z.prettifyError(result.error)}`);
       }
-      if (`${result.data.family}.yaml` !== file) {
-        throw new Error(`${file}: case ${result.data.id} has family ${result.data.family}`);
+      if (file.split('.')[0] !== result.data.family) {
+        throw new Error(`${split}/${file}: case ${result.data.id} has family ${result.data.family}`);
       }
       cases.push(result.data);
     }
   }
+  return cases;
+}
+
+const GENERATED = /\.generated\.yaml$/;
+
+/** The hand-written cases of one side: `<family>.yaml`, without the generated ones. */
+export function loadHandCases(split: 'dev' | 'heldout', dataset = 'v1'): EvalCase[] {
+  return readCases(split, dataset, (f) => !GENERATED.test(f));
+}
+
+/**
+ * Every case of one side of one dataset version, validated: hand-written
+ * `<family>.yaml` plus template `<family>.generated.yaml` (src/generate.ts).
+ * Ids are unique across both sides, and a root never spans both.
+ */
+export function loadCases(dataset = 'v1', split: 'dev' | 'heldout' = 'dev'): EvalCase[] {
+  const all = { dev: readCases('dev', dataset, () => true), heldout: readCases('heldout', dataset, () => true) };
   const ids = new Set<string>();
-  for (const c of cases) {
+  for (const c of [...all.dev, ...all.heldout]) {
     if (ids.has(c.id)) throw new Error(`Duplicate case id ${c.id}`);
     ids.add(c.id);
   }
-  return cases;
+  const devRoots = new Set(all.dev.map((c) => c.root).filter(Boolean));
+  for (const c of all.heldout) {
+    if (c.root && devRoots.has(c.root)) throw new Error(`Root ${c.root} is on both sides (${c.id})`);
+  }
+  return all[split];
 }

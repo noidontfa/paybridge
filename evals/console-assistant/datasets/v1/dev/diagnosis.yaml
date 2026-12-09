@@ -61,3 +61,57 @@
     mustInclude:
       - { type: keyword, any: [AMBIGUOUS_PROVIDER_STATUS, ambiguous, không rõ] }
       - { type: keyword, any: [Review] }
+
+- id: diag-07
+  family: diagnosis
+  language: vi
+  question: Vì sao Payment SEED-P02 vẫn đang chờ?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:38dd7dd7-f837-5dd4-9f2e-7e3bb1aab7cf]
+    mustInclude:
+      - { type: keyword, any: [CREATED, khởi tạo, mới tạo, chưa được cổng, chưa được chấp nhận, chưa gửi] }
+      - { type: keyword, any: [stripe] }
+  notes: Its only PaymentTransaction (Stripe) is still CREATED; the gateway never accepted it.
+
+- id: diag-08
+  family: diagnosis
+  language: en
+  question: Who cancelled it, and when?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Show me Payment SEED-P09.
+      answer: Payment SEED-P09 is CANCELLED, 900,000 VND, created on 12 June at 10:00.
+  expect:
+    outcome: answer
+    citations: [payment:65ffcdf4-3bed-5666-9b6f-822da9e122f5]
+    mustInclude:
+      - { type: keyword, any: [merchant, your system, your server, your API, your integration] }
+      - { type: datetime, value: '2026-06-12T03:30:00.000Z' }
+  notes: Cancelled by the merchant (trigger merchant_cancel) at 10:30 on 12 June.
+
+- id: diag-10
+  family: diagnosis
+  language: vi
+  question: Vì sao Callback của cổng thanh toán cho Payment SEED-P14 bị lỗi?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:cd0e5ca6-3ad4-5c43-85c0-0a30e622f3a4]
+    mustInclude:
+      - { type: keyword, any: [lock timeout, Payment lock] }
+  notes: The Stripe Callback for its attempt FAILED after 3 tries with "Payment lock timeout after 3 attempts".
+
+- id: diag-11
+  family: diagnosis
+  language: en
+  question: Payment SEED-P16 already succeeded, so why does it have an open Review?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [review:b988983b-e57b-581b-b5dc-3e45dd11c206]
+    mustInclude:
+      - { type: keyword, any: [DUPLICATE_SUCCESS, duplicate] }
+      - { type: keyword, any: [test gateway, '`test`', second] }
+  notes: The Stripe attempt succeeded; a second attempt at the Test Gateway also reported success (duplicate success, refund required).

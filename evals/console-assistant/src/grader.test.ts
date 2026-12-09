@@ -111,6 +111,12 @@ describe('scorecard', () => {
     expect(card.overall).toBeCloseTo(2 / 3);
     expect(card.passAllRuns).toBe(0);
     expect(card.flaky).toEqual(['test-01']);
+    expect(card.gates.find((g) => g.label.startsWith('Every family'))!.ok).toBe(false);
+  });
+
+  it('skips the per-family gate when it is not active', () => {
+    const c = makeCase({ expect: { outcome: 'answer' } });
+    const card = scorecard([c], () => [run()], { ...V1_GATES, familyGateActive: false });
     expect(card.gates.find((g) => g.label.startsWith('Every family'))!.ok).toBeNull();
   });
 });

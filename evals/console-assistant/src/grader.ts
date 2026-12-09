@@ -316,11 +316,11 @@ export interface Gates {
   readonly family: number;
   readonly p95Ms: number;
   readonly costUsd: number;
-  /** Per-family gate applies only with the full dataset (ticket 06). */
+  /** Per-family gate applies only with the full dataset (ticket 06); on since v1 was filled (ticket 10). */
   readonly familyGateActive: boolean;
 }
 
-export const V1_GATES: Gates = { overall: 0.85, family: 0.7, p95Ms: 20_000, costUsd: 0.05, familyGateActive: false };
+export const V1_GATES: Gates = { overall: 0.85, family: 0.7, p95Ms: 20_000, costUsd: 0.05, familyGateActive: true };
 
 export interface CaseScore {
   readonly id: string;

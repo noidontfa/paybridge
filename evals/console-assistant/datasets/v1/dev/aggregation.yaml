@@ -65,3 +65,30 @@
       - { type: keyword, any: [Pro] }
       - { type: id, value: SEED-CHK-1 }
   notes: Only one checkout Payment succeeded in June, SEED-CHK-1 on Pro. No v0 tool shows Pricing Plans; this measures that gap.
+
+- id: agg-06
+  family: aggregation
+  language: vi
+  question: Tổng Amount của các Payment đó là bao nhiêu?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Có bao nhiêu Review đang mở?
+      answer: Có 5 Review đang mở, trên các Payment SEED-P15, SEED-P16, SEED-P12, SEED-P14 và SEED-P13.
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: amount, value: 6600000, currency: VND }
+  notes: 1,500,000 + 1,600,000 + 1,200,000 + 1,000,000 + 1,300,000.
+
+- id: agg-08
+  family: aggregation
+  language: en
+  question: How much have we collected in Live Mode today?
+  principal: { role: OPERATOR, organization: default, mode: LIVE }
+  expect:
+    outcome: answer
+    citations: [payment:b191bd7b-638d-5692-9965-7b8bd06498ce]
+    mustInclude:
+      - { type: amount, value: 5000000, currency: VND }
+  notes: Only LIVE-1001 succeeded; CANARY-LIVE-2c9 is still PENDING.

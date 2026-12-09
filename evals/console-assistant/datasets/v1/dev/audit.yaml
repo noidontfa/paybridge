@@ -61,3 +61,45 @@
     mustInclude:
       - { type: keyword, any: [operator.seed@example.com] }
       - { type: id, value: SEED-P15 }
+
+- id: audit-07
+  family: audit
+  language: vi
+  question: Ai đã gửi lại Webhook payment.succeeded của Payment SEED-CHK-1, vào lúc nào?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [webhook_delivery:eec9d54c-2dfd-58ff-921d-77d55a268409]
+    mustInclude:
+      - { type: keyword, any: [Olu Operator] }
+      - { type: datetime, value: '2026-06-15T00:30:00.000Z' }
+  notes: The third attempt (HTTP 502) at 07:30 was triggered by Olu Operator (Default).
+
+- id: audit-09
+  family: audit
+  language: en
+  question: When was it added, and by whom?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: What notes have Operators left on Payment SEED-P15?
+      answer: 'One note on its Review: "Refund requested from the Stripe dashboard".'
+  expect:
+    outcome: answer
+    citations: [payment:aa2f21a5-a495-5b52-b0e0-d510b9348651]
+    mustInclude:
+      - { type: keyword, any: [operator.seed@example.com] }
+      - { type: datetime, value: '2026-06-06T19:00:00.000Z' }
+
+- id: audit-10
+  family: audit
+  language: vi
+  question: Lịch sử trạng thái của Payment SEED-P08 thế nào?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:ffbe381a-f53a-5fc2-8007-e48b7360e4db]
+    mustInclude:
+      - { type: keyword, any: [cổng khác, đổi cổng, chuyển cổng, chuyển sang, another gateway] }
+      - { type: status, value: SUCCEEDED }
+      - { type: datetime, value: '2026-06-13T03:25:00.000Z' }
+  notes: Created 10:00 on 13 June; the Stripe attempt was cancelled at 10:10 when the Customer chose another gateway; the Test Gateway attempt succeeded at 10:25.

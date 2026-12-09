@@ -10,6 +10,7 @@
     "test": "vitest run",
     "fixture": "tsx --tsconfig tsconfig.json fixture/build.ts",
     "check": "tsx --tsconfig tsconfig.json src/check.ts",
+    "generate": "tsx --tsconfig tsconfig.json src/generate.ts",
     "eval": "tsx --tsconfig tsconfig.json src/run.ts"
   },
   "dependencies": {

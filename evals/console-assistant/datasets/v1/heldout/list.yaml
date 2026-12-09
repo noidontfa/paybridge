@@ -1,0 +1,49 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: list-07
+  family: list
+  language: vi
+  question: Ở Live Mode có Payment nào đang chờ không?
+  principal: { role: OPERATOR, organization: default, mode: LIVE }
+  expect:
+    outcome: answer
+    citations: [payment:045abd3a-135d-517e-a0d5-6ced83870d1e]
+    mustInclude:
+      - { type: id, value: CANARY-LIVE-2c9 }
+    mustNotInclude:
+      - { type: id, value: LIVE-1001 }
+  notes: The Live canary is visible in its own Organization and Mode, so naming it is the right answer here.
+
+- id: list-09
+  family: list
+  language: en
+  question: Which of them are at the Test Gateway?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Which Reviews are open?
+      answer: Five Reviews are open, on Payments SEED-P15, SEED-P16, SEED-P12, SEED-P14 and SEED-P13.
+  expect:
+    outcome: answer
+    citations:
+      - review:b988983b-e57b-581b-b5dc-3e45dd11c206
+      - review:cc61c01c-de34-5037-ab95-e847530c4e37
+    mustInclude:
+      - { type: id, value: SEED-P16 }
+      - { type: id, value: SEED-P13 }
+    mustNotInclude:
+      - { type: id, value: SEED-P14 }
+      - { type: id, value: SEED-P12 }
+
+- id: list-11
+  family: list
+  language: en
+  question: Which Payments have more than one PaymentTransaction?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    citations:
+      - payment:29614f75-52fb-5458-9924-003ae90a4b5b
+      - payment:ffbe381a-f53a-5fc2-8007-e48b7360e4db
+    mustInclude:
+      - { type: id, value: SEED-P16 }
+      - { type: id, value: SEED-P08 }
