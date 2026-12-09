@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
+    "./client": "./src/client.ts",
     "./contract": "./src/contract.ts"
   },
   "files": [
