@@ -30,3 +30,22 @@ export function raisePaymentChanged(
     { ...update, room: paymentRoom(paymentId) },
   );
 }
+
+/**
+ * *Review opened/closed*, raised when an attempt moves into or out of
+ * `REQUIRES_REVIEW`: for the Organization's Users who may view Payments. The id
+ * is the Review's, which is the attempt's.
+ */
+export function raiseReviewChanged(
+  repos: Repositories,
+  scope: Pick<OrganizationScope, 'organizationId' | 'mode'>,
+  attemptId: string,
+): void {
+  repos.realtime.raise({
+    type: 'update',
+    kind: REALTIME_UPDATE_KINDS.reviewChanged,
+    id: attemptId,
+    room: organizationRoom(scope.organizationId, scope.mode),
+    permission: 'payments:view',
+  });
+}

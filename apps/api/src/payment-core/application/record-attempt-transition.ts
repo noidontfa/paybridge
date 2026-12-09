@@ -7,7 +7,10 @@ import { canTransitionAttempt } from '../domain/rules/attempt-transitions.js';
 import type { AttemptStatus } from '../domain/statuses.js';
 import { scopeOfRow } from '../domain/value-objects/organization-scope.js';
 import type { Repositories } from '../domain/repositories/repositories.js';
-import { raisePaymentChanged } from './raise-payment-changed.js';
+import {
+  raisePaymentChanged,
+  raiseReviewChanged,
+} from './raise-payment-changed.js';
 
 /** What caused an attempt transition, written to the status-transition trail. */
 export interface TransitionCause {
@@ -63,5 +66,9 @@ export async function recordAttemptTransition(
     reason: cause.reason ?? null,
   });
   raisePaymentChanged(repos, scope, attempt.paymentId);
+  // A Review opens when an attempt enters review and closes when it leaves it.
+  if (to === 'REQUIRES_REVIEW' || attempt.status === 'REQUIRES_REVIEW') {
+    raiseReviewChanged(repos, scope, attempt.id);
+  }
   return updated;
 }

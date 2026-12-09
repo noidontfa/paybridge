@@ -93,7 +93,12 @@ export class RealtimeGateway implements OnGatewayConnection {
       }
       // Gone while the ticket was checked: there is nothing to join.
       if (socket.readyState !== WebSocket.OPEN) return;
-      this.rooms.join(roomOf(verdict.claims), socket);
+      const { claims } = verdict;
+      this.rooms.join(
+        roomOf(claims),
+        socket,
+        'permissions' in claims ? claims.permissions : [],
+      );
       send(socket, { type: 'ready' });
     } catch (error) {
       this.logger.error(`Ticket could not be checked: ${String(error)}`);

@@ -79,7 +79,8 @@ export function update(room: string, id: string): RealtimeUpdateMessage {
     room,
     kind: 'payment.changed',
     id,
-    permission: 'payments:view',
+    // As the API publishes them: a Payment room has no Permission to hold.
+    permission: room.startsWith('payment:') ? undefined : 'payments:view',
   };
 }
 

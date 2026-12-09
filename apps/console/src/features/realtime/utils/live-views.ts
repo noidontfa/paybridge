@@ -7,9 +7,14 @@
 import type { RealtimeUpdate, RealtimeUpdateKind } from '@paybridge/realtime/client';
 import type { QueryKey } from '@tanstack/react-query';
 import { paymentKeys } from '@/features/payments/hooks/payments';
+import { reviewKeys } from '@/features/reviews/hooks/reviews';
 
 const LIVE_VIEWS: Partial<Record<RealtimeUpdateKind, (id: string) => QueryKey[]>> = {
   'payment.changed': (id) => [paymentKeys.lists(), paymentKeys.detail(id)],
+  // The update's id is the attempt's, and Review detail reads its Payment, which
+  // is keyed by another id: read every Payment again (the sidebar badge is in
+  // `reviewKeys`).
+  'review.changed': () => [reviewKeys.all, paymentKeys.all],
 };
 
 export function queryKeysFor({ kind, id }: RealtimeUpdate): QueryKey[] {
