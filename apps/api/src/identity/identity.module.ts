@@ -72,6 +72,7 @@ import { ConsoleLogEmailSender } from './infrastructure/email/console-log-email-
 import { PrismaTransactionRunner } from './infrastructure/prisma/transaction-runner.js';
 import { TransactionRunner } from './domain/repositories/transaction-runner.js';
 import { AccessTokenService } from './domain/services/access-token.service.js';
+import { ConnectionTicketSigner } from './domain/services/connection-ticket-signer.js';
 import { IdentityClock, SystemIdentityClock } from './domain/services/clock.js';
 import { EmailSender } from './domain/services/email-sender.js';
 import { OrganizationRepository } from './domain/repositories/organization.repository.js';
@@ -115,6 +116,8 @@ import { UserRepository } from './domain/repositories/user.repository.js';
             .filter(Boolean),
         ),
     },
+    // The same instance, so tickets are signed with the key the JWKS publishes.
+    { provide: ConnectionTicketSigner, useExisting: AccessTokenService },
     { provide: TransactionRunner, useClass: PrismaTransactionRunner },
     {
       provide: OrganizationRepository,
@@ -174,6 +177,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     ManageSuperAdmins,
   ],
   exports: [
+    ConnectionTicketSigner,
     EmailSender,
     GetActivePublishableKey,
     GetOrganization,
