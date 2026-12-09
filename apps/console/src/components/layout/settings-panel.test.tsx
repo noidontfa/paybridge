@@ -4,7 +4,7 @@ import { ThemeProvider } from 'next-themes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from './settings-panel';
 
-const environment = { apiBaseUrl: 'http://api.internal:3000', mockMode: true, version: '1.2.3' };
+const environment = { apiBaseUrl: 'http://api.internal:3000', mockMode: true, version: '1.2.3', realtimeUrl: '' };
 
 function renderPanel() {
   return render(

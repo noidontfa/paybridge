@@ -25,6 +25,7 @@ import {
   SetPublishableKeyOrigins,
 } from './application/use-cases/publishable-keys.js';
 import { PublishableKeysController } from './infrastructure/http/publishable-keys.controller.js';
+import { RealtimeTicketsController } from './infrastructure/http/realtime-tickets.controller.js';
 import { AgentPublishableKeysController } from './infrastructure/http/agent-publishable-keys.controller.js';
 import { CheckoutCorsMiddleware } from './infrastructure/http/checkout-cors.middleware.js';
 import { PublishableKeyRules } from './domain/services/publishable-key-rules.js';
@@ -96,6 +97,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
     AgentPublishableKeysController,
     UsersController,
     SuperAdminsController,
+    RealtimeTicketsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: PrincipalGuard },
