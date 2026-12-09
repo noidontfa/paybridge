@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
 import {
   LastSuperAdminError,
   UserNotFoundError,
@@ -18,15 +19,16 @@ export class ManageSuperAdmins {
   constructor(
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   list(): Promise<User[]> {
     return this.runner.repositories.users.listSuperAdmins();
   }
 
-  deactivate(userId: string): Promise<void> {
+  async deactivate(userId: string): Promise<void> {
     const now = this.clock.now();
-    return this.runner.run(async (repos) => {
+    await this.runner.run(async (repos) => {
       await repos.users.lockSuperAdmins();
       const user = await repos.users.findById(userId);
       if (user?.role !== 'SUPER_ADMIN') throw new UserNotFoundError();
@@ -39,6 +41,7 @@ export class ManageSuperAdmins {
       await repos.users.update(userId, { active: false });
       await repos.refreshTokens.revokeAllOfUser(userId, now);
     });
+    this.realtime.publish([{ type: 'revocation', userId }]);
   }
 
   reactivate(userId: string): Promise<void> {

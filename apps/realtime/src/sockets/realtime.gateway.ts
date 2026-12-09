@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { REALTIME_CONFIG, type RealtimeConfig } from '../config.js';
 import { REFUSALS, type Refusal } from '../tickets/refusal.js';
 import { TicketVerifier } from '../tickets/ticket-verifier.js';
+import { OpenSockets } from './open-sockets.js';
 import { Rooms, send } from './rooms.js';
 
 const DEFAULT_AUTH_TIMEOUT_MS = 5_000;
@@ -48,6 +49,7 @@ export class RealtimeGateway implements OnGatewayConnection {
     @Inject(REALTIME_CONFIG) private readonly config: RealtimeConfig,
     @Inject(TicketVerifier) private readonly tickets: TicketVerifier,
     @Inject(Rooms) private readonly rooms: Rooms,
+    @Inject(OpenSockets) private readonly openSockets: OpenSockets,
   ) {}
 
   handleConnection(socket: WebSocket, request: IncomingMessage): void {
@@ -62,6 +64,7 @@ export class RealtimeGateway implements OnGatewayConnection {
       return;
     }
 
+    this.openSockets.watch(socket);
     const deadline = setTimeout(
       () => this.refuse(socket, 'authTimeout', origin),
       this.config.authTimeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS,
@@ -99,6 +102,7 @@ export class RealtimeGateway implements OnGatewayConnection {
         socket,
         'permissions' in claims ? claims.permissions : [],
       );
+      this.openSockets.accept(socket, claims);
       send(socket, { type: 'ready' });
     } catch (error) {
       this.logger.error(`Ticket could not be checked: ${String(error)}`);

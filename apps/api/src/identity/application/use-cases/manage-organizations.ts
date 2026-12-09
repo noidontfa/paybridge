@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { RealtimePublisher } from '../../../common/realtime/realtime-publisher.js';
 import {
   EmailTakenError,
   InvitationPendingError,
@@ -78,6 +79,7 @@ export class SetOrganizationSuspension {
   constructor(
     @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(IdentityClock) private readonly clock: IdentityClock,
+    @Inject(RealtimePublisher) private readonly realtime: RealtimePublisher,
   ) {}
 
   suspend(organizationId: string): Promise<void> {
@@ -88,9 +90,12 @@ export class SetOrganizationSuspension {
     return this.change(organizationId, false);
   }
 
-  private change(organizationId: string, suspended: boolean): Promise<void> {
+  private async change(
+    organizationId: string,
+    suspended: boolean,
+  ): Promise<void> {
     const now = this.clock.now();
-    return this.runner.run(async (repos) => {
+    await this.runner.run(async (repos) => {
       if (!(await repos.organizations.findById(organizationId))) {
         throw new OrganizationNotFoundError(organizationId);
       }
@@ -102,5 +107,8 @@ export class SetOrganizationSuspension {
         await repos.refreshTokens.revokeAllOfOrganization(organizationId, now);
       }
     });
+    if (suspended) {
+      this.realtime.publish([{ type: 'revocation', organizationId }]);
+    }
   }
 }

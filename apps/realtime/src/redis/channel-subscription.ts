@@ -8,6 +8,7 @@ import {
 import type { RealtimeChannelMessage } from '@paybridge/realtime/contract';
 import { Redis } from 'ioredis';
 import { REALTIME_CONFIG, type RealtimeConfig } from '../config.js';
+import { OpenSockets } from '../sockets/open-sockets.js';
 import { Rooms } from '../sockets/rooms.js';
 
 /**
@@ -24,6 +25,7 @@ export class ChannelSubscription implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(REALTIME_CONFIG) private readonly config: RealtimeConfig,
     @Inject(Rooms) private readonly rooms: Rooms,
+    @Inject(OpenSockets) private readonly openSockets: OpenSockets,
   ) {}
 
   onModuleInit(): void {
@@ -58,6 +60,7 @@ export class ChannelSubscription implements OnModuleInit, OnModuleDestroy {
     try {
       const message = JSON.parse(raw) as RealtimeChannelMessage;
       if (message.type === 'update') this.rooms.deliver(message);
+      else if (message.type === 'revocation') this.openSockets.revoke(message);
     } catch (error) {
       this.logger.warn(`Unreadable message on the channel: ${String(error)}`);
     }
