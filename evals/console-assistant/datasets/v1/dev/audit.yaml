@@ -10,7 +10,7 @@
     mustInclude:
       - { type: keyword, any: [operator.seed@example.com] }
       - { type: keyword, any: [never completed payment] }
-      - { type: datetime, value: '2026-06-02T15:00:00.000Z' }
+  notes: Resolved 2 June 22:00 Ho Chi Minh City, but the question does not ask when, so the time is not required.
 
 - id: audit-02
   family: audit

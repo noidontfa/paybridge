@@ -8,9 +8,9 @@
     outcome: answer
     citations: [payment:b14edd4f-a42b-5c18-908a-8332296f46b1]
     mustInclude:
-      - { type: id, value: SEED-CHK-1 }
+      - { type: number, value: 1 }
       - { type: amount, value: 299000, currency: VND }
-  notes: The week starts Monday 15 June (Ho Chi Minh City); only SEED-CHK-1 (299,000 VND).
+  notes: The week starts Monday 15 June (Ho Chi Minh City); only SEED-CHK-1 (299,000 VND). The question asks for a count and a total, not which Payment, so the id is not required; the cited Payment and the Amount keep the check tight.
 
 - id: agg-02
   family: aggregation

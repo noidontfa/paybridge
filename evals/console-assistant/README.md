@@ -17,7 +17,8 @@ pnpm --filter @paybridge/console-assistant-evals eval -- --version av-1     # a 
 
 A real Eval Run calls the model the Assistant Version names (av-1: OpenAI
 `gpt-6-luna`) and is billed to that provider. Put `OPENAI_API_KEY=...` in
-`evals/console-assistant/.env.local` (git-ignored). The harness checks the key and
+`evals/console-assistant/.env.local` or `packages/console-assistant/.env.local`
+(both git-ignored). The harness checks the key and
 the model before it builds anything.
 
 Options: `--split dev|heldout`, `--runs 3`, `--only lookup-01,list-02`,

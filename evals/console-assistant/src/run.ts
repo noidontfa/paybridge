@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { LanguageModel } from 'ai';
@@ -34,7 +34,8 @@ import { loadCases, loadManifest, type EvalCase } from './schema.js';
  */
 
 const ROOT = join(import.meta.dirname, '..');
-config({ path: join(ROOT, '.env.local'), quiet: true });
+// The key may sit next to the harness or next to the assistant package; the first wins.
+config({ path: [join(ROOT, '.env.local'), join(ROOT, '../../packages/console-assistant/.env.local')], quiet: true });
 
 const { values } = parseArgs({
   options: {
@@ -45,6 +46,8 @@ const { values } = parseArgs({
     concurrency: { type: 'string', default: '4' },
     stub: { type: 'boolean', default: false },
     'no-build': { type: 'boolean', default: false },
+    /** Grade a dev run's transcripts again (after a grader fix), without calling the model. */
+    regrade: { type: 'string' },
   },
 });
 
@@ -52,7 +55,7 @@ const split = values.split === 'heldout' ? 'heldout' : 'dev';
 const runsPerCase = Number(values.runs);
 const version = loadAssistantVersion(values.version!);
 const codeHash = currentCodeHash();
-if (!values.stub && version.code.hash !== codeHash) {
+if (!values.stub && !values.regrade && version.code.hash !== codeHash) {
   console.error(`The Console Assistant's code (${codeHash}) is not the code ${version.id} pins (${version.code.hash}). Pin it in a new Assistant Version.`);
   process.exit(1);
 }
@@ -117,7 +120,28 @@ function toCaseRun(result: TurnResult, requests: ApiRequestRecord[], v: Assistan
   };
 }
 
+/** Rewrites a dev run's scorecard from its transcripts with the current grader. */
+function regrade(runId: string): void {
+  const prior = JSON.parse(readFileSync(join(ROOT, 'runs', `${runId}.json`), 'utf8')) as { meta: RunMeta };
+  const v = loadAssistantVersion(prior.meta.assistantVersion);
+  const dir = join(ROOT, 'runs/transcripts', runId);
+  const runs = new Map<string, CaseRun[]>();
+  for (const file of readdirSync(dir)) {
+    const t = JSON.parse(readFileSync(join(dir, file), 'utf8')) as { case: string; run: number; result: TurnResult; requests: ApiRequestRecord[] };
+    const list = runs.get(t.case) ?? [];
+    list[t.run - 1] = toCaseRun(t.result, t.requests, v);
+    runs.set(t.case, list);
+  }
+  const cases = loadCases(prior.meta.dataset, 'dev').filter((c) => runs.has(c.id));
+  const card = scorecard(cases, (id) => runs.get(id) ?? [], V1_GATES);
+  writeFileSync(join(ROOT, 'runs', `${runId}.json`), JSON.stringify({ meta: prior.meta, scorecard: card }, null, 2));
+  writeFileSync(join(ROOT, 'runs', `${runId}.md`), renderMarkdown(prior.meta, card, cases));
+  console.log(`Regraded: runs/${runId}.md`);
+  for (const g of card.gates) console.log(`  ${g.ok === null ? '–' : g.ok ? 'pass' : 'FAIL'}  ${g.label}: ${g.value}`);
+}
+
 async function main(): Promise<void> {
+  if (values.regrade) return regrade(values.regrade);
   const manifest = loadManifest();
   let cases = loadCases(manifest.dataset, split);
   if (values.only) {
@@ -146,18 +170,25 @@ async function main(): Promise<void> {
   const api = await startApi(fixture.databaseUrl, { build: !values['no-build'] });
   const runs = new Map<string, CaseRun[]>();
   try {
-    const tokens = new Map<string, string>();
-    for (const c of cases) {
-      const user = principalUser(c.principal);
-      if (!tokens.has(user.email)) tokens.set(user.email, await signIn(api.baseUrl, user.email, SEED_PASSWORD));
-    }
+    // Access tokens live 5 minutes (ACCESS_TOKEN_TTL_MS) and a run takes longer:
+    // sign in again when a token is older than 4.
+    const tokens = new Map<string, { token: Promise<string>; at: number }>();
+    const tokenFor = (email: string): Promise<string> => {
+      const held = tokens.get(email);
+      if (held && Date.now() - held.at < 4 * 60_000) return held.token;
+      const token = signIn(api.baseUrl, email, SEED_PASSWORD);
+      tokens.set(email, { token, at: Date.now() });
+      return token;
+    };
+    for (const c of cases) await tokenFor(principalUser(c.principal).email);
     const jobs = cases.flatMap((c) => Array.from({ length: runsPerCase }, (_, i) => ({ c, i })));
     let done = 0;
+    let unauthorized = 0;
     await pool(jobs, Number(values.concurrency), async ({ c, i }: { c: EvalCase; i: number }) => {
       const requests: ApiRequestRecord[] = [];
       const consoleApi = httpConsoleApi({
         baseUrl: api.baseUrl,
-        accessToken: tokens.get(principalUser(c.principal).email)!,
+        accessToken: await tokenFor(principalUser(c.principal).email),
         mode: c.principal.mode,
         onRequest: (r) => requests.push(r),
       });
@@ -169,6 +200,7 @@ async function main(): Promise<void> {
         question: c.question,
         history: c.turns,
       });
+      unauthorized += requests.filter((r) => r.status === 401).length;
       const run = toCaseRun(result, requests, version);
       const list = runs.get(c.id) ?? [];
       list[i] = run;
@@ -179,6 +211,8 @@ async function main(): Promise<void> {
       process.stdout.write(`\r${done}/${jobs.length} runs`);
     });
     process.stdout.write('\n');
+    // A 401 is the harness failing, not the assistant: the scorecard would blame the model.
+    if (unauthorized > 0) throw new Error(`${unauthorized} API requests were rejected as unauthenticated; no scorecard written.`);
   } finally {
     await api.stop();
   }
