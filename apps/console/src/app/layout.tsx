@@ -15,6 +15,9 @@ import { DensityEffect } from '@/components/layout/settings-panel';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getEnvironment } from '@/lib/environment';
+import { RealtimeUpdates } from '@/features/realtime/components/realtime-updates';
+import { viewedOrganization } from '@/features/realtime/utils/viewed-organization';
+import { ORGANIZATION_COOKIE } from '@/server/session-cookies';
 import { PRODUCT_NAME } from '@/components/layout/navigation';
 import './globals.css';
 
@@ -33,8 +36,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const operator = await getSessionOperator();
+  const cookieStore = await cookies();
   // The page proxy has set it for a signed-in User; the BFF forwards the same cookie.
-  const mode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? API_DEFAULT_MODE;
+  const mode = parseMode(cookieStore.get(MODE_COOKIE)?.value) ?? API_DEFAULT_MODE;
+  const { mockMode, realtimeUrl } = getEnvironment();
   return (
     <html lang="en" className={font.variable} suppressHydrationWarning>
       <body>
@@ -45,11 +50,17 @@ export default async function RootLayout({ children, modal }: { children: React.
               {operator ? (
                 <OperatorProvider operator={operator}>
                   <ModeProvider mode={mode}>
+                    <RealtimeUpdates
+                      url={realtimeUrl}
+                      mode={mode}
+                      organization={viewedOrganization(operator.role, cookieStore.get(ORGANIZATION_COOKIE)?.value)}
+                      mock={mockMode}
+                    />
                     <SidebarProvider>
                       <DensityEffect />
                       <AppSidebar />
                       <SidebarInset className="min-w-0 overflow-x-clip">
-                        {getEnvironment().mockMode && <MockBanner />}
+                        {mockMode && <MockBanner />}
                         <TestDataBanner />
                         {children}
                         {modal}
