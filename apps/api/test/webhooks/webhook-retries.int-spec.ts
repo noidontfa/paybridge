@@ -1,3 +1,4 @@
+import { RealtimePublisher } from '../../src/common/realtime/realtime-publisher.js';
 import { randomUUID } from 'node:crypto';
 import {
   createServer,
@@ -549,6 +550,7 @@ describe('a Redis outage', () => {
       clock,
       offline,
       moduleRef.get(RetryJitter),
+      moduleRef.get(RealtimePublisher),
     );
     const sweepOffline = new WebhookDeliverySweep(
       moduleRef.get(TransactionRunner),
