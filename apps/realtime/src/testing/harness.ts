@@ -35,6 +35,7 @@ export interface TestSigner {
     organizationId: string;
     mode: RealtimeMode;
     userId?: string;
+    role?: string;
     permissions?: readonly string[];
   }): string;
   checkoutTicket(ticket: {
@@ -106,7 +107,7 @@ export async function startTestSigner(): Promise<TestSigner> {
       return signer.sign({
         ...ticketClaims(),
         sub: ticket.userId ?? randomUUID(),
-        role: 'OPERATOR',
+        role: ticket.role ?? 'OPERATOR',
         org: ticket.organizationId,
         mode: ticket.mode,
         permissions: ticket.permissions ?? ['payments:view'],

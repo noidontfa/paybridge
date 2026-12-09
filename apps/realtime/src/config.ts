@@ -14,6 +14,10 @@ export interface RealtimeConfig {
   readonly allowedOrigins: readonly string[];
   /** How long a socket may take to send its ticket. */
   readonly authTimeoutMs?: number;
+  /** The longest a socket lives once accepted. Default 1 hour. */
+  readonly socketLifetimeMs?: number;
+  /** How often every socket is pinged. Default 30 seconds. */
+  readonly pingIntervalMs?: number;
   /** The least time between two fetches of the JWKS for an unknown key. */
   readonly jwksRefetchIntervalMs?: number;
   /** How long to wait before trying again to load the JWKS at startup. */

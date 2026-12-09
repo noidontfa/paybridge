@@ -5,6 +5,7 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 import { APP_GUARD } from '@nestjs/core';
 import {
   AuthenticateAgentKey,
@@ -87,6 +88,7 @@ import { UserRepository } from './domain/repositories/user.repository.js';
  * Needs the global `PrismaModule`.
  */
 @Module({
+  imports: [RealtimeModule],
   controllers: [
     AuthController,
     JwksController,

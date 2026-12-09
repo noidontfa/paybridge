@@ -7,6 +7,7 @@ import { REALTIME_CONFIG, type RealtimeConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { ChannelSubscription } from './redis/channel-subscription.js';
 import { RealtimeGateway } from './sockets/realtime.gateway.js';
+import { OpenSockets } from './sockets/open-sockets.js';
 import { Rooms } from './sockets/rooms.js';
 import { SigningKeys } from './tickets/signing-keys.js';
 import { TicketVerifier } from './tickets/ticket-verifier.js';
@@ -27,6 +28,7 @@ class RealtimeAppModule {
         UsedTickets,
         TicketVerifier,
         Rooms,
+        OpenSockets,
         ChannelSubscription,
         RealtimeGateway,
       ],
