@@ -14,6 +14,7 @@ import {
   type ReviewListQuery,
   type ReviewState,
 } from '@/features/reviews/api';
+import { LIVE_REFETCH_INTERVAL_MS } from '@/features/realtime/utils/polling';
 import type { ReviewReason } from '@/features/payments/schemas';
 import type { TableUrlConfig, TableUrlState } from '@/components/shared/data-table/url-state/table-url-state';
 
@@ -51,6 +52,7 @@ export function useReviewList(state: TableUrlState) {
     initialPageParam: state.cursor ?? undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
+    refetchInterval: LIVE_REFETCH_INTERVAL_MS,
   });
   const rows: ReviewItem[] = result.data?.pages.flatMap((page) => page.items) ?? EMPTY;
   return { ...result, rows };
@@ -63,5 +65,6 @@ export function useReviewSummary() {
   return useQuery({
     queryKey: reviewKeys.summary(),
     queryFn: ({ signal }) => getReviewSummary(signal),
+    refetchInterval: LIVE_REFETCH_INTERVAL_MS,
   });
 }
