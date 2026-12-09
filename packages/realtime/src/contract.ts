@@ -110,12 +110,22 @@ export interface AuthMessage {
   readonly ticket: string;
 }
 
-/** Why the realtime app closed a socket. */
+/** What the realtime app sends, as JSON. */
+export type ServerMessage =
+  /** The ticket was accepted: updates for its room arrive from now on. */
+  { readonly type: 'ready' } | ({ readonly type: 'update' } & RealtimeUpdate);
+
+/**
+ * Why the realtime app closed a socket. Besides these, a socket can end with a
+ * standard code (1001 an instance going away, 1011 the ticket could not be
+ * checked): reconnect with a fresh ticket.
+ */
 export const CLOSE_CODES = {
   /** No auth message in time. */
   authTimeout: 4001,
   /** The first message was not an auth message. */
   invalidAuthMessage: 4002,
+  /** Not signed by a published key, or not a connection ticket at all. */
   badSignature: 4003,
   wrongAudience: 4004,
   ticketExpired: 4005,
