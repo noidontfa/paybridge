@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import {
   CheckoutEndpoint,
+  ConnectionTicketSigner,
   CurrentCheckout,
   type CheckoutCaller,
 } from '../../../identity/port/index.js';
@@ -24,6 +25,7 @@ import {
   CheckoutPaymentFlow,
   type CheckoutPaymentWithReturnUrls,
 } from '../../application/use-cases/checkout-payments.js';
+import { CheckoutClock } from '../../domain/services/clock.js';
 import { MapCheckoutErrors } from './checkout-errors.js';
 import { CheckoutUnavailableFilter } from './checkout-unavailable.filter.js';
 
@@ -76,7 +78,7 @@ const attemptView = (attempt: CheckoutAttemptView) => ({
  * back. `returnUrls` are the Pricing Plan's and `returnContext` what the
  * checkout page sent with its latest attempt, both for the return page.
  */
-const paymentView = ({
+const paymentDetails = ({
   payment,
   returnUrls,
   returnContext,
@@ -117,7 +119,29 @@ interface ClientRequest {
 export class CheckoutPaymentsController {
   constructor(
     @Inject(CheckoutPaymentFlow) private readonly flow: CheckoutPaymentFlow,
+    @Inject(ConnectionTicketSigner)
+    private readonly tickets: ConnectionTicketSigner,
+    @Inject(CheckoutClock) private readonly clock: CheckoutClock,
   ) {}
+
+  /**
+   * Every answer with a Payment carries a new Checkout ticket for it, with
+   * which the page hears when to read it again (ADR 0018). A ticket opens one
+   * connection, so the page reads the Payment again for the next.
+   */
+  private paymentView(
+    caller: CheckoutCaller,
+    result: CheckoutPaymentWithReturnUrls,
+  ) {
+    const { organizationId, mode } = scopeOfRow(caller);
+    return {
+      ...paymentDetails(result),
+      realtimeTicket: this.tickets.signCheckoutTicket(
+        { paymentId: result.payment.id, organizationId, mode },
+        this.clock.now(),
+      ),
+    };
+  }
 
   @Post()
   @ApiOperation({
@@ -140,7 +164,7 @@ export class CheckoutPaymentsController {
       body,
     );
     response.status(result.resumed ? HttpStatus.OK : HttpStatus.CREATED);
-    return { ...paymentView(result), resumed: result.resumed };
+    return { ...this.paymentView(caller, result), resumed: result.resumed };
   }
 
   @Get(':paymentId')
@@ -149,7 +173,10 @@ export class CheckoutPaymentsController {
     @CurrentCheckout() caller: CheckoutCaller,
     @Param('paymentId') paymentId: string,
   ) {
-    return paymentView(await this.flow.get(scopeOfRow(caller), paymentId));
+    return this.paymentView(
+      caller,
+      await this.flow.get(scopeOfRow(caller), paymentId),
+    );
   }
 
   @Post(':paymentId/attempts')
@@ -170,7 +197,7 @@ export class CheckoutPaymentsController {
     );
     return {
       attempt: attemptView(result.attempt),
-      payment: paymentView(result),
+      payment: this.paymentView(caller, result),
     };
   }
 }

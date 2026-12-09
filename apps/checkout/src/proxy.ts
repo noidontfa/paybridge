@@ -36,17 +36,26 @@ async function checkoutPage(request: Request, url: URL): Promise<Response> {
   return noncePage(
     request,
     (nonce) =>
-      checkoutPagePolicy(ancestors, current.publicConfig.apiUrl, nonce),
+      checkoutPagePolicy(
+        ancestors,
+        current.publicConfig.apiUrl,
+        current.realtimeUrl,
+        nonce,
+      ),
     rendered.size > 0 ? `?${rendered.toString()}` : '',
   );
 }
 
 /** Rendered with the link back alone: the gateway's own parameters are never echoed. */
 function returnPage(request: Request, url: URL): Response {
-  const { apiUrl } = deployment().publicConfig;
+  const { publicConfig, realtimeUrl } = deployment();
   const link = readReturnLink(url);
   const search = link ? new URL(returnPageUrl(url.origin, link)).search : '';
-  return noncePage(request, (nonce) => returnPagePolicy(apiUrl, nonce), search);
+  return noncePage(
+    request,
+    (nonce) => returnPagePolicy(publicConfig.apiUrl, realtimeUrl, nonce),
+    search,
+  );
 }
 
 // `/test-gateway/<Attempt Key>` answers for its own methods.

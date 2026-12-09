@@ -60,7 +60,14 @@ function pnpmStart(port: number, env: Record<string, string>): ChildProcess {
   return spawn('pnpm', ['start'], {
     cwd: APP_DIR,
     // As in production, not with the test runner's `NODE_ENV=test`.
-    env: { ...process.env, ...env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1' },
+    env: {
+      ...process.env,
+      PAYBRIDGE_REALTIME_URL: '',
+      ...env,
+      NODE_ENV: 'production',
+      PORT: String(port),
+      HOST: '127.0.0.1',
+    },
     stdio: 'pipe',
   });
 }
@@ -71,16 +78,20 @@ function stop(app: ChildProcess | undefined): void {
 }
 
 /** Starts the built app and waits for its health check. */
-async function startBuiltApp(env: Record<string, string>): Promise<string> {
+async function startBuiltApp(
+  env: Record<string, string>,
+  started: (app: ChildProcess) => void,
+): Promise<string> {
   const port = await freePort();
-  checkout = pnpmStart(port, env);
+  const app = pnpmStart(port, env);
+  started(app);
   let output = '';
-  for (const stream of [checkout.stdout, checkout.stderr]) {
+  for (const stream of [app.stdout, app.stderr]) {
     stream?.on('data', (chunk: Buffer) => (output += chunk.toString('utf8')));
   }
   const url = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 45_000;
-  while (Date.now() < deadline && checkout.exitCode === null) {
+  while (Date.now() < deadline && app.exitCode === null) {
     const res = await fetch(`${url}/healthz`).catch(() => null);
     if (res?.ok) return url;
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -142,11 +153,14 @@ beforeAll(async () => {
     res.end(JSON.stringify(frameAnswer.body));
   });
   apiUrl = await listen(api);
-  base = await startBuiltApp({
-    CHECKOUT_PUBLIC_URL: PUBLIC_URL,
-    PAYBRIDGE_API_URL: PUBLIC_API_URL,
-    PAYBRIDGE_INTERNAL_API_URL: apiUrl,
-  });
+  base = await startBuiltApp(
+    {
+      CHECKOUT_PUBLIC_URL: PUBLIC_URL,
+      PAYBRIDGE_API_URL: PUBLIC_API_URL,
+      PAYBRIDGE_INTERNAL_API_URL: apiUrl,
+    },
+    (app) => (checkout = app),
+  );
 }, 60_000);
 afterAll(() => {
   api.close();
@@ -671,7 +685,65 @@ describe('every other request', () => {
   });
 });
 
+describe('with a realtime app named', () => {
+  const REALTIME = 'wss://realtime.paybridge.example';
+  let app: ChildProcess;
+  let url: string;
+  beforeAll(async () => {
+    url = await startBuiltApp(
+      {
+        CHECKOUT_PUBLIC_URL: PUBLIC_URL,
+        PAYBRIDGE_API_URL: PUBLIC_API_URL,
+        PAYBRIDGE_INTERNAL_API_URL: apiUrl,
+        PAYBRIDGE_REALTIME_URL: REALTIME,
+      },
+      (started) => (app = started),
+    );
+  }, 60_000);
+  afterAll(() => stop(app));
+
+  const connectSrc = (res: Response) => /connect-src ([^;]+)/.exec(policyOf(res))?.[1];
+
+  it('lets the checkout page connect to it, and tells the page where it is', async () => {
+    const res = await fetch(`${url}/checkout?key=${KEY}&hostOrigin=${encodeURIComponent(SHOP)}`);
+
+    expect(connectSrc(res)).toBe(`${PUBLIC_API_URL} https://api.stripe.com ${REALTIME}`);
+    expect(await res.text()).toContain(REALTIME);
+  });
+
+  it('lets the return page connect to it, and tells the page where it is', async () => {
+    const res = await fetch(`${url}/return?paymentId=p1&key=${KEY}&origin=${encodeURIComponent(SHOP)}`);
+
+    expect(connectSrc(res)).toBe(`${PUBLIC_API_URL} ${REALTIME}`);
+    expect(await res.text()).toContain(REALTIME);
+  });
+
+  it('says nothing of it to the host page: the SDK script is the same', async () => {
+    const [named, unnamed] = await Promise.all(
+      [url, base].map(async (app) => (await fetch(`${app}/v1/paybridge.js`)).text()),
+    );
+
+    expect(named).toBe(unnamed);
+  });
+});
+
 describe('starting the app', () => {
+  it('refuses a realtime URL that is not a WebSocket one', async () => {
+    const app = pnpmStart(await freePort(), {
+      PAYBRIDGE_REALTIME_URL: 'https://realtime.paybridge.example',
+    });
+    try {
+      const code = await new Promise((resolve) => {
+        app.once('exit', resolve);
+        setTimeout(() => resolve('still running'), 15_000).unref();
+      });
+
+      expect(code).toBe(1);
+    } finally {
+      stop(app);
+    }
+  }, 20_000);
+
   it('reads its settings then, and refuses one that is not a URL', async () => {
     const app = pnpmStart(await freePort(), { CHECKOUT_PUBLIC_URL: 'not a URL' });
     try {
