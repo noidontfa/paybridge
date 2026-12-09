@@ -11,6 +11,15 @@ resource "helm_release" "traefik" {
         replicas = 1
       }
       ports = {
+        websecure = {
+          transport = {
+            respondingTimeouts = {
+              # How long an idle connection is kept: above the realtime app's
+              # 30 s heartbeat. WebSocket upgrades need no setting.
+              idleTimeout = "180s"
+            }
+          }
+        }
         web = {
           http = {
             redirections = {
@@ -129,6 +138,38 @@ resource "kubernetes_ingress_v1" "console" {
               name = kubernetes_service_v1.console_service.metadata[0].name
               port {
                 number = var.console_port
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [helm_release.traefik]
+}
+
+# WebSockets (wss://realtime.paybridge.dev). No sticky sessions.
+resource "kubernetes_ingress_v1" "realtime" {
+  metadata {
+    name      = "realtime-ingress"
+    namespace = kubernetes_namespace_v1.prd.metadata[0].name
+  }
+
+  spec {
+    ingress_class_name = "traefik"
+
+    rule {
+      host = "realtime.paybridge.dev"
+      http {
+        path {
+          path      = "/"
+          path_type = "Prefix"
+          backend {
+            service {
+              name = kubernetes_service_v1.realtime_service.metadata[0].name
+              port {
+                number = var.realtime_port
               }
             }
           }
