@@ -24,6 +24,12 @@ A real Eval Run calls the model the Assistant Version names (av-1: OpenAI
 (both git-ignored). The harness checks the key and
 the model before it builds anything.
 
+`check`, `generate`, `fixture` and `eval` all rebuild the same database
+(`paybridge_eval_test`, or `EVAL_DATABASE_NAME`). Never run one while an Eval Run is
+going: the rebuild drops the database under the running API, and the run's tool calls
+fail with HTTP 500 until it is back. To check while a run is going, set another
+`EVAL_DATABASE_NAME` (it must contain `eval`).
+
 Options: `--split dev|heldout`, `--runs 3`, `--only lookup-01,list-02`,
 `--concurrency 4`, `--no-build` (reuse `apps/api/dist`).
 
