@@ -6,7 +6,11 @@ import { AppModule } from '../../src/app.module.js';
 import { applyGlobalPrefix } from '../../src/http-prefix.js';
 import { AccessTokenService } from '../../src/identity/domain/services/access-token.service.js';
 import { IdentityClock } from '../../src/identity/domain/services/clock.js';
-import { DEFAULT_ORGANIZATION_ID } from '../setup/organizations.js';
+import {
+  DEFAULT_ORGANIZATION_ID,
+  ensureOtherOrganization,
+  OTHER_ORGANIZATION_ID,
+} from '../setup/organizations.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { signedInHttp } from '../setup/users.js';
 
@@ -126,6 +130,47 @@ describe('POST /internal/realtime/ticket', () => {
       role: 'SUPER_ADMIN',
       org: DEFAULT_ORGANIZATION_ID,
     });
+  });
+
+  it('gives a Super Admin a ticket for the Organization and Mode they are viewing, and a new one when they switch', async () => {
+    await ensureOtherOrganization(prisma);
+    const superAdmin = await signedInHttp(app, prisma, { role: 'SUPER_ADMIN' });
+    const ticketFor = async (organizationId: string, mode: string) =>
+      claimsOf(
+        (
+          await superAdmin
+            .post(TICKET)
+            .set('X-Organization-Id', organizationId)
+            .set('X-Mode', mode)
+            .expect(200)
+        ).body.ticket as string,
+      );
+
+    expect(await ticketFor(DEFAULT_ORGANIZATION_ID, 'live')).toMatchObject({
+      role: 'SUPER_ADMIN',
+      org: DEFAULT_ORGANIZATION_ID,
+      mode: 'LIVE',
+    });
+    expect(await ticketFor(OTHER_ORGANIZATION_ID, 'test')).toMatchObject({
+      role: 'SUPER_ADMIN',
+      org: OTHER_ORGANIZATION_ID,
+      mode: 'TEST',
+    });
+  });
+
+  it("never gives an Organization's User a ticket for another Organization", async () => {
+    await ensureOtherOrganization(prisma);
+    const operator = await signedInHttp(app, prisma);
+
+    const res = await operator
+      .post(TICKET)
+      .set('X-Organization-Id', OTHER_ORGANIZATION_ID)
+      .set('X-Mode', 'test')
+      .expect(200);
+
+    const claims = claimsOf(res.body.ticket as string);
+    expect(claims.org).toBe(DEFAULT_ORGANIZATION_ID);
+    expect(claims.org).not.toBe(OTHER_ORGANIZATION_ID);
   });
 
   it('is refused without an access token, even with a ticket', async () => {
