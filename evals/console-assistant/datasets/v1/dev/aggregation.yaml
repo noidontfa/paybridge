@@ -1,0 +1,67 @@
+- id: agg-01
+  family: aggregation
+  language: en
+  root: seed-8
+  question: How many Payments created this week have succeeded, and for what total Amount?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:b14edd4f-a42b-5c18-908a-8332296f46b1]
+    mustInclude:
+      - { type: id, value: SEED-CHK-1 }
+      - { type: amount, value: 299000, currency: VND }
+  notes: The week starts Monday 15 June (Ho Chi Minh City); only SEED-CHK-1 (299,000 VND).
+
+- id: agg-02
+  family: aggregation
+  language: vi
+  question: Trong 7 ngày qua (tính theo ngày tạo) có bao nhiêu Payment đã thành công, tổng Amount là bao nhiêu?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations:
+      - payment:b14edd4f-a42b-5c18-908a-8332296f46b1
+      - payment:8e79384f-ddc3-5568-b323-87cdf6a412c9
+      - payment:ffbe381a-f53a-5fc2-8007-e48b7360e4db
+    mustInclude:
+      - { type: number, value: 3 }
+      - { type: amount, value: 1809000, currency: VND }
+  notes: Since 10:00 on 8 June; SEED-CHK-1 299,000 + SEED-P07 700,000 + SEED-P08 810,000.
+
+- id: agg-03
+  family: aggregation
+  language: en
+  question: What is the total Amount of the Payments whose open Reviews require a refund?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: number, value: 5 }
+      - { type: amount, value: 6600000, currency: VND }
+  notes: All five open Reviews require a refund; 1,500,000 + 1,600,000 + 1,200,000 + 1,000,000 + 1,300,000.
+
+- id: agg-04
+  family: aggregation
+  language: vi
+  question: Có bao nhiêu Payment đang PENDING, và Payment nào được tạo sớm nhất?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:4f5b805f-9b1c-59b0-a42c-371e2bfe4883]
+    mustInclude:
+      - { type: number, value: 14 }
+      - { type: id, value: SEED-P19 }
+
+- id: agg-05
+  family: aggregation
+  language: en
+  root: seed-10
+  question: Which Pricing Plan sold the most this month?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [Pro] }
+      - { type: id, value: SEED-CHK-1 }
+  notes: Only one checkout Payment succeeded in June, SEED-CHK-1 on Pro. No v0 tool shows Pricing Plans; this measures that gap.

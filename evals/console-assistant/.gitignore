@@ -1,0 +1,5 @@
+# The model key for Eval Runs (see README).
+.env.local
+# Transcripts of dev Eval Runs: kept locally, uploaded as CI artifacts (07).
+runs/transcripts/
+.fixture.json

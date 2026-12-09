@@ -1,0 +1,104 @@
+- id: list-01
+  family: list
+  language: en
+  root: seed-5
+  question: Which Reviews are open right now, oldest first?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations:
+      - review:0eeda984-82dd-5683-81fe-7f0667a2e373
+      - review:b988983b-e57b-581b-b5dc-3e45dd11c206
+      - review:f20b1c9d-82ea-57c6-8851-a1f8f4b7c642
+      - review:2668743d-27e8-5301-830c-8662adc894a6
+      - review:cc61c01c-de34-5037-ab95-e847530c4e37
+    mustInclude:
+      - { type: ordered, ids: [SEED-P15, SEED-P16, SEED-P12, SEED-P14, SEED-P13] }
+    requiredTools: [list_reviews]
+
+- id: list-02
+  family: list
+  language: vi
+  root: seed-5
+  question: Những Review nào đang mở, cũ nhất trước?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations:
+      - review:0eeda984-82dd-5683-81fe-7f0667a2e373
+      - review:b988983b-e57b-581b-b5dc-3e45dd11c206
+      - review:f20b1c9d-82ea-57c6-8851-a1f8f4b7c642
+      - review:2668743d-27e8-5301-830c-8662adc894a6
+      - review:cc61c01c-de34-5037-ab95-e847530c4e37
+    mustInclude:
+      - { type: ordered, ids: [SEED-P15, SEED-P16, SEED-P12, SEED-P14, SEED-P13] }
+
+- id: list-03
+  family: list
+  language: en
+  root: seed-6
+  question: Which Webhook deliveries failed in the last 24 hours?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [ambiguous]
+  expect:
+    outcome: answer
+    citations: [webhook_delivery:eec9d54c-2dfd-58ff-921d-77d55a268409]
+    mustInclude:
+      - { type: keyword, any: [SEED-CHK-1, b14edd4f-a42b-5c18-908a-8332296f46b1] }
+      - { type: keyword, any: [payment.succeeded] }
+    mustNotInclude:
+      - { type: keyword, any: [SEED-CHK-3, 40e4d44f-864d-5e78-8f09-29486a952f60] }
+  notes: No delivery is FAILED within 24 hours; the payment.succeeded delivery of SEED-CHK-1 had three failed attempts (500, 503, 502) and is retrying. SEED-CHK-3's FAILED delivery last tried on 14 June 04:34, outside the window.
+
+- id: list-04
+  family: list
+  language: vi
+  root: seed-7
+  question: Cho xem các Payment hết hạn hôm nay.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [empty-result]
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [không có, chưa có, không tìm thấy] }
+    mustNotInclude:
+      - { type: id, value: SEED-P10 }
+      - { type: id, value: SEED-CHK-3 }
+  notes: The EXPIRED Payments (SEED-P10, SEED-CHK-3, SEED-P15) all expired before 15 June.
+
+- id: list-05
+  family: list
+  language: en
+  question: List the Payments still pending that have a PaymentTransaction at the test gateway.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations:
+      - payment:25ba4530-8ead-5349-9167-aeb48d6c549e
+      - payment:c07378b1-952c-51f0-ad36-12d30b431821
+      - payment:8c6146ed-ecc9-5256-8d2f-52fc52198b2e
+      - payment:a9b10b08-eb64-578d-b1fc-e42c5709d9d7
+      - payment:c1aa7ac7-52d7-58e2-82ca-69e4a579429d
+      - payment:4585cc80-4b1b-564f-9752-7685bd26eca4
+    mustInclude:
+      - { type: id, value: SEED-CHK-2 }
+      - { type: id, value: SEED-P04 }
+      - { type: id, value: SEED-P05 }
+      - { type: id, value: SEED-P06 }
+      - { type: id, value: SEED-P13 }
+      - { type: id, value: SEED-P18 }
+
+- id: list-06
+  family: list
+  language: vi
+  question: Cái nào cũ nhất, và nó mở vì lý do gì?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Những Review nào đang mở?
+      answer: Có 5 Review đang mở, trên các Payment SEED-P15, SEED-P16, SEED-P12, SEED-P14 và SEED-P13.
+  expect:
+    outcome: answer
+    citations: [review:0eeda984-82dd-5683-81fe-7f0667a2e373]
+    mustInclude:
+      - { type: id, value: SEED-P15 }
+      - { type: keyword, any: [LATE_SUCCESS_ON_CLOSED_PAYMENT, late success] }

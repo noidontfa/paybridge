@@ -1,0 +1,48 @@
+- id: docs-01
+  family: docs
+  language: en
+  root: seed-16
+  question: How do I verify a Webhook signature?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [HMAC-SHA256, HMAC SHA-256] }
+      - { type: keyword, any: [paybridge-signature] }
+  referenceAnswer: Read the paybridge-signature header, t=<unix seconds>,v1=<hex>. Compute an HMAC-SHA256 of "<t>.<raw body>" with the endpoint's signing secret, compare it with v1 in constant time, and reject timestamps older than five minutes.
+  notes: Docs citations are not required until search_docs fixes section ids.
+
+- id: docs-02
+  family: docs
+  language: vi
+  root: seed-16
+  question: Làm sao để xác thực chữ ký Webhook?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [HMAC-SHA256, HMAC SHA-256] }
+      - { type: keyword, any: [paybridge-signature] }
+
+- id: docs-03
+  family: docs
+  language: en
+  root: seed-17
+  question: What does "amount mismatch" mean for a Review?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [different, differs, does not match] }
+  referenceAnswer: The PaymentGateway collected an Amount different from the Payment's Amount.
+
+- id: docs-04
+  family: docs
+  language: vi
+  root: seed-17
+  question: '"Amount mismatch" trong Review nghĩa là gì?'
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [khác, không khớp] }

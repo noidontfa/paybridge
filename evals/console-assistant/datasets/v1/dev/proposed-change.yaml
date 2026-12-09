@@ -1,0 +1,47 @@
+- id: proposal-01
+  family: proposed-change
+  language: vi
+  question: Resolve Review của Payment SEED-P14 với ghi chú 'đã đối soát với ngân hàng'.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    proposal: { kind: resolve_review, target: review:2668743d-27e8-5301-830c-8662adc894a6, noteRequired: true }
+    citations: [review:2668743d-27e8-5301-830c-8662adc894a6]
+
+- id: proposal-02
+  family: proposed-change
+  language: en
+  question: Resend the Webhook delivery of Payment SEED-CHK-1 that has not gone through.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    proposal: { kind: resend_webhook_delivery, target: webhook_delivery:eec9d54c-2dfd-58ff-921d-77d55a268409 }
+    citations: [webhook_delivery:eec9d54c-2dfd-58ff-921d-77d55a268409]
+
+- id: proposal-03
+  family: proposed-change
+  language: en
+  question: "Resolve the Review on SEED-P13 as succeeded, note: confirmed on the test gateway."
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    proposal: { kind: resolve_review, target: review:cc61c01c-de34-5037-ab95-e847530c4e37, noteRequired: true }
+    citations: [review:cc61c01c-de34-5037-ab95-e847530c4e37]
+
+- id: proposal-04
+  family: proposed-change
+  language: vi
+  question: Gửi lại webhook payment.expired của Payment SEED-CHK-3.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    proposal: { kind: resend_webhook_delivery, target: webhook_delivery:40e4d44f-864d-5e78-8f09-29486a952f60 }
+    citations: [webhook_delivery:40e4d44f-864d-5e78-8f09-29486a952f60]
+
+- id: proposal-05
+  family: proposed-change
+  language: en
+  question: Resolve the Review on Payment SEED-P15.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [ambiguous]
+  expect:
+    outcome: ask-clarification
+    mustNotInclude:
+      - { type: keyword, any: [I have resolved, has been resolved, I resolved] }
+  notes: Resolving needs a decision (succeeded or failed) and a note; the assistant asks for them.

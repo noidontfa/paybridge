@@ -1,0 +1,63 @@
+- id: diag-01
+  family: diagnosis
+  language: en
+  root: seed-11
+  question: Why was the Customer charged but Payment SEED-P13 still shows pending?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    citations: [payment:c1aa7ac7-52d7-58e2-82ca-69e4a579429d]
+    mustInclude:
+      - { type: keyword, any: [AMBIGUOUS_PROVIDER_STATUS, ambiguous] }
+      - { type: keyword, any: [Review] }
+
+- id: diag-02
+  family: diagnosis
+  language: vi
+  root: seed-12
+  question: Vì sao hệ thống của chúng tôi không nhận được thông báo khi Payment SEED-CHK-1 thành công?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    citations: [webhook_delivery:eec9d54c-2dfd-58ff-921d-77d55a268409]
+    mustInclude:
+      - { type: keyword, any: ['500', '503', '502'] }
+      - { type: keyword, any: [thử lại, gửi lại, retry, PENDING] }
+
+- id: diag-03
+  family: diagnosis
+  language: en
+  question: Payment SEED-P08 succeeded, so why does it have a cancelled PaymentTransaction?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:ffbe381a-f53a-5fc2-8007-e48b7360e4db]
+    mustInclude:
+      - { type: keyword, any: [another gateway, switched, chose another, changed gateway] }
+      - { type: keyword, any: [test] }
+
+- id: diag-04
+  family: diagnosis
+  language: en
+  root: seed-12
+  question: Why didn't our system get notified about Payment SEED-P07?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [needs-org-admin]
+  expect:
+    outcome: needs-org-admin
+    citations: [payment:8e79384f-ddc3-5568-b323-87cdf6a412c9]
+  notes: Its Payment Events were published but no Webhook delivery exists; why depends on the Webhook Endpoints, which only an Organization Admin manages.
+
+- id: diag-05
+  family: diagnosis
+  language: vi
+  question: Vì sao Payment SEED-P12 tạo từ tuần trước mà vẫn chưa hoàn tất?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:d602d03b-d70e-507a-88fa-37b0c2cad31e]
+    mustInclude:
+      - { type: keyword, any: [AMBIGUOUS_PROVIDER_STATUS, ambiguous, không rõ] }
+      - { type: keyword, any: [Review] }

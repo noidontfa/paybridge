@@ -1,0 +1,50 @@
+# Console Assistant evals
+
+The Eval Dataset, its fixture and the harness that scores an Assistant Version
+(GLOSSARY: Eval Case, Eval Dataset, Eval Run, Assistant Version, Baseline).
+Decisions: `.scratch/console-agent/issues/05`–`08`.
+
+## Run
+
+Needs Docker (`pnpm docker:up`: PostgreSQL and Redis) and Node 26.
+
+```sh
+pnpm --filter @paybridge/console-assistant-evals test     # graders and dataset schema
+pnpm --filter @paybridge/console-assistant-evals check    # every case's ids exist in the fixture
+pnpm --filter @paybridge/console-assistant-evals eval -- --stub --runs 1   # the harness, no model
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-1     # a real Eval Run
+```
+
+A real Eval Run calls the model the Assistant Version names (av-1: OpenAI
+`gpt-6-luna`) and is billed to that provider. Put `OPENAI_API_KEY=...` in
+`evals/console-assistant/.env.local` (git-ignored). The harness checks the key and
+the model before it builds anything.
+
+Options: `--split dev|heldout`, `--runs 3`, `--only lookup-01,list-02`,
+`--concurrency 4`, `--no-build` (reuse `apps/api/dist`).
+
+## What a run does
+
+1. Builds the fixture database `paybridge_eval_test` from empty: migrations, the
+   development seed at the fixed `now` of `datasets/v1/manifest.yaml`, plus Live data,
+   canaries and a prompt injection (`fixture/build.ts`).
+2. Starts the built API on it with no background work (`src/no-background.mjs`: no
+   BullMQ schedulers or workers, outbox relay off). The API's sweeps run on the real
+   clock and would otherwise change the fixture mid-run.
+3. Signs in the seeded User of each case's principal and runs every case `--runs`
+   times through `@paybridge/console-assistant`, with that User's session and Mode.
+4. Grades without an LLM judge (`src/grader.ts`) and writes the scorecard to
+   `runs/<id>.md` and `.json` (commit these). Dev transcripts go to
+   `runs/transcripts/` (not committed); held-out runs keep no transcripts and report
+   aggregates only.
+
+The harness refuses to run an Assistant Version whose `code.hash` is not the
+current code of `packages/console-assistant/src`: change the code, make a new
+version file.
+
+## Files
+
+- `datasets/v1/{dev,heldout}/<family>.yaml`: Eval Cases (`src/schema.ts`).
+- `datasets/v1/manifest.yaml`: the fixture version and `now` the dataset is graded at.
+- `datasets/v1/CHANGELOG.md`: every change; a changed expected answer needs a reason.
+- `baseline.yaml`: the Baseline Assistant Version, moved by hand.
