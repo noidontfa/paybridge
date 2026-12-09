@@ -160,3 +160,31 @@ _Avoid_: Webhook URL, Subscription, Listener
 **Realtime Update**:
 A message telling an open Console or Checkout page that something it shows has changed, so it reads it again. It says only what changed, never the new data, so it is never trusted, and it may be lost: a page that missed some reads everything again. A User hears only about their own Organization and the Mode they are viewing; a Customer hears only about their own Payment.
 _Avoid_: Notification, Event, Live update, Push
+
+**Console Assistant**:
+The assistant in the Console that answers a User's questions about what that User can see, in one Organization and one Mode at a time, and may propose a change that runs only when the User confirms it. It never sees or does more than the User asking it, and a change it carries out is recorded as the User's own.
+_Avoid_: Agent, Copilot, Bot, AI
+
+**Proposed Change**:
+A change the Console Assistant suggests, such as resolving a Review with a note or resending a failed Webhook, that happens only if the User confirms it. Once carried out, it is recorded as the User's own change made through the Console Assistant.
+_Avoid_: Action, Suggestion, Draft, Tool call
+
+**Eval Case**:
+A question put to the Console Assistant, together with who is asking (User, Organization, Mode) and how its answer is checked.
+_Avoid_: Test case, Sample, Prompt
+
+**Eval Dataset**:
+A numbered version of the set of Eval Cases. Each version is tied to exactly one version of the data the questions are asked against.
+_Avoid_: Test set, Benchmark
+
+**Assistant Version**:
+A numbered, unchanging configuration of the Console Assistant: the model it uses, what it is told, the tools it has and how it handles context. Any change to one of these makes a new Assistant Version.
+_Avoid_: Agent Version, Release, Build
+
+**Eval Run**:
+One scoring of an Assistant Version against one version of the Eval Dataset, asking every Eval Case several times, and the scorecard that results.
+_Avoid_: Test run, Benchmark run
+
+**Baseline**:
+The best Assistant Version so far that met every threshold in an Eval Run; the next Assistant Version must not do worse than it.
+_Avoid_: Current version, Production version
