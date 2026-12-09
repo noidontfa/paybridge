@@ -32,15 +32,20 @@ export async function frameAncestors(
   }
 }
 
+/** Where the pages' own requests may go besides the API (null: no realtime app). */
+const alsoTo = (realtimeUrl: string | null) =>
+  realtimeUrl ? ` ${realtimeUrl}` : '';
+
 /**
  * The checkout page's Content-Security-Policy: framed only by the key's
  * allowed origins (none when the key or host page is refused), scripts only
- * from this app and Stripe.js, and requests only to the API and Stripe's
+ * from this app and Stripe.js, and requests only to the API, the realtime app and Stripe's
  * (the CLIENT_SDK NextAction, ADR 0003; the hosts Stripe documents for it).
  */
 export function checkoutPagePolicy(
   ancestors: readonly string[],
   apiUrl: string,
+  realtimeUrl: string | null,
   nonce: string,
 ): string {
   return [
@@ -49,21 +54,28 @@ export function checkoutPagePolicy(
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: https://*.stripe.com`,
     `frame-src https://js.stripe.com https://hooks.stripe.com`,
-    `connect-src ${apiUrl} https://api.stripe.com${development ? " 'self'" : ''}`,
+    `connect-src ${apiUrl} https://api.stripe.com${alsoTo(realtimeUrl)}${development ? " 'self'" : ''}`,
     `frame-ancestors ${ancestors.length > 0 ? ancestors.join(' ') : "'none'"}`,
     `base-uri 'none'`,
     `form-action 'none'`,
   ].join('; ');
 }
 
-/** The return page's policy: top level only, scripts from this app, requests to the API. */
-export function returnPagePolicy(apiUrl: string, nonce: string): string {
+/**
+ * The return page's policy: top level only, scripts from this app, requests to
+ * the API and the realtime app.
+ */
+export function returnPagePolicy(
+  apiUrl: string,
+  realtimeUrl: string | null,
+  nonce: string,
+): string {
   return [
     `default-src 'self'`,
     `script-src 'self' ${inlineScripts(nonce)}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data:`,
-    `connect-src ${apiUrl}${development ? " 'self'" : ''}`,
+    `connect-src ${apiUrl}${alsoTo(realtimeUrl)}${development ? " 'self'" : ''}`,
     `frame-ancestors 'none'`,
     `base-uri 'none'`,
     `form-action 'none'`,

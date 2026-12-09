@@ -17,6 +17,11 @@ import {
   type CheckoutMessage,
   type SdkMessage,
 } from '../shared/messages';
+import {
+  watchPayment,
+  type PaymentWatch,
+  type RealtimeSettings,
+} from '../realtime/payment-watch';
 import { returnPageUrl } from '../return/return-context';
 import { lookOf, type Look } from '../shared/look';
 import { readEmail } from './email';
@@ -29,8 +34,6 @@ import { checkoutSessionToken } from './session-token';
 // only. Next.js compiles this file.
 
 const LOG_PREFIX = '[PayBridge]';
-/** How often the page asks whether the Payment has ended. */
-const POLL_INTERVAL_MS = 2_000;
 const OPEN_ATTEMPT = new Set(['CREATED', 'PENDING']);
 
 /** The Pricing Plan and its Amount: the Payment's once started, the plan's before. */
@@ -82,7 +85,10 @@ export interface Screen {
 }
 
 /** Where the page is, as its address and its deployment say. */
-export interface CheckoutPageContext {
+export interface CheckoutPageContext extends Pick<
+  RealtimeSettings,
+  'realtimeUrl'
+> {
   readonly publishableKey: string | null;
   /** The host page's origin (null: not named, or not an origin). */
   readonly hostOrigin: string | null;
@@ -92,7 +98,7 @@ export interface CheckoutPageContext {
   readonly apiUrl: string;
 }
 
-export interface OpenInput extends CheckoutPageContext {
+export interface OpenInput extends CheckoutPageContext, RealtimeSettings {
   readonly show: (screen: Screen) => void;
   /** Aborted when the page goes away: nothing more is asked or shown. */
   readonly signal: AbortSignal;
@@ -165,7 +171,8 @@ class Checkout {
   private plan: PricingTablePlan | null = null;
   /** The Pricing Table's theme and main colour, for this page and the return page. */
   private look: Look = {};
-  private poll: ReturnType<typeof setTimeout> | undefined;
+  /** Says when to read the started Payment again, until it has ended. */
+  private watch: PaymentWatch | undefined;
   private finished = false;
   /** The attempt the Customer is looking at; a failure of it sends them back to the choice. */
   private shownAttemptId: string | null = null;
@@ -260,7 +267,7 @@ class Checkout {
     } else {
       this.showChoice();
     }
-    this.schedulePoll();
+    void this.follow(payment);
   }
 
   private header(): Header {
@@ -294,6 +301,8 @@ class Checkout {
           returnContext: this.returnContext(),
         },
       );
+      // A read may have told of the end meanwhile.
+      if (this.finished) return;
       this.payment = payment;
       if (this.settle(payment)) return;
       if (attempt.status === 'FAILED' || !attempt.nextAction) {
@@ -302,6 +311,7 @@ class Checkout {
       }
       this.showAttempt(attempt, true);
     } catch (error) {
+      if (this.finished) return;
       if (error instanceof CheckoutUnavailableError) return this.fail(error);
       console.warn(`${LOG_PREFIX} Could not start the attempt.`, error);
       this.showChoice(this.t.tryAgainLater);
@@ -344,15 +354,27 @@ class Checkout {
     });
   }
 
-  private schedulePoll(): void {
-    clearTimeout(this.poll);
+  /** Reads the Payment again whenever it is due, until the checkout is over. */
+  private async follow(started: CheckoutPayment): Promise<void> {
     if (this.finished || this.page.signal.aborted) return;
-    this.poll = setTimeout(() => void this.refresh(), POLL_INTERVAL_MS);
+    const watch = watchPayment({
+      realtimeUrl: this.page.realtimeUrl,
+      startRealtime: this.page.startRealtime,
+      payment: started,
+      read: () => this.api.payment(started.id),
+    });
+    this.watch = watch;
+    while (!this.finished) {
+      await watch.due();
+      if (!this.finished) await this.refresh();
+    }
   }
 
   private async refresh(): Promise<void> {
     try {
       const payment = await this.api.payment(this.payment!.id);
+      // The attempt just started may have told of the end meanwhile.
+      if (this.finished) return;
       this.payment = payment;
       if (this.settle(payment)) return;
       const attempt = payment.attempt;
@@ -364,10 +386,10 @@ class Checkout {
         this.showChoice(this.t.attemptFailed);
       }
     } catch (error) {
+      if (this.finished) return;
       if (error instanceof CheckoutUnavailableError) return this.fail(error);
       // A transient failure: keep polling.
     }
-    this.schedulePoll();
   }
 
   /** Shows the result once the Payment has ended; true if it has. */
@@ -399,6 +421,6 @@ class Checkout {
 
   private stop(): void {
     this.finished = true;
-    clearTimeout(this.poll);
+    this.watch?.stop();
   }
 }

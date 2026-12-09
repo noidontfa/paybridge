@@ -27,7 +27,8 @@ import { NextActionView } from './next-actions';
 type View<K extends CheckoutView['kind']> = Extract<CheckoutView, { kind: K }>;
 
 export function CheckoutPage(context: CheckoutPageContext) {
-  const { publishableKey, hostOrigin, checkoutUrl, apiUrl } = context;
+  const { publishableKey, hostOrigin, checkoutUrl, apiUrl, realtimeUrl } =
+    context;
   // `shown` counts the views: each is drawn afresh, so nothing (a disabled
   // button, a focused one) carries over from the one before it.
   const [{ screen, shown }, setState] = useState<{
@@ -45,12 +46,13 @@ export function CheckoutPage(context: CheckoutPageContext) {
       hostOrigin,
       checkoutUrl,
       apiUrl,
+      realtimeUrl,
       show: (next) =>
         setState((last) => ({ screen: next, shown: last.shown + 1 })),
       signal: gone.signal,
     });
     return () => gone.abort();
-  }, [publishableKey, hostOrigin, checkoutUrl, apiUrl]);
+  }, [publishableKey, hostOrigin, checkoutUrl, apiUrl, realtimeUrl]);
 
   return (
     <PageShell language={screen.language} look={screen.look}>

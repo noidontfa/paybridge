@@ -14,7 +14,8 @@ export default async function Page({
   // Rendered per request: for the deployment's settings and the policy's nonce.
   await connection();
   const { key, hostOrigin } = await searchParams;
-  const { checkoutUrl, apiUrl } = deployment().publicConfig;
+  const { publicConfig, realtimeUrl } = deployment();
+  const { checkoutUrl, apiUrl } = publicConfig;
   const named = [hostOrigin].flat()[0];
   return (
     <CheckoutPage
@@ -22,6 +23,7 @@ export default async function Page({
       hostOrigin={named && isOrigin(named) ? named : null}
       checkoutUrl={checkoutUrl}
       apiUrl={apiUrl}
+      realtimeUrl={realtimeUrl}
     />
   );
 }

@@ -144,6 +144,9 @@ importers:
       '@paybridge/price-card':
         specifier: workspace:*
         version: link:../../packages/price-card
+      '@paybridge/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
       '@paybridge/ui':
         specifier: workspace:*
         version: link:../../packages/ui

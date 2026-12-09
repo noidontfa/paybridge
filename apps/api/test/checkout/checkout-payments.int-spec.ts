@@ -1,3 +1,4 @@
+import { createPublicKey, verify } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -25,7 +26,7 @@ import {
   createOrganization,
   DEFAULT_ORGANIZATION_ID,
 } from '../setup/organizations.js';
-import { resetDatabase } from '../setup/reset-db.js';
+import { connectFakeGateway, resetDatabase } from '../setup/reset-db.js';
 import { createTestPrismaClient } from '../setup/test-prisma.js';
 import { signedInHttp } from '../setup/users.js';
 import { paymentListSchema } from '../contract/console/payments-list.js';
@@ -475,6 +476,7 @@ describe("reading a checkout Payment's status", () => {
       pricingPlan: { id: planId, name: 'Pro' },
       returnUrls: { successUrl: null, cancelUrl: null },
       returnContext: null,
+      realtimeTicket: expect.any(String),
       attempt: {
         id: attempt.body.attempt.id,
         gatewayId: 'fake',
@@ -555,6 +557,87 @@ describe("reading a checkout Payment's status", () => {
     expect(res.body.code).toBe('PAYMENT_NOT_FOUND');
     await startAttempt(created.body.id, 'fake').expect(404);
     await status('not-a-uuid').expect(404);
+  });
+});
+
+describe('the Checkout ticket', () => {
+  /** The ticket's claims, once its signature is checked against the JWKS. */
+  async function ticketClaims(ticket: string) {
+    const jwks = await request(server()).get('/.well-known/jwks.json');
+    const [header, claims, signature] = ticket.split('.') as [
+      string,
+      string,
+      string,
+    ];
+    const publicKey = createPublicKey({ key: jwks.body.keys[0], format: 'jwk' });
+    expect(
+      verify(
+        'sha256',
+        Buffer.from(`${header}.${claims}`),
+        { key: publicKey, dsaEncoding: 'ieee-p1363' },
+        Buffer.from(signature, 'base64url'),
+      ),
+    ).toBe(true);
+    return JSON.parse(Buffer.from(claims, 'base64url').toString()) as Record<
+      string,
+      unknown
+    >;
+  }
+
+  const ticketFor = (paymentId: string, mode: 'LIVE' | 'TEST') => ({
+    iss: 'paybridge',
+    aud: 'realtime',
+    jti: expect.any(String),
+    iat: NOW.getTime() / 1000,
+    exp: NOW.getTime() / 1000 + 60,
+    org: DEFAULT_ORGANIZATION_ID,
+    mode,
+    payment: paymentId,
+  });
+
+  it('comes with every create, resume and read of a Payment, for that Payment alone, new each time', async () => {
+    const planId = await createPricingPlan(prisma);
+    const body = { pricingPlanId: planId, sessionToken: SESSION };
+
+    const created = await start(body).expect(201);
+    const resumed = await start(body).expect(200);
+    const attempted = await startAttempt(created.body.id, 'fake').expect(201);
+    const read = await status(created.body.id).expect(200);
+
+    const claims = await Promise.all(
+      [created.body, resumed.body, attempted.body.payment, read.body].map(
+        (payment) => ticketClaims(payment.realtimeTicket),
+      ),
+    );
+    for (const each of claims) {
+      expect(each).toEqual(ticketFor(created.body.id, 'LIVE'));
+    }
+    expect(new Set(claims.map((each) => each.jti)).size).toBe(4);
+  });
+
+  it("names the Mode of the Payment's Publishable Key", async () => {
+    await connectFakeGateway(prisma, 'TEST');
+    const { key: testKey } = await createPublishableKey(
+      prisma,
+      DEFAULT_ORGANIZATION_ID,
+      [SHOP_ORIGIN],
+      'TEST',
+    );
+    const planId = await createPricingPlan(prisma, DEFAULT_ORGANIZATION_ID, {
+      mode: 'TEST',
+    });
+
+    const created = await start(
+      { pricingPlanId: planId, sessionToken: SESSION },
+      testKey,
+    ).expect(201);
+    const read = await status(created.body.id, testKey).expect(200);
+
+    for (const { realtimeTicket } of [created.body, read.body]) {
+      expect(await ticketClaims(realtimeTicket)).toEqual(
+        ticketFor(created.body.id, 'TEST'),
+      );
+    }
   });
 });
 
