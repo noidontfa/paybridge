@@ -22,4 +22,4 @@ No endpoint hands out tickets yet. Tickets 05 and 10 add those.
 
 - Signer: `ConnectionTicketSigner`, exported from `identity/port` (and by `IdentityModule`). It is the same instance as `AccessTokenService`, so one key and one JWKS.
 - Claim names on the wire. Both: `iss`, `aud`, `jti`, `iat`, `exp`, `org`, `mode` (`LIVE`/`TEST`). Console adds `sub` (User), `role`, `permissions`; Checkout adds `payment`. There is no `kind` claim: a Checkout ticket is the one with `payment`.
-- The claim types are in `identity/domain/services/connection-ticket-signer.ts` for now. Align them with `@paybridge/realtime/contract` (ticket 02) after merge.
+- The claim types, issuer, audience and lifetime are in `@paybridge/realtime/contract` (aligned when ticket 02 merged).

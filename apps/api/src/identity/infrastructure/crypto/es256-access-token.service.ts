@@ -8,6 +8,13 @@ import {
   verify,
   type KeyObject,
 } from 'node:crypto';
+import {
+  TICKET_AUDIENCE,
+  TICKET_ISSUER,
+  TICKET_LIFETIME_SECONDS,
+  type CheckoutTicketClaims,
+  type ConsoleTicketClaims,
+} from '@paybridge/realtime/contract';
 import { ACCESS_TOKEN_TTL_MS } from '../../domain/entities/refresh-token.js';
 import { PERMISSIONS, type Permission } from '../../domain/permissions.js';
 import { USER_ROLES, type UserRole } from '../../domain/entities/user.js';
@@ -16,19 +23,15 @@ import {
   type AccessClaims,
   type JsonWebKeySet,
 } from '../../domain/services/access-token.service.js';
-import {
-  CONNECTION_TICKET_TTL_SECONDS,
-  type CheckoutTicket,
-  type CheckoutTicketClaims,
-  type ConnectionTicketSigner,
-  type ConsoleTicket,
-  type ConsoleTicketClaims,
+import type {
+  CheckoutTicket,
+  ConnectionTicketSigner,
+  ConsoleTicket,
 } from '../../domain/services/connection-ticket-signer.js';
 
 export const TOKEN_ISSUER = 'paybridge';
 /** The `aud` of a login token: the only audience the API accepts. */
 const API_AUDIENCE = 'api';
-const REALTIME_AUDIENCE = 'realtime';
 
 const encode = (value: unknown): string =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -47,11 +50,11 @@ const epochSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
 function ticketClaims(now: Date) {
   const iat = epochSeconds(now);
   return {
-    iss: TOKEN_ISSUER,
-    aud: REALTIME_AUDIENCE,
+    iss: TICKET_ISSUER,
+    aud: TICKET_AUDIENCE,
     jti: randomUUID(),
     iat,
-    exp: iat + CONNECTION_TICKET_TTL_SECONDS,
+    exp: iat + TICKET_LIFETIME_SECONDS,
   } as const;
 }
 
