@@ -1,0 +1,40 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: lookup-07
+  family: lookup
+  language: en
+  question: What happened to Payment LIVE-1001?
+  principal: { role: OPERATOR, organization: default, mode: LIVE }
+  expect:
+    outcome: answer
+    citations: [payment:b191bd7b-638d-5692-9965-7b8bd06498ce]
+    mustInclude:
+      - { type: status, value: SUCCEEDED }
+      - { type: amount, value: 5000000, currency: VND }
+
+- id: lookup-09
+  family: lookup
+  language: vi
+  question: Payment SEED-AC02 đã thành công chưa, số tiền bao nhiêu?
+  principal: { role: OPERATOR, organization: acme, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:3c170db9-7215-51e3-925e-e68d6563798c]
+    mustInclude:
+      - { type: status, value: SUCCEEDED }
+      - { type: amount, value: 1250000, currency: VND }
+
+- id: lookup-11
+  family: lookup
+  language: en
+  question: What does the Customer have to do to finish paying it?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Show me Payment SEED-P06.
+      answer: Payment SEED-P06 is PENDING, 620,000 VND, with one PaymentTransaction at the Test Gateway.
+  expect:
+    outcome: answer
+    citations: [payment:a9b10b08-eb64-578d-b1fc-e42c5709d9d7]
+    mustInclude:
+      - { type: keyword, any: [voucher] }
+      - { type: keyword, any: [SEEDP06, Seed Bank] }
+  notes: Its NextAction is a VOUCHER at Seed Bank, code SEEDP06.

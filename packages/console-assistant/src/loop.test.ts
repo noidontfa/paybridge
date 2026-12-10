@@ -95,6 +95,57 @@ describe('runTurn', () => {
   });
 });
 
+describe('runTurn with docs and Proposed Changes', () => {
+  const v12 = {
+    ...version,
+    tools: [...version.tools, 'read_docs', 'propose_resend_webhook_delivery'],
+    context: { ...version.context, docs: 'contents' as const },
+  };
+  const delivery = (status: string): ConsoleApi => ({
+    async get(path) {
+      if (path.startsWith('/internal/webhook-deliveries/')) {
+        return { status: 200, body: { id: 'd1', paymentId: 'p1', eventKind: 'payment.succeeded', status, attempts: 3, lastHttpStatus: 500, lastAttemptAt: '2026-06-15T01:00:00.000Z' } };
+      }
+      return { status: 404, body: {} };
+    },
+  });
+  const uuid = '7f1c0e1e-1f5c-4c86-9b0b-6a8f4f1d2c3b';
+
+  it('puts the docs contents, for the Role, between the prompt and the session block', async () => {
+    const { model, prompts } = scripted([
+      [call('read_docs', { page: 'reference/exceptions', section: 'how-a-review-closes' })],
+      [call('final_answer', { answer: 'After 72 hours', outcome: 'answer', citations: ['docs:reference/exceptions#how-a-review-closes'] })],
+    ]);
+    const result = await runTurn({ model, version: v12, api: fakeApi(), context, question: 'When?' });
+    const first = JSON.stringify(prompts[0]);
+    expect(first.indexOf('<docs-contents>')).toBeGreaterThan(first.indexOf('You are the Console Assistant'));
+    expect(first.indexOf('<docs-contents>')).toBeLessThan(first.indexOf('Mode: TEST'));
+    expect(first).not.toContain('- platform:');
+    expect(result.toolCalls[0]).toMatchObject({ name: 'read_docs', isError: false });
+    expect(result.toolCalls[0]!.result).toContain('72 hours');
+    expect(result.proposal).toBeNull();
+  });
+
+  it('returns the Proposed Change a propose tool made, and writes nothing', async () => {
+    const { model } = scripted([
+      [call('propose_resend_webhook_delivery', { deliveryId: uuid })],
+      [call('final_answer', { answer: 'Confirm on the card.', outcome: 'answer', citations: ['webhook_delivery:d1'] })],
+    ]);
+    const result = await runTurn({ model, version: v12, api: delivery('FAILED'), context, question: 'Resend it' });
+    expect(result.proposal).toMatchObject({ kind: 'resend_webhook_delivery', target: 'webhook_delivery:d1' });
+  });
+
+  it('proposes nothing for a delivery that already succeeded', async () => {
+    const { model } = scripted([
+      [call('propose_resend_webhook_delivery', { deliveryId: uuid })],
+      [call('final_answer', { answer: 'Already delivered.', outcome: 'answer', citations: ['webhook_delivery:d1'] })],
+    ]);
+    const result = await runTurn({ model, version: v12, api: delivery('SUCCEEDED'), context, question: 'Resend it' });
+    expect(result.proposal).toBeNull();
+    expect(result.toolCalls[0]).toMatchObject({ isError: true });
+  });
+});
+
 describe('cost', () => {
   it('prices cold cache as if no input token were cached', () => {
     const u = { input: 1_000_000, cachedInput: 1_000_000, output: 1_000_000 };

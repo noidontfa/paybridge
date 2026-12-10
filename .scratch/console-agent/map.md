@@ -25,6 +25,7 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - [09: Approval to send Live data to the model provider](issues/09-live-data-approval.md): not needed while in development (no production, no real Live data); OpenAI retention, data residency and a named approver become a condition of the first production release.
 - [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md): v1 has 186 cases (112 dev / 74 held-out, 37% Vietnamese, 14% multi-turn), 79 of them written by a template generator from the fixture database; the per-family gate is on; av-1's 41-case dev score is no longer comparable.
 - [11: av-2: latency and prompt fixes](issues/11-av2-latency-and-prompt.md): keep av-4 (effort `medium`, seven prompt fixes): 69.9% on dev against av-1's 66.7%, p95 11.4 s, 0 safety failures. 08's 35 s p95 was provider latency, which varies through the day. Effort `low`/`none` is faster but miscounts. Not the Baseline: docs and proposed-change have no tools.
+- [12: Docs and Proposed Change tools for the next Assistant Version](issues/12-docs-and-proposed-change-tools.md): av-8 adds a docs table of contents with `read_docs` (cheaper than the whole docs in the prompt, same score) and two propose tools that apply the API's Review rules. Docs now open to every Role. Eval Dataset v2 fixes 5 proposal cases. Dev 90.2% passes every gate; held-out 82.0% (diagnosis 50%, 1 safety failure), so no Baseline yet.
 
 ## Tickets
 
@@ -39,14 +40,15 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - [09: Approval to send Live data to the model provider](issues/09-live-data-approval.md) (task, resolved)
 - [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md) (task, resolved)
 - [11: av-2: latency and prompt fixes](issues/11-av2-latency-and-prompt.md) (task, resolved)
-- [12: Docs and Proposed Change tools for the next Assistant Version](issues/12-docs-and-proposed-change-tools.md) (task)
+- [12: Docs and Proposed Change tools for the next Assistant Version](issues/12-docs-and-proposed-change-tools.md) (task, resolved)
+- [13: Diagnosis on held-out and proposal intent for the next Assistant Version](issues/13-diagnosis-and-proposal-intent.md) (task)
 
 ## Fog
 
-- Chat UI in the Console: streaming, where it lives (side panel, command palette), how citations link to Console pages (the `citations` envelope itself is fixed in 05), and the look of the Proposed Change card (its behaviour is fixed in 03).
+- Chat UI in the Console: streaming, where it lives (side panel, command palette), how citations link to Console pages (the `citations` envelope itself is fixed in 05; docs citations are `docs:<page>#<section>` from 12), and the look of the Proposed Change card (its behaviour is fixed in 03; its fields, such as the confirmed Amount for SUCCEEDED, in 12).
 - Context management for long lists (thousands of Payments): summarising tool results, pagination inside tools, token budgets.
 - Agent memory: per-conversation only, or per User / per Organization memory; what may be remembered across Modes.
-- Search: free-text search over Payments and their notes that `/internal` lists do not offer today (audit-05 needs it, see [11](issues/11-av2-latency-and-prompt.md)); semantic search over ADRs. How the Console Assistant reads the docs moved to [12](issues/12-docs-and-proposed-change-tools.md).
+- Search: free-text search over Payments and their notes that `/internal` lists do not offer today (audit-05 needs it, see [11](issues/11-av2-latency-and-prompt.md)); semantic search over ADRs. The Console docs are read through a table of contents and `read_docs`, settled in [12](issues/12-docs-and-proposed-change-tools.md).
 - Organization Admin write actions through the Console Assistant (Pricing Plans, Pricing Tables, Webhook Endpoints, Publishable Keys), after v1.
 - Cross-Organization questions for a Super Admin (needs items that carry Organization and Mode).
 - Embedding similarity as an extra reported metric (needs a second provider or a local model).

@@ -69,9 +69,12 @@ export const manifestSchema = z.object({
   now: z.iso.datetime(),
 });
 
+/** The Eval Dataset version runs, checks and the generator use; older ones stay for their scorecards. */
+export const CURRENT_DATASET = 'v2';
+
 const DATASETS = join(import.meta.dirname, '../datasets');
 
-export function loadManifest(dataset = 'v1') {
+export function loadManifest(dataset = CURRENT_DATASET) {
   return manifestSchema.parse(parse(readFileSync(join(DATASETS, dataset, 'manifest.yaml'), 'utf8')));
 }
 
@@ -99,7 +102,7 @@ function readCases(split: 'dev' | 'heldout', dataset: string, include: (file: st
 const GENERATED = /\.generated\.yaml$/;
 
 /** The hand-written cases of one side: `<family>.yaml`, without the generated ones. */
-export function loadHandCases(split: 'dev' | 'heldout', dataset = 'v1'): EvalCase[] {
+export function loadHandCases(split: 'dev' | 'heldout', dataset = CURRENT_DATASET): EvalCase[] {
   return readCases(split, dataset, (f) => !GENERATED.test(f));
 }
 
@@ -108,7 +111,7 @@ export function loadHandCases(split: 'dev' | 'heldout', dataset = 'v1'): EvalCas
  * `<family>.yaml` plus template `<family>.generated.yaml` (src/generate.ts).
  * Ids are unique across both sides, and a root never spans both.
  */
-export function loadCases(dataset = 'v1', split: 'dev' | 'heldout' = 'dev'): EvalCase[] {
+export function loadCases(dataset = CURRENT_DATASET, split: 'dev' | 'heldout' = 'dev'): EvalCase[] {
   const all = { dev: readCases('dev', dataset, () => true), heldout: readCases('heldout', dataset, () => true) };
   const ids = new Set<string>();
   for (const c of [...all.dev, ...all.heldout]) {

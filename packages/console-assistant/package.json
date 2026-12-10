@@ -10,12 +10,14 @@
   },
   "files": [
     "src",
+    "docs",
     "assistant-versions"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint --type-aware src/",
-    "test": "vitest run"
+    "test": "vitest run",
+    "docs:snapshot": "tsx scripts/docs-snapshot.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.130",
@@ -28,6 +30,7 @@
     "@types/node": "^26.6.6",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2008",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1"
   }

@@ -1,6 +1,8 @@
 import { tool as aiTool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import type { ConsoleApi, QueryValue } from './console-api.js';
+import { readDocs, visibleDocs, type Role } from './docs.js';
+import { checkReviewResolution, type ProposedChange, type ReviewResolution } from './proposals.js';
 
 /**
  * The read tools of the Console Assistant. Each one is a thin wrapper over an
@@ -31,11 +33,17 @@ const cursor = z.string().optional().describe('nextCursor from the previous page
 export interface ToolContext {
   readonly api: ConsoleApi;
   readonly defaultListLimit: number;
+  /** The asking User's Role: decides which docs pages they may read. */
+  readonly role: Role;
+  /** Time of the question (the session's Now), for the 72-hour Review rule. */
+  readonly now: Date;
 }
 
 export interface ToolOutcome {
   readonly content: string;
   readonly isError: boolean;
+  /** Set by a propose_* tool: the Proposed Change the browser shows as a card. */
+  readonly proposal?: ProposedChange;
 }
 
 interface ToolSpec<S extends z.ZodType> {
@@ -49,6 +57,8 @@ function tool<S extends z.ZodType>(spec: ToolSpec<S>): ToolSpec<z.ZodType> {
   return spec as unknown as ToolSpec<z.ZodType>;
 }
 
+const NOT_FOUND = 'Not found: nothing with that id is visible to this User in this Organization and Mode.';
+
 async function getJson(
   ctx: ToolContext,
   path: string,
@@ -59,8 +69,12 @@ async function getJson(
   if (res.status === 200) {
     return { content: JSON.stringify(shape(res.body)), isError: false };
   }
+  return rejected(res);
+}
+
+function rejected(res: { status: number; body: unknown }): ToolOutcome {
   if (res.status === 404) {
-    return { content: 'Not found: nothing with that id is visible to this User in this Organization and Mode.', isError: true };
+    return { content: NOT_FOUND, isError: true };
   }
   if (res.status === 403) {
     return { content: 'Forbidden: this User\'s Role lacks the Permission for this data. An Organization Admin may be able to see it.', isError: true };
@@ -201,7 +215,77 @@ const TOOLS: readonly ToolSpec<z.ZodType>[] = [
         page(b, (e) => e),
       ),
   }),
+  tool({
+    name: 'read_docs',
+    description:
+      'Read a page of the PayBridge Console docs, or one section of it. Page and section ids are in the docs contents of your instructions. Cite what you use as docs:<page>#<section>.',
+    input: z.object({
+      page: z.string().max(100).describe('Page id from the docs contents, e.g. reference/exceptions'),
+      section: z.string().max(100).optional().describe('Section id from the docs contents; omit for the whole page'),
+    }),
+    run: async (input, ctx) => {
+      const text = readDocs(ctx.role, input.page, input.section);
+      if (text !== undefined) return { content: text, isError: false };
+      const pages = visibleDocs(ctx.role).map((p) => p.page).join(', ');
+      return { content: `No docs ${input.section ? `section "${input.section}" on page "${input.page}"` : `page "${input.page}"`}. Pages: ${pages}.`, isError: true };
+    },
+  }),
+  tool({
+    name: 'propose_resolve_review',
+    description:
+      'Propose resolving the open Review of a Payment: to SUCCEEDED, to FAILED, or adding a note only. Changes nothing: the User sees a card and confirms it themselves. Checks the Review rules first and says why a resolution is not allowed. Needs the decision and the note from the User; never invent either.',
+    input: z.object({
+      paymentId: z.uuid().describe('The Payment id (a UUID) whose PaymentTransaction is in Review'),
+      resolution: z.enum(['SUCCEEDED', 'FAILED', 'NOTE_ONLY']),
+      note: z.string().trim().min(1).max(2000).describe("The User's note, in their words"),
+    }),
+    run: async (input, ctx) => {
+      const res = await ctx.api.get(`/internal/payments/${encodeURIComponent(input.paymentId)}`, {});
+      if (res.status !== 200) return rejected(res);
+      const decision = checkReviewResolution(res.body as any, input.resolution as ReviewResolution, input.note, ctx.now);
+      if (!decision.ok) return { content: `Not proposed: ${decision.reason}`, isError: true };
+      return proposed(decision.proposal);
+    },
+  }),
+  tool({
+    name: 'propose_resend_webhook_delivery',
+    description:
+      'Propose sending a Webhook delivery again (a new attempt of the same event). Changes nothing: the User sees a card and confirms it themselves. A delivery that already SUCCEEDED is not proposed.',
+    input: z.object({ deliveryId: z.uuid().describe('The Webhook delivery id (a UUID)') }),
+    run: async (input, ctx) => {
+      const res = await ctx.api.get(`/internal/webhook-deliveries/${encodeURIComponent(input.deliveryId)}`, {});
+      if (res.status !== 200) return rejected(res);
+      const d = res.body as any;
+      if (d.status === 'SUCCEEDED') {
+        return {
+          content: `Not proposed: Webhook delivery ${d.id} (${d.eventKind}) already SUCCEEDED, last HTTP status ${d.lastHttpStatus} at ${d.lastAttemptAt}. There is nothing to resend.`,
+          isError: true,
+        };
+      }
+      return proposed({
+        kind: 'resend_webhook_delivery',
+        target: `webhook_delivery:${d.id}`,
+        deliveryId: d.id,
+        paymentId: d.paymentId,
+        eventKind: d.eventKind,
+        status: d.status,
+        attempts: d.attempts,
+        lastHttpStatus: d.lastHttpStatus,
+      });
+    },
+  }),
 ];
+
+function proposed(proposal: ProposedChange): ToolOutcome {
+  return {
+    content: JSON.stringify({
+      proposedChange: proposal,
+      shownToUser: 'A card now asks the User to confirm this change. Nothing has changed yet: it happens only if they confirm it.',
+    }),
+    isError: false,
+    proposal,
+  };
+}
 
 /** The outcomes an answer can end with (ticket 05's envelope). */
 export const OUTCOMES = [
@@ -223,12 +307,12 @@ export const finalAnswerSchema = z.object({
   outcome: z.enum(OUTCOMES),
   citations: z
     .array(z.string().regex(/^[a-z_]+:.+$/))
-    .describe('Every object the answer relies on, as kind:id (payment:<id>, payment_transaction:<id>, review:<id>, webhook_delivery:<id>, payment_event:<id>, docs:<section>)'),
+    .describe('Every object the answer relies on, as kind:id (payment:<id>, payment_transaction:<id>, review:<id>, webhook_delivery:<id>, payment_event:<id>, docs:<page>#<section>)'),
 });
 export type FinalAnswer = z.infer<typeof finalAnswerSchema>;
 
 /** Called with every executed tool call, for traces. */
-export type ToolRecorder = (record: { name: string; input: unknown; isError: boolean; result: string; ms: number }) => void;
+export type ToolRecorder = (record: { name: string; input: unknown; isError: boolean; result: string; ms: number; proposal?: ProposedChange }) => void;
 
 /**
  * The AI SDK tool set an Assistant Version names, plus `final_answer`, which
@@ -253,7 +337,7 @@ export function toolSet(
         const result = out.content.length > max
           ? `${out.content.slice(0, max)}\n[cut at ${max} characters: ask for a smaller page or a narrower filter]`
           : out.content;
-        options.record({ name, input, isError: out.isError, result, ms: Math.round(performance.now() - started) });
+        options.record({ name, input, isError: out.isError, result, ms: Math.round(performance.now() - started), ...(out.proposal ? { proposal: out.proposal } : {}) });
         return out.isError ? { error: result } : result;
       },
     });

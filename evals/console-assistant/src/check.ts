@@ -3,7 +3,7 @@ import { PrismaClient } from '../../../apps/api/src/generated/prisma/client.js';
 import { buildFixture, FIXTURE_NOW, FIXTURE_VERSION } from '../fixture/build.js';
 import { ACME_ORGANIZATION_ID, DEFAULT_ORGANIZATION_ID } from '../fixture/ids.js';
 import { generatedFiles, readFixture, splitAndNumber, staleFiles, templateCases } from './generate.js';
-import { loadCases, loadManifest, type EvalCase } from './schema.js';
+import { CURRENT_DATASET, loadCases, loadManifest, type EvalCase } from './schema.js';
 
 /**
  * Fixture drift check (ticket 05): builds the fixture and checks that every
@@ -51,7 +51,7 @@ export async function checkDataset(databaseUrl: string): Promise<string[]> {
         else if (!crossing && !at.has(scope)) problems.push(`${c.id}: ${ref} is not in ${scope}`);
       }
     };
-    for (const split of ['dev', 'heldout'] as const) loadCases('v1', split).forEach(check);
+    for (const split of ['dev', 'heldout'] as const) loadCases(CURRENT_DATASET, split).forEach(check);
   } finally {
     await prisma.$disconnect();
   }

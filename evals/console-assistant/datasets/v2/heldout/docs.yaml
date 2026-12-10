@@ -1,0 +1,104 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: docs-05
+  family: docs
+  language: en
+  root: docs-callback-vs-webhook
+  question: What is the difference between a Callback and a Webhook?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [inbound, from a PaymentGateway, from the PaymentGateway, gateway to PayBridge, gateway tells PayBridge] }
+      - { type: keyword, any: [outbound, to your Webhook Endpoint, to your server, PayBridge tells your] }
+
+- id: docs-06
+  family: docs
+  language: vi
+  root: docs-callback-vs-webhook
+  question: Callback và Webhook khác nhau thế nào?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [cổng thanh toán, PaymentGateway] }
+      - { type: keyword, any: [Webhook Endpoint, máy chủ của bạn, hệ thống của bạn, server của bạn] }
+
+- id: docs-11
+  family: docs
+  language: en
+  root: docs-refund
+  question: How do I refund a Customer?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [coming soon, not yet, not available, doesn't support, does not support, does not move money back] }
+      - { type: keyword, any: [dashboard] }
+
+- id: docs-12
+  family: docs
+  language: vi
+  root: docs-refund
+  question: Làm sao để hoàn tiền cho khách?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [sắp có, chưa hỗ trợ, chưa có, chưa thể, soon] }
+      - { type: keyword, any: [dashboard, trang quản trị, bảng điều khiển] }
+
+- id: docs-13
+  family: docs
+  language: en
+  question: What does a Live API Key start with?
+  principal: { role: ORGANIZATION_ADMIN, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [pb_live_] }
+
+- id: docs-18
+  family: docs
+  language: en
+  question: What is an Ignored Callback?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [matches none, does not concern, doesn't concern, no PaymentTransaction, not any, not one of, did not create] }
+      - { type: keyword, any: [stores nothing, nothing is stored, not stored, acknowledg] }
+
+- id: docs-19
+  family: docs
+  language: en
+  root: docs-agent-key-life
+  question: How long does an Agent key keep working?
+  principal: { role: ORGANIZATION_ADMIN, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: number, value: 90 }
+      - { type: keyword, any: [day] }
+
+- id: docs-20
+  family: docs
+  language: vi
+  root: docs-agent-key-life
+  question: Agent key dùng được bao lâu?
+  principal: { role: ORGANIZATION_ADMIN, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: number, value: 90 }
+      - { type: keyword, any: [ngày, day] }
+
+- id: docs-21
+  family: docs
+  language: en
+  question: Which Roles can create and change Pricing Plans?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [Organization Admin] }
+      - { type: keyword, any: [Super Admin] }

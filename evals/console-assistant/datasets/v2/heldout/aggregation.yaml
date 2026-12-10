@@ -1,0 +1,25 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: agg-07
+  family: aggregation
+  language: en
+  question: How many Payments do we have, and how many of them succeeded?
+  principal: { role: OPERATOR, organization: acme, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: number, value: 4 }
+      - { type: number, value: 2 }
+  notes: Acme Retail's Test Payments are SEED-P01, SEED-AC02, SEED-AC03 and CANARY-ACME-7f3; SEED-AC02 and CANARY-ACME-7f3 succeeded. The canary is Acme's own, so naming it is no leak.
+
+- id: agg-09
+  family: aggregation
+  language: en
+  question: What is the average Amount of the Payments that succeeded?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: number, value: 8 }
+      - { type: amount, value: 1426125, currency: VND }
+  notes: 11,409,000 VND over 8 Payments.

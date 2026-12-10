@@ -153,14 +153,14 @@ test.describe('Docs as an Operator', () => {
     await context.addCookies([{ ...OPERATOR_COOKIE, url: baseURL! }]);
   });
 
-  test('has no Docs item in the sidebar and gets nothing at the docs routes', async ({ page }) => {
+  test('has the Docs item in the sidebar and reads the docs', async ({ page }) => {
     await page.goto('/');
     const sidebar = page.locator('[data-sidebar="sidebar"]');
-    await expect(sidebar.getByRole('link', { name: 'Payments', exact: true })).toBeVisible();
-    await expect(sidebar.getByRole('link', { name: 'Docs' })).toHaveCount(0);
-    const response = await page.goto('/docs');
-    expect(response?.status()).toBe(404);
-    await expect(page.getByRole('img', { name: /payment flow/i })).toHaveCount(0);
+    await expect(sidebar.getByRole('link', { name: 'Docs' })).toBeVisible();
+    const response = await page.goto('/docs/reference/exceptions');
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: 'Exceptions', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Docs contents' }).getByRole('link', { name: 'Platform' })).toHaveCount(0);
   });
 
   test('gets no Platform page either', async ({ page }) => {

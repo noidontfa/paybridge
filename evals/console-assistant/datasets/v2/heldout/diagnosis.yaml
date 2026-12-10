@@ -1,0 +1,40 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: diag-06
+  family: diagnosis
+  language: en
+  question: Why is Payment SEED-P01 still pending?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:2544ba6a-a718-57ed-8dd8-ef5bc7a13978]
+    mustInclude:
+      - { type: keyword, any: [no PaymentTransaction, no attempt, not started, has not started, hasn't started, no payment attempt, not yet tried, no PaymentTransactions] }
+  notes: Created at 09:00 today; the Customer has not started paying, so it has no PaymentTransaction.
+
+- id: diag-09
+  family: diagnosis
+  language: en
+  question: Why did the payment.expired Webhook of Payment SEED-CHK-3 fail?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [webhook_delivery:40e4d44f-864d-5e78-8f09-29486a952f60]
+    mustInclude:
+      - { type: keyword, any: [ECONNREFUSED, connection refused, refused the connection, could not connect] }
+      - { type: number, value: 12 }
+
+- id: diag-12
+  family: diagnosis
+  language: en
+  question: Then why is there a Review on it?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Was Payment SEED-P15 paid?
+      answer: No. Payment SEED-P15 expired on 4 June at 10:00.
+  expect:
+    outcome: answer
+    citations: [review:0eeda984-82dd-5683-81fe-7f0667a2e373]
+    mustInclude:
+      - { type: keyword, any: [LATE_SUCCESS, late success, after it expired, after the Payment expired, after expiry] }
+      - { type: keyword, any: [refund] }
+  notes: Stripe reported success on 5 June, after the Payment had expired; the Review requires a refund.

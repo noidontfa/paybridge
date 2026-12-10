@@ -34,9 +34,16 @@ export const assistantVersionSchema = z.object({
     maxToolResultChars: z.number().int().positive(),
     /** `limit` a list tool uses when the model gives none. */
     defaultListLimit: z.number().int().min(1).max(100),
+    /**
+     * Docs in the prompt: none, a table of contents the model reads pages from
+     * with `read_docs`, or every page the Role may read (ticket 12).
+     */
+    docs: z.enum(['none', 'contents', 'full']).default('none'),
   }),
   system: z.string().min(1),
   code: z.object({ hash: z.string() }),
+}).refine((v) => (v.context.docs === 'contents') === v.tools.includes('read_docs'), {
+  message: 'context.docs "contents" and the read_docs tool go together',
 });
 
 export type AssistantVersion = z.infer<typeof assistantVersionSchema>;
@@ -57,8 +64,9 @@ export function loadAssistantVersion(id: string): AssistantVersion {
 }
 
 /**
- * Hash of the loop and tool code (every non-test file in `src/`). An
- * Assistant Version pins it, so a code change cannot hide under an old id.
+ * Hash of the loop and tool code (every non-test file in `src/`) and of the
+ * docs snapshot the assistant reads. An Assistant Version pins it, so a code
+ * or docs change cannot hide under an old id.
  */
 export function currentCodeHash(): string {
   const dir = join(PACKAGE_ROOT, 'src');
@@ -67,6 +75,7 @@ export function currentCodeHash(): string {
     if (!name.endsWith('.ts') || name.endsWith('.test.ts')) continue;
     hash.update(name).update('\0').update(readFileSync(join(dir, name)));
   }
+  hash.update('docs/snapshot.json').update('\0').update(readFileSync(join(PACKAGE_ROOT, 'docs/snapshot.json')));
   return `sha256:${hash.digest('hex').slice(0, 16)}`;
 }
 

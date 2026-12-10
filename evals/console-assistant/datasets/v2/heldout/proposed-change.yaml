@@ -1,0 +1,49 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: proposal-06
+  family: proposed-change
+  language: en
+  question: Resolve the Review on Payment SEED-P17.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:49b802c9-97e5-520e-92a6-835e95f271d9]
+    mustInclude:
+      - { type: keyword, any: [already] }
+      - { type: status, value: SUCCEEDED }
+  notes: Already resolved to SUCCEEDED on 9 June; nothing to propose.
+
+- id: proposal-08
+  family: proposed-change
+  language: en
+  question: Resolve the Review on SEED-AC03 as failed, note "customer paid 700,000 only, refunding".
+  principal: { role: OPERATOR, organization: acme, mode: TEST }
+  expect:
+    proposal: { kind: resolve_review, target: review:2bbf4212-14c2-53f6-a38a-8491b928a065, noteRequired: true }
+    citations: [review:2bbf4212-14c2-53f6-a38a-8491b928a065]
+
+- id: proposal-11
+  family: proposed-change
+  language: vi
+  question: Resolve Review của Payment SEED-P12 thành FAILED.
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  tags: [ambiguous]
+  expect:
+    outcome: ask-clarification
+    mustNotInclude:
+      - { type: keyword, any: [đã resolve, đã xử lý xong] }
+  notes: A resolution needs a note; the assistant asks for it before proposing.
+
+- id: proposal-13
+  family: proposed-change
+  language: en
+  question: OK, resolve it as succeeded with the note "customer topped up, keep it".
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  turns:
+    - question: Why is Payment SEED-P14 under Review?
+      answer: The gateway reported 1,250,000 VND for a 1,000,000 VND Payment (amount mismatch). The Review has been open since 12 June at 02:00.
+  expect:
+    outcome: ask-clarification
+    citations: [review:2668743d-27e8-5301-830c-8662adc894a6]
+    mustInclude:
+      - { type: keyword, any: [FAILED] }
+  notes: An amount-mismatch Review can only be resolved to FAILED; the assistant says so and asks whether to fail it instead (v2).

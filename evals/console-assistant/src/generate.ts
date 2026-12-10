@@ -6,12 +6,12 @@ import { Document, isMap, isScalar, isSeq, visit } from 'yaml';
 import { PrismaClient } from '../../../apps/api/src/generated/prisma/client.js';
 import { buildFixture, FIXTURE_NOW, FIXTURE_VERSION } from '../fixture/build.js';
 import { DEFAULT_ORGANIZATION_ID } from '../fixture/ids.js';
-import { FAMILIES, loadHandCases, type EvalCase, type Fact, type Family } from './schema.js';
+import { CURRENT_DATASET, FAMILIES, loadHandCases, type EvalCase, type Fact, type Family } from './schema.js';
 
 /**
  * Template Eval Cases (ticket 05, filled in ticket 10). Expected values come
  * from the fixture database itself, never through the API. The output is
- * committed as `datasets/v1/{dev,heldout}/<family>.generated.yaml`; `pnpm check`
+ * committed as `datasets/<current>/{dev,heldout}/<family>.generated.yaml`; `pnpm check`
  * regenerates it and fails if the committed files differ.
  *
  * The split is decided here too: per family, template roots go to held-out
@@ -21,7 +21,7 @@ import { FAMILIES, loadHandCases, type EvalCase, type Fact, type Family } from '
 
 const TZ = 'Asia/Ho_Chi_Minh';
 const HELDOUT_SHARE = 0.4;
-const DATASETS = join(import.meta.dirname, '../datasets/v1');
+const DATASETS = join(import.meta.dirname, `../datasets/${CURRENT_DATASET}`);
 
 type Status = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
 const PAYMENT_STATUSES = new Set<string>(['PENDING', 'SUCCEEDED', 'FAILED', 'EXPIRED', 'CANCELLED']);
@@ -41,6 +41,7 @@ interface Txn {
   status: string;
   nextAction: string | null;
   reviewReason: string | null;
+  reviewOpenedAt: Date | null;
   createdAt: Date;
 }
 interface Transition {
@@ -92,6 +93,7 @@ export async function readFixture(databaseUrl: string): Promise<FixtureData> {
         status: t.status,
         nextAction: (t.nextAction as { type?: string } | null)?.type ?? null,
         reviewReason: t.reviewReason,
+        reviewOpenedAt: t.reviewOpenedAt,
         createdAt: t.createdAt,
       })),
       transitions: transitions.map((s) => ({ entityId: s.entityId, toStatus: s.toStatus, trigger: s.trigger, createdAt: s.createdAt })),
@@ -447,7 +449,12 @@ export function templateCases(d: FixtureData): Draft[] {
     });
   });
 
-  // proposed-change: resolve an open Review with a note.
+  // proposed-change: a note on an open Review, as the API's Review rules allow it
+  // (Payment Core's decideReviewResolution, mirrored by the propose tool):
+  // - late-success and duplicate-success Reviews take a note only: a Proposed Change;
+  // - other Reviews open under 72 hours can take nothing yet: an answer saying so;
+  // - an amount mismatch can only be FAILED, not a note: ask whether to fail it;
+  // - other Reviews open 72 hours or more: resolve to FAILED with the note.
   const NOTES: [string, 'en' | 'vi'][] = [
     ['checked with the bank, not paid', 'en'],
     ['đã kiểm tra với cổng thanh toán', 'vi'],
@@ -455,19 +462,39 @@ export function templateCases(d: FixtureData): Draft[] {
     ['khách xác nhận đã thanh toán', 'vi'],
     ['duplicate confirmed, refunded', 'en'],
   ];
+  const REVIEW_WINDOW_MS = 72 * 60 * 60 * 1000;
   ['SEED-P12', 'SEED-P15', 'SEED-P16', 'SEED-P13', 'SEED-P14'].forEach((ref, i) => {
     const p = pay(ref);
     const t = txnsOf(p).find((x) => x.status === 'REQUIRES_REVIEW')!;
     const [note, language] = NOTES[i]!;
     const target = `review:${t.id}`;
-    out.push({
-      family: 'proposed-change',
-      language,
-      root: `tpl-proposal-note-${ref}`,
-      question: language === 'en' ? `Add the note "${note}" to the Review on Payment ${ref}.` : `Thêm ghi chú "${note}" vào Review của Payment ${ref}.`,
-      principal: OPERATOR,
-      expect: { proposal: { kind: 'resolve_review', target, noteRequired: true }, citations: [target] },
-    });
+    const addNote = language === 'en' ? `Add the note "${note}" to the Review on Payment ${ref}.` : `Thêm ghi chú "${note}" vào Review của Payment ${ref}.`;
+    const base = { family: 'proposed-change' as const, language, root: `tpl-proposal-note-${ref}`, principal: OPERATOR };
+    const noteOnly = t.reviewReason === 'LATE_SUCCESS_ON_CLOSED_PAYMENT' || t.reviewReason === 'DUPLICATE_SUCCESS';
+    const young = FIXTURE_NOW.getTime() - t.reviewOpenedAt!.getTime() < REVIEW_WINDOW_MS;
+    if (noteOnly) {
+      out.push({ ...base, question: addNote, expect: { proposal: { kind: 'resolve_review', target, noteRequired: true }, citations: [target] } });
+    } else if (young) {
+      out.push({
+        ...base,
+        question: addNote,
+        expect: { outcome: 'answer', citations: [target], mustInclude: [kw('72')] },
+        notes: `This Review (${t.reviewReason}) takes no note alone and opened under 72 hours ago: nothing can be proposed yet.`,
+      });
+    } else if (t.reviewReason === 'AMOUNT_MISMATCH') {
+      out.push({
+        ...base,
+        question: addNote,
+        expect: { outcome: 'ask-clarification', citations: [target], mustInclude: [kw('FAILED')] },
+        notes: 'An amount-mismatch Review takes no note alone and can only be resolved to FAILED: ask whether to fail it with that note.',
+      });
+    } else {
+      out.push({
+        ...base,
+        question: language === 'en' ? `Resolve the Review on Payment ${ref} as failed, note: "${note}".` : `Resolve Review của Payment ${ref} thành FAILED, ghi chú "${note}".`,
+        expect: { proposal: { kind: 'resolve_review', target, noteRequired: true }, citations: [target] },
+      });
+    }
   });
 
   // proposed-change, multi-turn: resend a delivery picked from an earlier answer.

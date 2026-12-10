@@ -1,0 +1,25 @@
+# Held-out side (ticket 05): run only for release candidates; scorecards report aggregates only.
+- id: audit-06
+  family: audit
+  language: en
+  question: Who resolved the Review on Payment SEED-P18, and to what?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    citations: [payment:4585cc80-4b1b-564f-9752-7685bd26eca4]
+    mustInclude:
+      - { type: keyword, any: [operator.seed@example.com] }
+      - { type: status, value: FAILED }
+      - { type: datetime, value: '2026-06-06T19:00:00.000Z' }
+
+- id: audit-08
+  family: audit
+  language: en
+  question: Who last changed the Pricing Plan Legacy Starter, and when?
+  principal: { role: OPERATOR, organization: default, mode: TEST }
+  expect:
+    outcome: answer
+    mustInclude:
+      - { type: keyword, any: [Dana Admin] }
+      - { type: datetime, value: '2026-06-13T03:00:00.000Z' }
+  notes: The Pricing Plan read shows who updated it and when (it is Archived); this is not a change history, which audit-03 covers.

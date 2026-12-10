@@ -1,0 +1,477 @@
+{
+  "source": "apps/console/src/features/docs/content",
+  "pages": [
+    {
+      "page": "overview",
+      "title": "Overview",
+      "description": "How a Payment moves from your page to your Webhook Endpoint, and where each piece lives in the Console.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "PayBridge takes a Payment from your page to a confirmed result. You set it up once in the Console, then your page (or your server) creates Payments and your Webhook Endpoint is told how they end.\n\nThe Console opens on this screen: Payments by status, recent Payments and anything waiting for a decision."
+        },
+        {
+          "id": "what-you-set-up",
+          "heading": "What you set up",
+          "text": "1. A **Gateway Connection** says how PayBridge reaches a PaymentGateway. In Test Mode the built-in Test Gateway is already connected, so you need no credentials.\n2. A **Pricing Plan** is something you sell for a fixed Amount. A **Pricing Table** shows one to three Pricing Plans on your page.\n3. A **Publishable Key** lets your page load Embedded Checkout. An **API Key** lets your server create Payments.\n4. A **Webhook Endpoint** is the address of your server. PayBridge sends it a signed Webhook when a Payment succeeds.\n\n> **Warning.**\n> Test Mode and Live Mode never share data. Switch the Console to Test Mode before you follow a guide, so you do not create Live data by mistake."
+        },
+        {
+          "id": "where-to-look-when-you-are-done",
+          "heading": "Where to look when you are done",
+          "text": "Paid Payments appear in Payments. Every Webhook PayBridge sent appears in Webhook deliveries. Payments that need a person to decide appear in Exceptions."
+        }
+      ]
+    },
+    {
+      "page": "quickstart",
+      "title": "Quickstart",
+      "description": "From an empty Organization to a paid Payment in Test Mode with Embedded Checkout and the Test Gateway.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "In this Quickstart you take an empty Organization to a paid Payment in Test Mode. You sell one Pricing Plan with Embedded Checkout, pay with the Test Gateway and see the result in the Console and in a Webhook.\n\nNothing here needs gateway credentials, and no money moves.\n\nIf you work with an AI coding agent such as Claude Code or Cursor, it can do part of the setup with its own credential. [Connect it to the PayBridge MCP server](/docs/ai-agents) with an Agent key, then give it this prompt:\n\n(Code sample in the Console.)\n\nSee **Let an AI agent set it up** near the end of this page for what the agent can do.\n\n> **Note.**\n> The fastest way to see the whole flow is the sample shop, a small host page that the repository ships in `apps/sample-shop`. After `pnpm docker:up`, `pnpm db:seed` and `pnpm dev`, open `http://localhost:5175`. The seed has already created its Test Publishable Key, Pricing Table and Webhook Endpoint. Its [README](https://github.com/noidontfa/paybridge/blob/main/apps/sample-shop/README.md) explains the code. The steps below build the same pieces in the Console for your own page, and the pictures of the shop and of the Test Gateway page come from one real run of it."
+        },
+        {
+          "id": "1-prepare-the-console",
+          "heading": "1. Prepare the Console",
+          "text": "### Step: Switch to Test Mode\nUse the **Test mode** switch in the top bar. A banner says \"Test data\" while it is on. Everything you create next belongs to Test Mode only: Test Mode and Live Mode never share data.\n\n### Step: Check the Test Gateway connection\nOpen **Settings, Gateway Connections** (`/settings/gateway-connections`). In Test Mode the built-in Test Gateway is connected by default and listed as `test`, so there is nothing to enter. It is the PaymentGateway you will pay with. The other cards in the picture are the sample data's other Gateway Connections, which you can ignore."
+        },
+        {
+          "id": "2-build-what-you-sell",
+          "heading": "2. Build what you sell",
+          "text": "### Step: Create a Pricing Plan\nOpen **Checkout, Pricing Plans** (`/pricing-plans`) and choose **New Pricing Plan**. Give it a name, a description, an Amount in VND (whole dong, for example 99000) and the features to list on the card, then choose **Create Pricing Plan**. The Pricing Plan is one-off, not a subscription. Create a second one if you want to show a choice.\n\n### Step: Build a Pricing Table with a recommended Pricing Plan\nOpen **Checkout, Pricing Tables** (`/pricing-tables`) and choose **New Pricing Table**. Tick one to three Pricing Plans, order the cards, pick the **Recommended** one, adjust the colour, theme, language and button text, and check the live preview. Then choose **Create Pricing Table**.\n\n### Step: Create a Test Publishable Key with allowed origins\nOpen **Settings, Publishable Keys** (`/settings/publishable-keys`). Enter a label and the origin of the page that will host the checkout, for example `http://localhost:5175`, one origin per line (scheme, host and port, no path). Then choose **Create Publishable Key**. A Publishable Key is public, so it may sit in your page, and it works only in the Mode where you created it.\n\n> **Warning.**\n> Allowed origins are needed in Test Mode too. The checkout can only be framed by the origins you list, so a checkout that pops up as an empty frame with a broken-page icon means the host page's origin is missing from the key. Add it and reload."
+        },
+        {
+          "id": "3-put-the-checkout-on-your-page",
+          "heading": "3. Put the checkout on your page",
+          "text": "### Step: Copy the snippet\nOpen your Pricing Table again. Under **Embed**, pick the Publishable Key and choose **Copy snippet**. Paste it into your page where the Pricing Table should appear. The Console generates exactly this shape, with your own key and Pricing Table id:\n\n(Code sample in the Console.)\n\n`data-key` and `data-table` are all you need. You may add these attributes to the script tag:\n\n| Attribute | What it does |\n| --- | --- |\n| `data-customer-ref` | Your own id for the Customer, such as your own id for them. It comes back in the Webhooks so you know whom to serve. It is sent from the browser, so it proves nothing by itself. |\n| `data-ask-email` | Set to `true` to ask the Customer for their email in the checkout. |\n| `data-success-url` | Where to send the Customer after paying. PayBridge adds `?paymentId=` to it. |\n| `data-cancel-url` | Where to send the Customer if they cancel. PayBridge adds `?paymentId=` to it too. |\n| `data-on-success`, `data-on-cancel`, `data-on-error` | Names of functions on your page. Gateways that pay inside the checkout (for example QR) call them instead of redirecting. |\n\n> **Warning.**\n> Neither the success and cancel URLs nor the `data-on-*` functions prove that a Payment succeeded: anyone can open `/result?paymentId=...` or call a function. They only tell your page which Payment to show. Grant access only after a verified `payment.succeeded` Webhook, or after reading the Payment with your server's API Key."
+        },
+        {
+          "id": "4-pay-in-test-mode",
+          "heading": "4. Pay in Test Mode",
+          "text": "### Step: Choose the Test Gateway in the checkout\nOpen your page and choose a Pricing Plan (in the sample shop, **Buy now**). The checkout opens in a frame and lists the PaymentGateways. Choose **Test Gateway**.\n\n### Step: Choose how the Test Gateway ends the payment\nThe Test Gateway page opens. It is served by the checkout app, not by the Console, and says \"Test data: no money moves\". It shows the Amount and one button for each outcome:\n\n| Outcome | What it means for the Payment |\n| --- | --- |\n| **Paid** | The Customer paid the full Amount. The Payment becomes `SUCCEEDED` and a `payment.succeeded` Webhook follows. |\n| **Declined** | The gateway declined it. The Payment stays open (`PENDING`) and the Customer may try again. There is no failure Webhook. |\n| **Left pending** | The gateway has no answer yet. The Payment stays open. |\n| **Paid a different Amount** | The Customer paid another Amount, which you type in. It opens an amount-mismatch Review, shown in the Console as an Exception. |\n| **Paid late** | Offered only on an attempt that has already closed. A success arriving after the Payment closed opens a Review too. |\n\nChoose **Paid** for this Quickstart. PayBridge's return page sends the Customer to your success URL with `?paymentId=` added."
+        },
+        {
+          "id": "5-see-the-result",
+          "heading": "5. See the result",
+          "text": "### Step: Find the Payment in the Console\nOpen **Payments** (`/payments`), with the **Test mode** switch still on: Test Mode and Live Mode never share data, so the Payment you just made appears only there. It is listed with its status `SUCCEEDED`. Open it to see its PaymentTransactions (the attempts) and the Payment Events.\n\n### Step: Add a Webhook Endpoint and see a delivery\nOpen **Settings, Webhook Endpoints** (`/settings/webhook-endpoints`). Enter the URL of your server (the sample shop listens on `http://localhost:5175/webhooks`), choose the Payment Events you want (at least `payment.succeeded`) and choose **Add endpoint**. The signing secret is shown once: copy it now and keep it on your server.\n\nPay again, then open **Webhook deliveries** (`/webhooks/deliveries`). Each Webhook PayBridge sent is listed with its Payment Event and whether your server received it.\n\nYour server verifies the `paybridge-signature` header before it trusts a Webhook: it is `t=<unix seconds>,v1=<hex>`, where the hex is an HMAC-SHA256 of `<t>.<raw body>` with the signing secret, and the timestamp must be within five minutes. Every payload carries its Mode. Webhooks may arrive more than once and in any order, so record each event id and ignore repeats. The sample shop's result page shows both Webhooks of a Payment, `payment.created` and `payment.succeeded`, each verified, and unlocks the plan only on the verified `payment.succeeded`:"
+        },
+        {
+          "id": "let-an-ai-agent-set-it-up",
+          "heading": "Let an AI agent set it up",
+          "text": "This part is optional. An AI coding agent can work in your Test Mode with an **Agent key**, a kind of API Key, so you never give it your own login. The key cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings.\n\nWith the key an agent can do most of this Quickstart for you, in Test Mode:\n\n| What | What the agent can do |\n| --- | --- |\n| The setup checklist | read what is set up, what is missing and the status of the Test Gateway Connection |\n| Pricing Plans | list, create, update, archive |\n| Pricing Tables | list, create, update, delete |\n| Publishable Keys | list, create, revoke |\n| The checkout snippet | read it for a Pricing Table and a Publishable Key |\n| Webhook Endpoints | list, create, delete |\n| Payments, Reviews and Webhook deliveries | read only |\n\nSome steps stay with a person. Connecting a PaymentGateway, going live and resolving a Review are done in the Console, and you pay the test Payment yourself in the browser. The Test Gateway is already connected in Test Mode, so you need to connect nothing first.\n\n### Step: Create an Agent key\nSwitch to Test Mode, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. The form lists the key's Permissions, which PayBridge fixes. Enter a label that says which agent will use it, such as `Cursor on my laptop`, and choose **Create Agent key**. The key starts with `pb_test_` and is shown only once, so copy it now. It stops working 90 days after you create it, or as soon as you revoke it.\n\n### Step: Connect your agent\nYour agent reaches PayBridge through the PayBridge MCP server. PayBridge runs it as a service, so you install and build nothing: you give your agent its address and your Agent key. For Cursor, add this to the file `~/.cursor/mcp.json`, with your key in place of `pb_test_YOUR_AGENT_KEY`. The Console shows this configuration with the key filled in when you create it.\n\n(Code sample in the Console: MCP configuration.)\n\nReload the agent's MCP servers, then ask it to \"check the PayBridge setup\". It has one tool for each thing the key can do, such as `get_test_setup_status` and `create_test_pricing_plan`, and every one acts in Test Mode. For Claude Code, for running the server yourself and for what to do when it does not connect, see [Set up the MCP server](/docs/ai-agents).\n\n> **Warning.**\n> An Agent key is a secret, and so is a configuration that holds it. Keep both out of your repository and your web page. Revoke the key under API Keys when the agent no longer needs it.\n\nAn agent without MCP can call the same operations itself: they are the routes under `/api/agent`, with the key sent as `Authorization: Bearer pb_test_...`. With the key in an environment variable named `PAYBRIDGE_AGENT_KEY`, this request lists your Test Pricing Plans, so it also checks the key and the API address:\n\n(Code sample in the Console: List Pricing Plans with the Agent key (curl).)\n\nA request under `/api/agent` for something the key cannot do is refused with a message that says so.\n\n### Step: Let it check what is set up\nThe agent can ask what your Test Mode already has and what is missing, with the tool `get_test_setup_status`. The request behind it is:\n\n(Code sample in the Console: Read the setup status with the Agent key (curl).)\n\n| In the answer | What it says |\n| --- | --- |\n| `testGateway.status` | `ENABLED`, `DISABLED` or `NOT_CONNECTED`. Nothing else about any Gateway Connection is returned. |\n| `steps` | The Test Gateway Connection, a Pricing Plan, a Pricing Table, a Publishable Key and a Webhook Endpoint, each `done` or not, with the `nextAction`. |\n| `next` | The first step that is not done and what to do about it. When all are done, it says to get the snippet and pay a test Payment. |\n| `needsPersonInConsole` | On a step and on `next`: `true` means the agent cannot do it and tells you to do it in the Console. |\n| `onlyInConsole` | What always needs a person in the Console: Gateway Connections, going Live, API Keys and resolving a Review. |\n\nOnly what still works counts: an archived Pricing Plan, a revoked Publishable Key and a disabled or deleted Webhook Endpoint do not. A Pricing Table counts when a Customer could pay for at least one of its Pricing Plans. The checklist cannot tell whether you pasted the snippet into your page.\n\n### Step: Let it build the checkout\nAsk for what you want, for example \"add a 99,000 VND Pro plan to my page on `http://localhost:5175`\". Through MCP the agent uses tools such as `create_test_pricing_plan`, `create_test_pricing_table` and `get_test_checkout_snippet`; these are the requests behind them. Their fields are those of the Console's forms, and Amounts are VND.\n\n| Request | What it does |\n| --- | --- |\n| `POST /api/agent/pricing-plans` | Creates a Pricing Plan. `POST /api/agent/pricing-plans/{id}` updates it, and `POST /api/agent/pricing-plans/{id}/archive` archives it. |\n| `POST /api/agent/pricing-tables` | Creates a Pricing Table from one to three Pricing Plans (`planIds`), one of which may be recommended (`recommendedPlanId`). `POST /api/agent/pricing-tables/{id}` updates it, and `DELETE` on the same path deletes it. |\n| `POST /api/agent/publishable-keys` | Creates a Publishable Key with a `label` and `allowedOrigins`. At least one origin is needed. A Test key also works from `http://localhost` and `http://127.0.0.1` on any port. `POST /api/agent/publishable-keys/{id}/revoke` revokes it. |\n| `POST /api/agent/webhook-endpoints` | Creates a Webhook Endpoint from a `url` and `eventKinds` and returns its signing secret, only that once. `DELETE /api/agent/webhook-endpoints/{id}` deletes it. |\n\nA `GET` on `pricing-plans`, `pricing-tables`, `publishable-keys` or `webhook-endpoints` lists what is already there. An update replaces every field, so a field left out goes back to its default.\n\nThen the agent asks for the snippet to paste into your page:\n\n(Code sample in the Console: Get the Test snippet with the Agent key (curl).)\n\nThe answer's `snippet` is the script tag of step 3, under a comment line that says it is a Test snippet. `mode` and `notice` say the same. Neither a revoked Publishable Key nor anything from Live Mode gets a snippet.\n\n### Step: Let it check the test Payment\nOpen your page and pay with the Test Gateway, as in step 4. The agent can then confirm the result: `GET /api/agent/payments` and `GET /api/agent/payments/{id}` show the Payment and its attempts, `GET /api/agent/webhook-deliveries` and `GET /api/agent/webhook-deliveries/{id}` show whether your server received each Webhook, and `GET /api/agent/reviews` lists the Reviews that say which Payment needs attention. It cannot change any of them.\n\n### Step: Check what the agent changed\nWhat an agent does takes effect at once. In Test Mode, open **Checkout, Pricing Plans**, **Checkout, Pricing Tables**, **Settings, Publishable Keys** or **Settings, Webhook Endpoints**: where the Console shows who made a change, an agent's reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key. The Publishable Keys list names who created a key, not who revoked it."
+        },
+        {
+          "id": "where-next",
+          "heading": "Where next",
+          "text": "You now have a working Test Mode integration. To create Payments from your own server instead of Embedded Checkout, or to go live, continue with the other guides in the contents on the left."
+        }
+      ]
+    },
+    {
+      "page": "reference/checkout",
+      "title": "Checkout",
+      "description": "Pricing Plans and Pricing Tables: archiving, copying to Live and deleting.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "The Checkout section of the sidebar holds what your Customers buy and how it appears on your page: **Pricing Plans** and **Pricing Tables**. Both belong to one Mode, so a Test Pricing Plan and a Live Pricing Plan are different records."
+        },
+        {
+          "id": "pricing-plans",
+          "heading": "Pricing Plans",
+          "text": "A Pricing Plan is something you sell for a fixed Amount, in whole VND, with a name and a list of features. It is a one-off purchase, not a subscription. The list shows each Pricing Plan with its Amount and whether it is Active or Archived.\n\n**Who can see it:** anyone with the pricing view Permission, which includes Operators. Creating, editing, archiving and copying need the pricing manage Permission, which Organization Admins and Super Admins hold.\n\n**Main actions**\n\n- Create a Pricing Plan with a name, an Amount and its features.\n- Open one to view it, and choose **Edit** to change it. A Payment copies the Amount when it is created, so a later change never alters a Payment that already exists.\n- **Archive** a Pricing Plan to stop selling it. The Console first warns you about the Pricing Tables that show it. An archived Pricing Plan can no longer be bought, its Payments keep their history, and it is never deleted from your records. You can restore it later.\n- **Delete** is allowed only for a Pricing Plan that has never been paid for.\n- **Copy to Live**, in Test Mode only, creates a new Live Pricing Plan from a Test one. Later changes to either never reach the other. PaymentGateways that cannot run in Live, like the Test Gateway, are left out of the copy.\n\n> **Note.**\n> Copy to Live is the way to move a tested Pricing Plan into Live Mode without typing it again."
+        },
+        {
+          "id": "pricing-tables",
+          "heading": "Pricing Tables",
+          "text": "A Pricing Table shows one to three Pricing Plans on your website through the checkout snippet. One of them can be marked as recommended. A Customer picks a Pricing Plan and pays in Embedded Checkout.\n\n**Who can see it:** anyone with the pricing view Permission. Editing, copying and deleting need the pricing manage Permission. The snippet needs a Publishable Key, so it also asks for the Permission to manage Publishable Keys.\n\n**Main actions**\n\n- Create a Pricing Table: pick one to three Pricing Plans and choose the recommended one. A Pricing Plan can appear in several Pricing Tables. An archived Pricing Plan shows as not available.\n- Open a Pricing Table to view its settings, a preview and the **snippet** to paste into your page. The preview draws the same cards your Customers see; it cannot buy anything and does not show which PaymentGateways are enabled. Pick a Publishable Key and copy the snippet. A Publishable Key from the other Mode shows the Pricing Table as unavailable.\n- **Copy to Live**, in Test Mode only, creates a Live Pricing Table. Its Pricing Plans that have no Live copy yet are copied too. You then embed it with its Live id and a Live Publishable Key.\n- Choose **Edit** to change a Pricing Table. Copy to Live and Delete are on the edit page too.\n- **Delete** a Pricing Table when you no longer need it.\n\n> **Warning.**\n> Deleting a Pricing Table cannot be undone, and a page that still embeds it shows nothing for it. Remove the snippet from your page first, or replace its table id."
+        }
+      ]
+    },
+    {
+      "page": "reference/settings",
+      "title": "Settings",
+      "description": "Users, Invitations, API Keys, Publishable Keys, Gateway Connections and Webhook Endpoints.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "The Settings group of the sidebar is where an Organization Admin manages people, keys, PaymentGateways and the address that receives Webhooks. **Users** and **Invitations** are about people and are the same in both Modes. **API Keys**, **Publishable Keys**, **Gateway Connections** and **Webhook Endpoints** belong to one Mode each: switch the Console between Test Mode and Live Mode to see the other set.\n\nThese sections need Permissions that Organization Admins and Super Admins hold, so Operators do not see them."
+        },
+        {
+          "id": "users",
+          "heading": "Users",
+          "text": "Users are the people who sign in to the Console for your Organization. The list shows each User's Role (Organization Admin or Operator) and whether the User is active.\n\n**Main actions:** change a User between Organization Admin and Operator, and deactivate a User who should no longer sign in. Access is decided by Permission, never by the Role's name, so changing the Role changes what the User can open. To add someone, send an Invitation."
+        },
+        {
+          "id": "invitations",
+          "heading": "Invitations",
+          "text": "An Invitation adds a new User to your Organization. Enter an email address and choose the Role. The person gets an email with a link to set their own password. The link works once and expires in 7 days.\n\n**Main actions:** send an Invitation, send it again, and revoke one that is still waiting. The list shows who has not joined yet."
+        },
+        {
+          "id": "api-keys",
+          "heading": "API Keys",
+          "text": "An API Key is the secret your server uses to call the PayBridge API. The Organization and the Mode come from the key itself: a key created in Test Mode starts with `pb_test_` and a Live one with `pb_live_`. A key is either a **Payments** key, for your server, or an **Agent** key, for a tool such as an AI coding assistant.\n\n**Main actions:** create an API Key with a label, and revoke one you no longer use. The list shows the label, the kind, the start of the key, who created it, when it was last used, when it expires and whether it is active, expired or revoked.\n\n> **Warning.**\n> The full key is shown only once, right after you create it. Copy it into your server's secret store before you leave the page. The list never shows it again: if you lose it, revoke the API Key and create a new one. Never put an API Key in a web page.\n\n### Agent keys\n\nTo create one, switch to Test Mode and choose **Create Agent key**. The screen shows the key's Permissions, which PayBridge fixes and you cannot change, and asks for a label. An Agent key can only set up Test Mode: it cannot call the payments API, reach Live Mode, or reach API Keys, Users, gateway credentials or Organization settings. It stops working 90 days after you create it, or as soon as you revoke it. Like every API Key, it is shown only once. Wherever the Console shows who made a change, a change made with an Agent key reads **Agent *label* (created by *name*)**, with the key's label and the User who created the key. With a new Agent key the Console also shows a ready-to-paste MCP configuration: the address of the PayBridge MCP server with the key. [AI agents (MCP)](/docs/ai-agents) shows how to connect an agent."
+        },
+        {
+          "id": "publishable-keys",
+          "heading": "Publishable Keys",
+          "text": "A Publishable Key lets a web page load Embedded Checkout for a Pricing Table. It is public, so it can be copied again at any time. It belongs to one Mode and starts with `pb_pk_`.\n\n**Main actions:** create a Publishable Key with a label and its **allowed origins**, edit the origins later, and revoke the key.\n\nAn allowed origin is the scheme, host and port of a page, such as `https://shop.example.com`, one per line. The key works only from these origins, and the same list decides which pages may frame the checkout. This applies in Test Mode too: a Test Publishable Key works on localhost, but only if that exact origin, port included, is in the list. If the checkout frame stays empty, check the origin first. Live Publishable Keys work only on secure websites."
+        },
+        {
+          "id": "gateway-connections",
+          "heading": "Gateway Connections",
+          "text": "A Gateway Connection says how PayBridge reaches one PaymentGateway for your Organization, in one Mode. In Test Mode the Test Gateway is connected by default and needs no credentials, so you can pay without a real PaymentGateway.\n\n**Main actions:** connect a PaymentGateway with its credentials, enable or disable a connection, replace its credentials, and remove it. Credentials are typed once and sent to PayBridge. The Console never shows them again, only the names of the fields that are set."
+        },
+        {
+          "id": "webhook-endpoints",
+          "heading": "Webhook Endpoints",
+          "text": "A Webhook Endpoint is the address of your server. PayBridge sends it a signed Webhook for the Payment Events you choose, such as a Payment that succeeded. Each Webhook Endpoint belongs to one Mode and has its own signing secret.\n\n**Main actions:** add a Webhook Endpoint with its URL and the event kinds it receives, send a test event, enable or disable it, **roll the signing secret** (the old secret keeps signing for a period you choose, so you can switch without missing a Webhook) and delete it. Every Webhook it received is listed under Webhook deliveries.\n\n> **Note.**\n> The development seed already registers a Webhook Endpoint for the sample shop, pointing at `http://localhost:5175/webhooks`, with a fixed signing secret. The sample shop receives Webhooks with no Console setup. Add your own Webhook Endpoint when you build your own server.\n\nWebhooks may arrive more than once and in any order, and a failed one is retried for days."
+        }
+      ]
+    },
+    {
+      "page": "reference/payments",
+      "title": "Payments",
+      "description": "Every Payment in the current Mode, and what you can read on one.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Payments lists every Payment of your Organization in the Console's current Mode, newest first. Open it from **Payments** in the sidebar.\n\n**Who can see it.** Everyone who signs in to the Console: Operators, Organization Admins and Super Admins hold the `payments:view` Permission."
+        },
+        {
+          "id": "what-you-can-do",
+          "heading": "What you can do",
+          "text": "- Filter the list by status and by PaymentGateway, or search by Payment id or Upstream Reference.\n- Open a Payment to see its Amount, its status history and each PaymentTransaction (attempt) with its NextAction, Attempt Key and Provider Reference.\n- On a Payment, follow the Payment Events PayBridge emitted and the Webhooks it sent to your Webhook Endpoints.\n\nThe Console only reads Payments. Your server creates them through the API, and your Customer pays on Embedded Checkout or on a page you build.\n\n> **Note.**\n> Test Mode and Live Mode never share Payments. A Payment you created with a test API Key is not in the Live list."
+        }
+      ]
+    },
+    {
+      "page": "reference/exceptions",
+      "title": "Exceptions",
+      "description": "Exceptions are Reviews: why one opens and how an Operator resolves it.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Exceptions is the Console's name for **Reviews**. A Review is a PaymentTransaction that PayBridge could not settle by itself and that needs a person. Open it from **Exceptions** in the sidebar; the number beside it counts the Reviews still open.\n\n**Who can see it.** Everyone who signs in can see Reviews. Resolving one needs the `reviews:resolve` Permission, which Operators, Organization Admins and Super Admins hold."
+        },
+        {
+          "id": "why-a-review-opens",
+          "heading": "Why a Review opens",
+          "text": "Each Review carries a review reason and the time it opened:\n\n- **Ambiguous provider status**: the PaymentGateway's answer did not say whether the Customer paid.\n- **Amount mismatch**: the PaymentGateway collected an Amount different from the Payment's Amount.\n- **Late success on a closed Payment**: the Customer paid after the Payment had expired or been cancelled.\n- **Duplicate success**: a second PaymentTransaction of the same Payment also reported success."
+        },
+        {
+          "id": "how-a-review-closes",
+          "heading": "How a Review closes",
+          "text": "PayBridge keeps asking the PaymentGateway, and a Review closes by itself when the answer becomes clear. If it does not, an Operator resolves it from the Review panel on the Payment:\n\n1. Open the Review from Exceptions.\n2. Pick a resolution: **Resolve to SUCCEEDED**, **Resolve to FAILED** or **Add note only**. Only the ones allowed for that review reason are offered.\n3. Write a note. Every resolution is recorded with your identity and your note.\n\nA resolution to SUCCEEDED or FAILED becomes available after the Review has been open for 72 hours. Reviews for a late success or a duplicate success take a note only, at any time.\n\n> **Note.**\n> A Webhook is sent when a Review resolves to SUCCEEDED, as for any success. Your server should treat it like any other `payment.succeeded`."
+        }
+      ]
+    },
+    {
+      "page": "reference/gateways",
+      "title": "Gateways",
+      "description": "The PaymentGateways PayBridge supports.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Gateways lists the PaymentGateways this PayBridge deployment supports, with what each can do. Open it from **Gateways** in the sidebar.\n\n**Who can see it.** Everyone who signs in to the Console."
+        },
+        {
+          "id": "what-you-can-do",
+          "heading": "What you can do",
+          "text": "Open a gateway to see its details. This screen is read-only. To let your Organization use a PaymentGateway, add a Gateway Connection under **Gateway Connections** in Settings. In Test Mode the Test Gateway is already connected."
+        }
+      ]
+    },
+    {
+      "page": "reference/callbacks",
+      "title": "Callbacks",
+      "description": "What PaymentGateways sent to PayBridge, as opposed to Webhooks.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Callbacks is the inbox of what each PaymentGateway sent **to PayBridge** about a PaymentTransaction. Open it from **Callbacks** under Developers.\n\n> **Note.**\n> A **Callback** is inbound: a PaymentGateway tells PayBridge. A **Webhook** is outbound: PayBridge tells your Webhook Endpoint. They are different screens. Webhooks are in Webhook deliveries.\n\n**Who can see it.** Everyone who signs in to the Console."
+        },
+        {
+          "id": "what-you-can-do",
+          "heading": "What you can do",
+          "text": "- Search by Callback id, Attempt Key or Payment.\n- Open a Callback to see what the PaymentGateway sent and how PayBridge handled it.\n\nA verified Callback that matches none of your PaymentTransactions is an Ignored Callback: PayBridge acknowledges it and stores nothing."
+        }
+      ]
+    },
+    {
+      "page": "reference/webhook-deliveries",
+      "title": "Webhook deliveries",
+      "description": "Every Webhook PayBridge sent to your Webhook Endpoints, and how to resend one.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Webhook deliveries lists every Webhook PayBridge sent **to your Webhook Endpoints**, with each attempt. Open it from **Webhook deliveries** under Developers.\n\n> **Note.**\n> A **Webhook** is outbound: PayBridge tells your server. A **Callback** is inbound: a PaymentGateway tells PayBridge. Callbacks have their own screen.\n\n**Who can see it.** Operators, Organization Admins and Super Admins (the `webhook-deliveries:view` Permission)."
+        },
+        {
+          "id": "what-you-can-do",
+          "heading": "What you can do",
+          "text": "- Open a delivery to see the signed body, the response your server gave and every attempt.\n- **Resend** a delivery that failed (`webhook-deliveries:resend`, held by Operators and above).\n\nA Webhook may arrive more than once and in any order, and failed deliveries are retried for a few days. Your server must handle repeats, using the event id. To add or change where Webhooks go, see Webhook Endpoints in Settings."
+        }
+      ]
+    },
+    {
+      "page": "reference/events",
+      "title": "Events",
+      "description": "The Payment Events PayBridge emitted.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Events lists the Payment Events PayBridge emitted, and whether each has been published to your Webhook Endpoints. Open it from **Events** under Developers.\n\n**Who can see it.** Everyone who signs in to the Console."
+        },
+        {
+          "id": "what-you-can-do",
+          "heading": "What you can do",
+          "text": "Open an event to see its kind (for example `payment.succeeded`) and its data. A Payment Event becomes one Webhook per Webhook Endpoint that asked for that kind; follow it in Webhook deliveries."
+        }
+      ]
+    },
+    {
+      "page": "reference/audit-log",
+      "title": "Audit log",
+      "description": "Every status change, its trigger and who made it.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "The Audit log records every status change of a Payment or PaymentTransaction: what triggered it and who made it. Open it from **Audit log** under Developers.\n\n**Who can see it.** Everyone who signs in to the Console."
+        },
+        {
+          "id": "what-you-can-read",
+          "heading": "What you can read",
+          "text": "A change made by a Callback or by PayBridge itself says so. A change made by an Operator shows their identity and note, such as the resolution of a Review."
+        }
+      ]
+    },
+    {
+      "page": "api-integration",
+      "title": "API integration",
+      "description": "Create Payments from your own server, send the Customer to pay, and trust the result only from a verified Webhook.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Use this guide when your own server creates Payments, instead of the Embedded Checkout snippet. You will create a Test API Key, create a Payment with an Upstream Reference, send the Customer to the NextAction, and receive a signed Webhook. Everything runs in Test Mode with the Test Gateway, so no gateway credentials and no real money are involved.\n\n> **Note.**\n> The [sample shop](https://github.com/noidontfa/pm/tree/main/apps/sample-shop) is a runnable version of this guide. Copy its Webhook receiver (`src/webhook-inbox.ts` and `src/signature.ts`) and read its `README.md` to run it. The code below is the same logic in a short form.\n\n> **Warning.**\n> Switch the Console to Test Mode before you start. An API Key belongs to the Mode the Console was in when you created it, and the Mode is visible in its prefix: `pb_test_` for Test, `pb_live_` for Live."
+        },
+        {
+          "id": "before-you-start",
+          "heading": "Before you start",
+          "text": "### Step: Create a Test API Key\nOpen [API Keys](/settings/api-keys) in Test Mode and create a key. The full key is shown once: copy it now and keep it on your server, never in a web page. Export it as `PAYBRIDGE_API_KEY`. Every request sends it as `Authorization: Bearer pb_test_...`.\n\n### Step: Create a Webhook Endpoint\nOpen [Webhook Endpoints](/settings/webhook-endpoints) in Test Mode and add the public address of your server's receiver. Copy its signing secret and export it as `WEBHOOK_SECRET`. Each Webhook Endpoint belongs to one Mode and has its own signing secret.\n\n(Shown in the Console, depending on its configuration.)"
+        },
+        {
+          "id": "create-a-payment",
+          "heading": "Create a Payment",
+          "text": "A Payment needs an Amount in whole dong (a string such as `\"99000\"`), the currency `VND`, and an Upstream Reference: your own id for what is being paid, such as an order number. Reference rules:\n\n- It is unique within your Organization and Mode, and it cannot be changed.\n- Creating a Payment with a reference you already used answers `409` and names the existing Payment.\n\nA Payment stays open for 30 minutes unless you send `expiresAt` (an ISO 8601 time between 30 minutes and 24 hours ahead).\n\n(Code sample in the Console: Create a Payment (curl).)\n\n(Code sample in the Console: Create a Payment (Node).)\n\nThe answer is `201` with the Payment: `id`, `status` (`PENDING`), `amount`, `currency`, `upstreamReference`, `mode` (`test`), `expiresAt` and `createdAt`.\n\nSend an `Idempotency-Key` header so a retry after a timeout cannot create two Payments. Repeating the same key with the same body for 24 hours returns the first answer (with an `Idempotent-Replayed: true` header); the same key with a different body is refused with `422`."
+        },
+        {
+          "id": "send-the-customer-to-pay",
+          "heading": "Send the Customer to pay",
+          "text": "Start a PaymentTransaction (an attempt) on the Payment. `gatewayId` is `test` for the Test Gateway, and `returnUrl` is the page the Customer's browser comes back to.\n\n(Code sample in the Console: Start an attempt (curl).)\n\n(Code sample in the Console: Start an attempt (Node).)\n\nThe answer holds `attempt` (its `id` is the Attempt Key, with `gatewayId`, `status`, `providerRef` and `nextAction`) and the `payment`. The `nextAction` says what the Customer does next, and its `type` decides the rest:\n\n| `nextAction.type` | What you do |\n| --- | --- |\n| `REDIRECT` | Send the browser to `nextAction.url`. The Test Gateway uses this. |\n| `QR_CODE` | Show `nextAction.payload` as a QR code. |\n| `CLIENT_SDK` | Pass `token` (and `clientParams`) to the gateway's client SDK. |\n| `VOUCHER` | Show `nextAction.details` to the Customer. |\n\nHandle an unknown `type` by failing safe, because new types can appear. Starting an attempt on a Payment that is no longer `PENDING`, or that already has an open attempt, answers `409`.\n\nOn the Test Gateway page the tester picks how the attempt ends: paid, declined, left pending, paid a different Amount, or paid late."
+        },
+        {
+          "id": "choose-the-result-with-a-test-api-key",
+          "heading": "Choose the result with a Test API Key",
+          "text": "For automated tests, skip the page and set the outcome from your server. This works only with a Test API Key (a Live key is refused with `403`). `outcome` is one of `PAID`, `DECLINED`, `PENDING`, `PAID_DIFFERENT_AMOUNT` (also send `amount`) or `PAID_LATE` (only for an attempt that is already closed). `$ATTEMPT_KEY` is the `attempt.id` from the previous step.\n\n(Code sample in the Console: Choose the Test Gateway result (curl).)\n\nPayBridge then handles it as it would a real gateway's Callback, so the Payment, any Review and the Webhooks follow the normal path."
+        },
+        {
+          "id": "verify-a-webhook",
+          "heading": "Verify a Webhook",
+          "text": "PayBridge sends a Webhook to your Webhook Endpoint as a `POST` with a JSON body and a `paybridge-signature` header, `t=<unix seconds>,v1=<hex>`. The `v1` value is an HMAC-SHA256, with the endpoint's signing secret, of the timestamp, a dot, and the raw body: `<t>.<raw body>`.\n\nTo check one:\n\n1. Read the raw body exactly as received. Do not parse and re-serialise it first: the signature covers the original bytes.\n2. Recompute the HMAC and compare it in constant time. A header may hold several `v1=` values while a signing secret is being rotated; one match is enough.\n3. Refuse a timestamp more than five minutes from your clock, so a captured request cannot be replayed later.\n\n(Code sample in the Console: Verify a Webhook (Node).)\n\nA Webhook looks like this. Every one carries its `mode`, and `data` always has `paymentId`, `upstreamReference`, `amount`, `currency`, `status` and `expiresAt`. Some kinds add more (`payment.succeeded` adds `attemptId` and `gatewayId`; a Payment made by Embedded Checkout also has `checkoutOrigin` with the Pricing Plan and Customer Reference).\n\n(Code sample in the Console: A payment.succeeded Webhook.)\n\nThe event kinds are `payment.created`, `payment.succeeded`, `payment.cancelled`, `payment.expired` and `payment.requires_review`."
+        },
+        {
+          "id": "handle-webhooks-correctly",
+          "heading": "Handle Webhooks correctly",
+          "text": "- **Check the Mode.** A server using a Test API Key should refuse a Webhook whose `mode` is not `test`, and a Live server the opposite. A mismatch means a Webhook Endpoint is configured in the wrong Mode.\n- **Expect repeats.** PayBridge delivers at least once. A retry after a timeout, or a resend from Webhook deliveries in the Console, delivers the same event again. Keep the ids of events you handled (`id` in the body) in durable storage and answer `200` to a repeat without acting again.\n- **Expect any order.** Webhooks for one Payment can arrive out of order, and a failed delivery is retried for several days. Do not assume `payment.created` comes first.\n- **There is no failure event.** No `payment.failed` kind exists. A declined attempt leaves the Payment `PENDING`, so the Customer can try again until it succeeds, is cancelled, or expires.\n- **Grant only on a verified `payment.succeeded`.** Never grant access because the Customer's browser arrived at your `returnUrl` or because a snippet's `data-on-success` function ran: anyone can forge those, and a `paymentId` in a URL proves nothing.\n- **Answer fast.** Reply `200` once you have recorded the event, and do the slow work after. A non-`2xx` answer is retried.\n\n(Code sample in the Console: A Webhook receiver (Node).)"
+        },
+        {
+          "id": "read-the-payment",
+          "heading": "Read the Payment",
+          "text": "Whenever you need a Payment's status, for example on your result page, read it with your API Key. This answer, not the browser, is the source of truth.\n\n(Code sample in the Console: Read a Payment (curl).)\n\nThe answer has `id`, `upstreamReference`, `mode`, `amount`, `currency`, `status` (`PENDING`, `SUCCEEDED`, `CANCELLED` or `EXPIRED`), `expiresAt`, `createdAt`, `updatedAt` and `attempts` (each with its own `status`, `nextAction` and, while a Review is open, `reviewReason`). `POST /api/payments/:id/cancel` cancels a `PENDING` Payment."
+        },
+        {
+          "id": "check-it-worked",
+          "heading": "Check it worked",
+          "text": "Open [Payments](/payments) in Test Mode and find the Payment by its Upstream Reference. Every Webhook PayBridge sent, with its response and any retries, is in [Webhook deliveries](/webhooks/deliveries).\n\nWhen you are ready for real money, follow the Go-live guide: create Live API Keys and a Live Webhook Endpoint, and change nothing else in your code except the keys and the signing secret."
+        }
+      ]
+    },
+    {
+      "page": "ai-agents",
+      "title": "AI agents (MCP)",
+      "description": "Set up the PayBridge MCP server and connect an AI coding agent to your Test Mode.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "An AI coding agent such as Cursor or Claude Code can set up your Test Mode for you. It talks to the **PayBridge MCP server**, a service that PayBridge runs. You install and build nothing: you give your agent the server's address and an **Agent key**.\n\n> **Note.**\n> This server's address is (shown in the Console). If that is a placeholder, ask whoever runs PayBridge for the address."
+        },
+        {
+          "id": "connect-an-agent",
+          "heading": "Connect an agent",
+          "text": "### Step: Create an Agent key\nUse the **Test mode** switch in the top bar, open **Settings, API Keys** (`/settings/api-keys`) and choose **Create Agent key**. Check the Permissions, which PayBridge fixes, enter a label that says which agent will use the key, and choose **Create Agent key**.\n\n### Step: Copy the configuration\nThe new key is shown once, with the configuration ready to copy.\n\n### Step: Add it to Cursor\nPaste this into `~/.cursor/mcp.json`, or merge the `paybridge` entry into the servers already there. Put your key in place of `pb_test_YOUR_AGENT_KEY`.\n\n(Code sample in the Console: MCP configuration.)\n\nThen open Cursor's MCP settings and reload the `paybridge` server.\n\n### Step: Or add it to Claude Code\nRun this in a terminal:\n\n(Code sample in the Console: Claude Code command.)\n\n### Step: Check that it works\nAsk your agent to \"check the PayBridge setup\". It calls `get_test_setup_status` and tells you what is set up and what is missing. Then ask for what you want, for example \"add a 99,000 VND Pro plan to my page on `http://localhost:5175`\". The [Quickstart](/docs/quickstart) follows that request to a paid test Payment.\n\n> **Warning.**\n> An Agent key is a secret, and so is a configuration that holds it. Keep both out of your repository and your web page. The key stops working 90 days after you create it. Revoke it under API Keys when the agent no longer needs it."
+        },
+        {
+          "id": "run-the-mcp-server",
+          "heading": "Run the MCP server",
+          "text": "This section is for whoever runs PayBridge. Developers who connect to a running PayBridge can skip it.\n\nThe server is a service of its own, in `apps/mcp-server`. It holds no key and keeps no session: each request carries the agent's key, which the server passes to the PayBridge API and nowhere else.\n\n### Step: On your own machine\n`pnpm dev` in the repository starts it with the API and the Console, at `http://localhost:9997/mcp`. To start only the MCP server (the API must be running):\n\n(Code sample in the Console: Start the MCP server.)\n\nCheck that it is up:\n\n(Code sample in the Console: MCP server health check.)\n\n### Step: As a deployed service\nBuild its image from the repository root and run it next to the API:\n\n(Code sample in the Console.)\n\n| Setting | What it is |\n| --- | --- |\n| `PAYBRIDGE_API_URL` | Required. The address at which the MCP server reaches the PayBridge API. |\n| `PORT` | The port it listens on. `9997` unless set. |\n| `MCP_HOST` | The interface it listens on. `127.0.0.1` unless set; the image sets `0.0.0.0`. |\n\nServe it over **HTTPS**, for example behind your load balancer: every request carries an Agent key. Then set the Console's `NEXT_PUBLIC_PAYBRIDGE_MCP_URL` to the public address ending in `/mcp`, and rebuild the Console, so that it shows developers the right configuration."
+        },
+        {
+          "id": "what-the-agent-can-do",
+          "heading": "What the agent can do",
+          "text": "Every tool acts in Test Mode, on your Organization only.\n\n| What | What the agent can do |\n| --- | --- |\n| The setup checklist | read what is set up, what is missing and the status of the Test Gateway Connection |\n| Pricing Plans | list, create, update, archive |\n| Pricing Tables | list, create, update, delete |\n| Publishable Keys | list, create, revoke |\n| The checkout snippet | read it for a Pricing Table and a Publishable Key |\n| Webhook Endpoints | list, create, delete |\n| Payments, Reviews and Webhook deliveries | read only |\n\nIt cannot reach Live Mode, API Keys, Users, gateway credentials or Organization settings. Connecting a PaymentGateway, going live and resolving a Review stay with a person in the Console."
+        },
+        {
+          "id": "if-it-does-not-work",
+          "heading": "If it does not work",
+          "text": "| What you see | What to do |\n| --- | --- |\n| The agent cannot connect | Check the address, including `/mcp`. Open the same address with `/health` in place of `/mcp`: it answers `ok` when the server is up. |\n| `401` when connecting | The `Authorization` header is missing, or does not hold a `pb_test_` key. |\n| It connects, but every tool answers `INVALID_API_KEY` | The key has expired or was revoked, or it is a Payments key. Create a new Agent key. |\n| A tool says the PayBridge API cannot be reached | The MCP server is up but cannot reach the API. Whoever runs PayBridge should check `PAYBRIDGE_API_URL`. |\n| A tool answers `FORBIDDEN` | The key may not do that. Do it yourself in the Console. |"
+        }
+      ]
+    },
+    {
+      "page": "go-live",
+      "title": "Go live",
+      "description": "Move from Test to Live: a real Gateway Connection, Live keys, and your Pricing Plans copied across.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "You have tried PayBridge in Test Mode. Going live means building the same setup in Live Mode, where real money moves. Test and Live are two separate worlds inside your Organization: nothing you made in Test is there in Live until you make it, copy it or connect it again.\n\nAllow a few minutes, and do the steps in this order. Each step names the Console page to open.\n\n> **For Organization Admins.**\n> Everything on this page needs an Organization Admin or a Super Admin. Operators do not see Docs.\n\n### Step: Switch the Console to Live Mode\nUse the Test mode switch at the top of the Console. Test Mode shows a banner; Live Mode does not. Keys, Pricing Plans and connections are created in the Mode you are looking at, so check it before each step below.\n\n### Step: Connect a real PaymentGateway\nOpen **Settings > Gateway Connections** (`/settings/gateway-connections`). Under \"Connect a gateway\", pick the PaymentGateway and enter your own credentials for it, then choose Connect. The money your Customers pay goes straight to your account with that PaymentGateway, not to PayBridge.\n\nThe Test Gateway is for Test Mode only and cannot be connected in Live. A PaymentGateway without a sandbox cannot be connected in Test Mode, so Live may be the first time you enter its credentials. Disabling a connection stops new PaymentTransactions through it, but not the ones already under way.\n\n### Step: Create a Live API Key\nOpen **Settings > API Keys** (`/settings/api-keys`) in Live Mode, enter a label and choose Create API Key. The key starts with `pb_live_`.\n\nYour server must use this key, not the Test one. The Organization and Mode of a request are always the key's: nothing in the request can change them. You can hold several Live API Keys at once, which lets you rotate: create the new key, deploy it, then revoke the old one.\n\n### Step: Create a Live Publishable Key\nOpen **Settings > Publishable Keys** (`/settings/publishable-keys`) in Live Mode, enter a label and the exact origins of your site, one per line, then create it. The key starts with `pb_pk_`.\n\nA Live Publishable Key works only on secure websites, so every origin must start with `https://`. A Test Publishable Key may also work on your own machine; your Live one will not. The page's origin must be in the list even though the key itself is public. Put the new key in your page's snippet in place of the Test one.\n\n### Step: Copy your Pricing Plans into Live\nPricing Plans and Pricing Tables belong to one Mode, so the ones you built in Test do not exist in Live. Switch to Test Mode, open **Checkout > Pricing Plans** (`/pricing-plans`), open a Pricing Plan, choose **Edit**, then **Copy to Live**.\n\nThe copy is a new, separate Live Pricing Plan: later changes to either never reach the other. PaymentGateways that cannot run in Live, such as the Test Gateway, are left out of the copy, so open the Live Pricing Plan afterwards and check which PaymentGateways it allows. You can copy a Pricing Table the same way from **Checkout > Pricing Tables**; its Pricing Plans that have no Live copy yet are copied too.\n\n### Step: Add a Live Webhook Endpoint\nWebhook Endpoints belong to a Mode as well, each with its own signing secret. In Live Mode, open **Settings > Webhook Endpoints** (`/settings/webhook-endpoints`) and add your production address. Use the new secret to verify signatures. Every Webhook carries its Mode, so your handler can refuse one it did not expect.\n\n### Step: Make one real Payment\nUpdate your page or server to use the Live keys, then pay for the smallest Pricing Plan with a real card. Open **Payments** (`/payments`) in Live Mode to see it, and **Webhook deliveries** to see the Webhook that told your server. Grant access only on a verified `payment.succeeded` Webhook, never from the redirect."
+        },
+        {
+          "id": "what-does-not-carry-over",
+          "heading": "What does not carry over",
+          "text": "Test and Live data never mix, and nothing in one Mode can see or affect the other. Use this as your checklist:\n\n- **Gateway Connections.** Connect each PaymentGateway again in Live with its real credentials. The Test Gateway has no Live equivalent.\n- **API Keys.** Test API Keys do not work in Live and Live ones do not work in Test. Create Live API Keys.\n- **Publishable Keys.** A key belongs to one Mode. An Embedded Checkout whose Publishable Key is in the other Mode shows its Pricing Table as unavailable.\n- **Pricing Plans and Pricing Tables.** Copy them to Live. A Pricing Table holds only Pricing Plans of its own Mode.\n- **Webhook Endpoints.** Add them again in Live, each with its own signing secret.\n- **Payments, Reviews, Webhooks and Payment Events.** Test Payments never appear in Live, and Live Payments never appear in Test. Nothing is moved or merged.\n- **Users, Roles and Permissions.** These have no Mode: the same people do the same things in both. You do not invite anyone again.\n\nTest data can be cleaned up when you no longer need it: an Organization Admin can delete all of the Organization's Test data at once. Live data is never deleted that way."
+        },
+        {
+          "id": "before-you-flip-the-switch",
+          "heading": "Before you flip the switch",
+          "text": "1. Your server and page use Live keys and Live Pricing Table ids, not Test ones.\n2. Your site is served over `https://`, and its origin is on the Live Publishable Key.\n3. Your Live Webhook Endpoint verifies the `paybridge-signature` header and accepts the same Webhook more than once, in any order.\n4. You have made one real Payment and seen it in Payments.\n\nBack to the [overview](/docs)."
+        }
+      ]
+    },
+    {
+      "page": "roles",
+      "title": "Roles and Permissions",
+      "description": "What a Super Admin, an Organization Admin and an Operator can each do in the Console.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "Every User holds one **Role**: Super Admin, Organization Admin or Operator. A Role grants a fixed set of **Permissions**. The Console shows a screen only to a User who holds the Permission it needs, so what you see in the sidebar depends on your Role. Roles and Permissions have no Mode: the same User does the same things in Live Mode and in Test Mode."
+        },
+        {
+          "id": "what-each-role-can-do",
+          "heading": "What each Role can do",
+          "text": "| Permission | What it allows | Operator | Organization Admin | Super Admin |\n| --- | --- | :-: | :-: | :-: |\n| `payments:view` | See Payments, Callbacks, Events, the Audit log and these Docs | Yes | Yes | Yes |\n| `reviews:resolve` | Resolve a Review in Exceptions | Yes | Yes | Yes |\n| `pricing:view` | See Pricing Plans and Pricing Tables | Yes | Yes | Yes |\n| `webhook-deliveries:view` | See Webhook deliveries | Yes | Yes | Yes |\n| `webhook-deliveries:resend` | Resend a failed Webhook | Yes | Yes | Yes |\n| `pricing:manage` | Create and change Pricing Plans and Pricing Tables | No | Yes | Yes |\n| `users:manage` | Invite Users and change their Role or access | No | Yes | Yes |\n| `api-keys:manage` | Create and revoke API Keys | No | Yes | Yes |\n| `gateway-connections:manage` | Connect and disable PaymentGateways | No | Yes | Yes |\n| `publishable-keys:manage` | Create and revoke Publishable Keys | No | Yes | Yes |\n| `webhook-endpoints:manage` | Create and change Webhook Endpoints | No | Yes | Yes |\n| `organizations:manage` | Create, suspend and reactivate Organizations (Platform) | No | No | Yes |\n| `super-admins:manage` | Invite and deactivate Super Admins (Platform) | No | No | Yes |\n\nOne more Permission, `test-gateway:view`, belongs to no Role. Only an [Agent key](/docs/reference-settings) holds it: it reads the setup checklist, with the status of the Test Gateway Connection."
+        },
+        {
+          "id": "the-three-roles",
+          "heading": "The three Roles",
+          "text": "**Operator.** A User of an Organization who monitors that Organization's Payments and Webhooks, resends failed Webhooks, and resolves its Reviews. An Operator can see Pricing Plans but not change them. Every status change an Operator makes is recorded with their identity and a note.\n\n**Organization Admin.** A User who manages one Organization: its Users, API Keys, Gateway Connections, Pricing Plans, Publishable Keys and Webhook Endpoints, on top of everything an Operator does. An Organization always has at least one active Organization Admin.\n\n**Super Admin.** A User who runs the PayBridge platform itself and belongs to no Organization. A Super Admin can do anything in any Organization and in either Mode, including resolving its Reviews. Anything a Super Admin changes in an Organization is shown to that Organization as done by the platform.\n\n> **Note.**\n> These Docs open for everyone who signs in. The Platform page shows only to Super Admins."
+        },
+        {
+          "id": "inviting-people",
+          "heading": "Inviting people",
+          "text": "An **Invitation** is an email asking a person to become a User with a given Role. The person sets their own password when they accept it. A Super Admin invites an Organization's first Organization Admin; Organization Admins invite the rest, from Users and Invitations under Settings.\n\n> **Note.**\n> Someone working for two Organizations has two Users, one in each. A deactivated User cannot sign in and cannot change anything from that moment, and their past actions stay recorded under their name."
+        }
+      ]
+    },
+    {
+      "page": "platform",
+      "title": "Platform",
+      "description": "For Super Admins: create and suspend Organizations, and manage the people who run PayBridge.",
+      "permission": "organizations:manage",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "> **For Organization Admins.**\n> This page is for Super Admins. A Super Admin runs the PayBridge platform itself and belongs to no Organization. The Platform area needs the Permissions to manage Organizations and Super Admins; other Roles do not see it, and this page is hidden from them too.\n\nThe Platform group in the sidebar has two screens: Organizations and Super Admins."
+        },
+        {
+          "id": "organizations",
+          "heading": "Organizations",
+          "text": "An **Organization** is a business that collects payments through PayBridge. The list counts each Organization's working API Keys (neither revoked nor expired, in both Modes) by kind: Payments and Agent. Every Payment, PaymentTransaction, Refund and Review belongs to exactly one Organization, and nobody in one Organization can see another Organization's data.\n\n### Step: Create an Organization\nOpen Organizations under Platform. Enter the Organization name and the email of its first Organization Admin, then choose Create Organization. That person receives an Invitation and sets their own password when they accept it. Organization Admins invite the rest of the Organization's Users.\n\n### Step: Suspend or reactivate it\nChoose Suspend in the Organization's row. A suspended Organization accepts no new Payments in either Mode and its Users cannot sign in, but Callbacks for attempts already under way are still processed. Choose Reactivate to undo it.\n\n> **Warning.**\n> Suspending stops an Organization's Users from signing in straight away. Check with the Organization first."
+        },
+        {
+          "id": "super-admins",
+          "heading": "Super Admins",
+          "text": "### Step: Invite a Super Admin\nOpen Super Admins under Platform, enter an email and choose Invite Super Admin. The person gets an Invitation and sets their own password.\n\n### Step: Deactivate or reactivate one\nChoose Deactivate in the person's row. A deactivated User cannot sign in and cannot change anything from that moment; they lose even read access within minutes. Their past actions stay recorded under their name. Choose Reactivate to undo it.\n\nAnything a Super Admin changes inside an Organization is shown to that Organization as done by the platform."
+        }
+      ]
+    },
+    {
+      "page": "refunds",
+      "title": "Refunds",
+      "description": "Refunds are coming soon. What exists today and what to do in the meantime.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "> **Note.**\n> Refunds are coming soon. The Refunds item in the sidebar is greyed out and marked Soon, and there is nothing to set up yet.\n\nA **Refund** is a return of money already collected by a succeeded PaymentTransaction to the Customer. A PaymentTransaction can have many Refunds, and their total cannot exceed the Payment's Amount."
+        },
+        {
+          "id": "until-then",
+          "heading": "Until then",
+          "text": "PayBridge does not move money back for you. If a Customer must be refunded, do it through your own account with the PaymentGateway, in that PaymentGateway's dashboard. Money collected through a Gateway Connection goes straight to your Organization, not to PayBridge, so you hold it there.\n\nTest Mode never moves money, so there is nothing to refund in it."
+        }
+      ]
+    },
+    {
+      "page": "concepts",
+      "title": "Concepts",
+      "description": "The words PayBridge uses, and exactly what each one means.",
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "",
+          "text": "The words below have one meaning each, in the Console and in these Docs."
+        },
+        {
+          "id": "payments",
+          "heading": "Payments",
+          "text": "**Payment.** A request to collect a specific monetary amount for an upstream order or obligation, independent of which PaymentGateway fulfills it. A single Payment may undergo multiple PaymentTransactions before succeeding or terminating.\n\n**PaymentTransaction.** A single attempt to collect funds for a Payment through a specific PaymentGateway, carrying its own attempt-level lifecycle and external provider reference.\n\n**PaymentGateway.** An external payment service provider (such as VNPay, ZaloPay, or Stripe) that processes PaymentTransactions and refunds.\n\n**Test Gateway.** A PaymentGateway that PayBridge itself provides in Test Mode only. It moves no money: the Customer is sent to a PayBridge page where whoever is testing chooses how the PaymentTransaction ends (paid, declined, left pending, paid a different Amount, or paid late), and PayBridge then receives a Callback exactly as from a real PaymentGateway. The Organization's system can make the same choice with a Test API Key. Every Organization has a Gateway Connection to the Test Gateway from the start, with no credentials to enter.\n\n**NextAction.** What the customer must do next to complete a PaymentTransaction: follow a redirect, scan a QR code, use a client SDK, or pay a voucher.\n\n**Amount.** The money a Payment asks to collect, expressed as a decimal amount in the currency's major unit (for VND, whole dong) together with its currency. In Phase 1 the currency is always VND.\n\n**Customer.** The person who pays a Payment. A Customer is never a User and has no sign-in in PayBridge.\n\n**Upstream Reference.** The identifier of the order or obligation a Payment settles. The Organization's system assigns it when it creates the Payment with an API Key; PayBridge assigns it when a Customer starts the Payment from an Embedded Checkout. It is unique within an Organization's Mode and never changes after the Payment is created.\n\n**Attempt Key.** The identifier of a PaymentTransaction, sent to the PaymentGateway and matched against the gateway's callbacks and reconciliation.\n\n**Provider Reference.** The transaction identifier that a PaymentGateway assigns to a PaymentTransaction. It may not exist until the customer has completed payment with the gateway.\n\n**Payment Expiry.** The deadline set on a Payment when it is created. After it, the Payment accepts no new PaymentTransaction, and any unpaid attempt is closed.\n\n**Late Success.** A PaymentGateway reporting that a PaymentTransaction has been paid after Core has already closed it or moved on from it.\n\n**Refund.** A return of money already collected by a succeeded PaymentTransaction to the customer. A PaymentTransaction can have many Refunds, and their total cannot exceed the Payment's amount. Refunds are coming soon."
+        },
+        {
+          "id": "exceptions",
+          "heading": "Exceptions",
+          "text": "**Review.** A PaymentTransaction that Core could not settle automatically. It carries a review reason (ambiguous provider status, amount mismatch, late success on a closed Payment, or duplicate success) and the time it opened. It closes by automatic re-query or by an Operator's resolution. The Console lists Reviews under Exceptions."
+        },
+        {
+          "id": "callbacks-events-and-webhooks",
+          "heading": "Callbacks, Events and Webhooks",
+          "text": "**Callback.** A server-to-server notification that a PaymentGateway sends to PayBridge about a PaymentTransaction. Callbacks are inbound only; notifications PayBridge sends to an Organization are not Callbacks.\n\n**Ignored Callback.** A verified PaymentGateway callback that does not concern any PayBridge PaymentTransaction (an event type the plugin does not handle, or a provider object PayBridge did not create). Core acknowledges it with the plugin's acknowledgement and stores nothing.\n\n**Payment Event.** A record that Core emits when a Payment or PaymentTransaction reaches a status other systems must know about.\n\n**Webhook.** The delivery of a Payment Event to one of the Organization's Webhook Endpoints, signed so the Organization can trust it. A Payment Event may be delivered more than once and in any order, and failed deliveries are retried for a few days. Inbound notifications from a PaymentGateway are Callbacks, not Webhooks.\n\n**Webhook Endpoint.** A URL of the Organization's system that receives Webhooks, with its own signing secret and the kinds of Payment Event it wants. It belongs to one Mode and receives only that Mode's Webhooks. An Organization can have several in each Mode.\n\n> **Note.**\n> Webhook versus Callback: a Callback comes in from a PaymentGateway to PayBridge. A Webhook goes out from PayBridge to your Webhook Endpoint."
+        },
+        {
+          "id": "checkout",
+          "heading": "Checkout",
+          "text": "**Pricing Plan.** A named offer an Organization sells for a fixed Amount, set up in the Console with a description and a list of what it includes to show Customers. A Payment created from a Pricing Plan copies its Amount at that moment, so later changes to the Pricing Plan never touch Payments already created. A Pricing Plan that has Payments is archived, never deleted. A Pricing Plan sets the Payment Expiry of Payments started from it, and may limit which of the Organization's enabled PaymentGateways a Customer can choose. For now a Pricing Plan is paid once; it is not a subscription. A Pricing Plan belongs to one Mode. A Test Pricing Plan can be copied into Live; the copy is a separate Pricing Plan that later changes to either never reach.\n\n**Pricing Table.** An ordered set of one to three Pricing Plans, with its look, that an Embedded Checkout shows side by side. One of its Pricing Plans may be marked as recommended. Changing a Pricing Table in the Console changes every page that embeds it. A Pricing Table holds no money, so it can be deleted; pages that embed it then show that it is unavailable. A Pricing Table belongs to one Mode and holds only Pricing Plans of that Mode. An Embedded Checkout whose Publishable Key is in the other Mode shows the Pricing Table as unavailable.\n\n**Embedded Checkout.** The checkout an Organization puts on its own web page by pasting a snippet from the Console. It shows a Pricing Table and lets a Customer pay for one of its Pricing Plans in a window served by PayBridge, so the host page never sees the payment details.\n\n**Publishable Key.** The public key an Organization puts in its web pages so that Customers' browsers can start Payments for that Organization's Pricing Plans. Unlike an API Key it is not secret, so it can do nothing else. Each Publishable Key belongs to one Mode, and the Payments it starts are in that Mode. A Test Publishable Key may also work on a developer's own machine; a Live one works only on secure websites.\n\n**Customer Reference.** An identifier of the Customer that the Organization passes to an Embedded Checkout (such as its own user id), or the email the Customer types in. It is carried on the Payment and its Webhooks so the Organization knows whom a purchase is for. It comes from the browser, so it is never proof of anything."
+        },
+        {
+          "id": "organization-and-access",
+          "heading": "Organization and access",
+          "text": "**Organization.** A business that collects payments through PayBridge. Every Payment, PaymentTransaction, Refund and Review belongs to exactly one Organization, and nobody in one Organization can see another Organization's data. A Super Admin can suspend an Organization: it then accepts no new Payments in either Mode and its Users cannot sign in, but Callbacks for attempts already under way are still processed.\n\n**User.** A person who can sign in to PayBridge. A User is either a Super Admin or belongs to exactly one Organization; someone working for two Organizations has two Users. A deactivated User cannot sign in and cannot change anything from that moment; they lose even read access within minutes. Their past actions stay recorded under their name.\n\n**Invitation.** An email asking a person to become a User with a given Role. The person sets their own password when they accept it. A Super Admin invites an Organization's first Organization Admin; Organization Admins invite the rest.\n\n**Role.** The fixed position a User holds: Super Admin, Organization Admin, or Operator. A Role grants a fixed set of Permissions.\n\n**Permission.** One named action a User may perform, such as resolving a Review. Access is always decided by Permission, never by Role name.\n\n**Super Admin.** A User who runs the PayBridge platform itself and belongs to no Organization. A Super Admin can do anything in any Organization and in either Mode, including resolving its Reviews; anything a Super Admin changes in an Organization is shown to that Organization as done by the platform.\n\n**Organization Admin.** A User who manages one Organization: its Users, API Keys, Gateway Connections, Pricing Plans, Publishable Keys and Webhook Endpoints, on top of everything an Operator does. An Organization always has at least one active Organization Admin.\n\n**Operator.** A User of an Organization who monitors that Organization's Payments and Webhooks, resends failed Webhooks, and resolves its Reviews. An Operator can see Pricing Plans but not change them. Every status change an Operator makes is recorded with their identity and a note."
+        },
+        {
+          "id": "mode-and-keys",
+          "heading": "Mode and keys",
+          "text": "**Mode.** One of the two separate worlds inside an Organization: Live, where real money moves, and Test, where an Organization tries PayBridge without it. Every Payment, PaymentTransaction, Refund, Review, Payment Event, Webhook, Webhook Endpoint, Pricing Plan and Pricing Table belongs to exactly one Mode, and nothing in one Mode can see or affect the other. Users, Roles and Permissions have no Mode; the same User does the same things in both. An Organization Admin can delete all of an Organization's Test data at once; Live data is never deleted that way.\n\n**API Key.** The secret an Organization's own system uses to call PayBridge. The Organization and the Mode a request acts in are always the API Key's; nothing in the request can change them. An Organization can hold several API Keys in each Mode at once so it can rotate them. A key is either a Payments key, which creates and reads Payments, or an Agent key, which a tool such as an AI coding assistant uses in Test Mode only, with a Permission list that PayBridge fixes: it sets up Pricing Plans, Pricing Tables, Publishable Keys and Webhook Endpoints, and reads, without changing them, Payments, Reviews, Webhook deliveries and the Test Gateway's status. Changes an Agent key makes are shown with its label and the User who created it.\n\n**Gateway Connection.** An Organization's own account with one PaymentGateway in one Mode: its credentials and whether it is enabled. In Test Mode the credentials are the PaymentGateway's sandbox ones. An Organization has at most one per PaymentGateway and Mode; a PaymentGateway without a sandbox cannot be connected in Test Mode. Money collected through it goes straight to the Organization, not to PayBridge. Disabling it stops new PaymentTransactions through that PaymentGateway but not the ones already under way."
+        }
+      ]
+    }
+  ]
+}

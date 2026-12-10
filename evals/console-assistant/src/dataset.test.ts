@@ -1,13 +1,13 @@
-import { FAMILIES, loadCases, loadManifest, type EvalCase } from './schema.js';
+import { CURRENT_DATASET, FAMILIES, loadCases, loadManifest, type EvalCase } from './schema.js';
 
-describe('Eval Dataset v1', () => {
-  const dev = loadCases('v1', 'dev');
-  const heldout = loadCases('v1', 'heldout');
+describe(`Eval Dataset ${CURRENT_DATASET}`, () => {
+  const dev = loadCases(CURRENT_DATASET, 'dev');
+  const heldout = loadCases(CURRENT_DATASET, 'heldout');
   const all = [...dev, ...heldout];
   const share = (xs: EvalCase[], p: (c: EvalCase) => boolean) => xs.filter(p).length / xs.length;
 
   it('parses and pins a fixture', () => {
-    expect(loadManifest('v1')).toMatchObject({ dataset: 'v1', fixture: 'f1' });
+    expect(loadManifest()).toMatchObject({ dataset: CURRENT_DATASET, fixture: 'f1' });
   });
 
   it('has the v1 size, with at least 15 cases per family (ticket 05)', () => {

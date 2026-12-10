@@ -1,0 +1,6 @@
+# Eval Dataset v2 of the Console Assistant (ticket 05).
+dataset: v2
+# fixture/build.ts FIXTURE_VERSION; a new fixture is a new dataset version.
+fixture: f1
+# FIXTURE_NOW: 10:00 on Monday 15 June 2026 in Ho Chi Minh City.
+now: '2026-06-15T03:00:00.000Z'
