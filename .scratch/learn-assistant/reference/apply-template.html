@@ -22,6 +22,17 @@ node agent/pin.ts hd-1                            # chỉ khi hd-1 chưa từng 
 OPENAI_API_KEY=… node evals/run-eval.ts --agent ai --version hd-1   # tốn tiền
 node ops/run-ops.ts                               # khi đã có ops/logs/*.jsonl</code></pre>
 
+<h2>Giao cho Claude</h2>
+<table>
+<tr><th>Đưa gì</th><th>Ở đâu</th><th>Bắt buộc?</th></tr>
+<tr><td>khung dự án (chạy scaffold trước)</td><td>thư mục <code>--out</code>; có <code>CLAUDE.md</code> Claude Code tự đọc</td><td>có</td></tr>
+<tr><td>thông tin hệ thống chỉ bạn có: role, API, mô hình dữ liệu, 20–50 câu hỏi thật, hành động được đề xuất, định nghĩa số liệu, ràng buộc, cách chạy local</td><td><code>inputs/</code> (xem <code>inputs/README.md</code>)</td><td>có</td></tr>
+<tr><td>bộ kit gốc: template, ví dụ MiniShop, playbook</td><td>đường dẫn đã ghi trong <code>CLAUDE.md</code>; khác máy thì chép cả <code>.scratch/learn-assistant</code></td><td>nên có</td></tr>
+<tr><td>mã nguồn hệ thống gốc</td><td>mở Claude Code ở thư mục cha, hoặc chỉ đường dẫn</td><td>nên có</td></tr>
+<tr><td>bài học <code>lessons/</code></td><td>—</td><td>không: dành cho người</td></tr>
+</table>
+<p>Câu mở đầu: “Đọc CLAUDE.md và inputs/, làm bước 1 của README.md, rồi đưa requirements.md cho tôi duyệt.” Mỗi bước sau: “làm bước N”. Không đưa secret hay dữ liệu khách hàng thật vào <code>inputs/</code>.</p>
+
 <h2>Cái gì của ai</h2>
 <table>
 <tr><th>Thư mục</th><th>Của</th><th>Sửa khi nào</th></tr>

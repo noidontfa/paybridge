@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 /**
@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
  *   <out>/lib/            the shared code (02-dataset … 06-feedback), copied as is
  *   <out>/requirements.md the stage-1 template
  *   <out>/evals/ agent/ ops/  files this system owns, with TODOs (from scaffold/files/*.tpl)
+ *   <out>/CLAUDE.md       read by Claude Code: the order, the rules, where the worked example is
  *
  * It never overwrites: an existing <out> is refused.
  */
@@ -19,7 +20,9 @@ if (!/^[a-z]+$/.test(prefix)) throw new Error('--prefix: lowercase letters only 
 if (existsSync(out)) throw new Error(`${out} exists: choose a new folder`);
 
 const here = import.meta.dirname;
-const fill = (s: string) => s.replaceAll('__NAME__', name).replaceAll('__PREFIX__', prefix);
+// __KIT__: where the kit lives, so the new project's CLAUDE.md can point at the worked example.
+const kit = resolve(here, '..');
+const fill = (s: string) => s.replaceAll('__NAME__', name).replaceAll('__PREFIX__', prefix).replaceAll('__KIT__', kit);
 
 // 1. Shared code: every stage folder, without node_modules.
 for (const stage of ['02-dataset', '03-eval', '04-agent', '05-ops', '06-feedback']) {
