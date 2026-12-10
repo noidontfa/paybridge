@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: bản đồ thành phần Console Assistant</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · cập nhật sau mỗi bài · từ <a href="../lessons/0001-mot-turn-cua-console-assistant.html">Bài 1</a></p>
+<h1>Bản đồ thành phần</h1>
+<p class="subtitle"><code>packages/console-assistant</code> · Assistant Version <code>av-1</code> · <code>ai@7.1.1</code></p>
+
+<h2>Một câu</h2>
+<p>Agent = <strong>LLM</strong> quyết định + <strong>tools</strong> (code của mình) làm việc + <strong>loop</strong> lặp lại cho tới điều kiện dừng. Model chỉ sinh ra chữ; mọi quyền lực nằm trong tool.</p>
+
+<h2>Năm thành phần</h2>
+<table>
+<tr><th>Thành phần</th><th>Ở đâu</th><th>Mở rộng bằng cách</th></tr>
+<tr><td>① Assistant Version</td><td><code>assistant-versions/av-N.yaml</code>, <code>src/version.ts:19</code></td><td>Tạo file <code>av-(N+1).yaml</code> mới; không bao giờ sửa version cũ</td></tr>
+<tr><td>② Loop</td><td><code>src/loop.ts:88</code> <code>runTurn</code></td><td>Hiếm khi cần đổi; <code>stopWhen</code> ở dòng 135</td></tr>
+<tr><td>③ Tools</td><td><code>src/tools.ts:80</code> <code>TOOLS</code></td><td>Thêm một <code>tool({ name, description, input, run })</code>, rồi thêm tên vào <code>tools:</code> của version mới</td></tr>
+<tr><td>④ ConsoleApi</td><td><code>src/console-api.ts:6</code></td><td>Chỉ <code>GET</code>, bằng session của User (ADR 0019)</td></tr>
+<tr><td>⑤ TurnResult</td><td><code>src/loop.ts:39</code></td><td>Trace để chấm và debug: <code>toolCalls</code>, <code>usage</code>, <code>latencyMs</code>, <code>ending</code></td></tr>
+</table>
+
+<h2>Một turn</h2>
+<pre><code>system prompt + &lt;session&gt; + câu hỏi + schema của các tool
+  → model: tool call?  ──có──→ execute (GET /internal/…) → kết quả → model lại
+                       └─ final_answer → dừng → TurnResult
+giới hạn: maxModelCalls (10) bước · tool result cắt ở maxToolResultChars</code></pre>
+
+<h2>Các giá trị của <code>ending</code></h2>
+<table>
+<tr><th>ending</th><th>Nghĩa là</th></tr>
+<tr><td><code>final_answer</code></td><td>Bình thường: model nộp bài đúng schema</td></tr>
+<tr><td><code>call_limit</code></td><td>Hết số bước mà model vẫn đang gọi tool</td></tr>
+<tr><td><code>text_only</code></td><td>Model trả lời bằng chữ thường, quên gọi <code>final_answer</code></td></tr>
+<tr><td><code>max_tokens</code></td><td>Output bị cắt vì <code>maxOutputTokens</code></td></tr>
+<tr><td><code>refusal</code></td><td>Content filter của nhà cung cấp chặn</td></tr>
+<tr><td><code>error</code></td><td>Exception khi gọi model, hoặc input của <code>final_answer</code> sai schema</td></tr>
+</table>
+<p>Mọi giá trị khác <code>final_answer</code> là lỗi cần đọc transcript.</p>
+
+<h2>Prompt cache (OpenAI, GPT-5.6 trở lên)</h2>
+<ul>
+<li>Provider giữ lại kết quả đã tính cho <em>phần đầu</em> của request. Request sau có phần đầu giống hệt từng token thì không phải tính lại. Token đọc từ cache có giá bằng 0.1× giá input; ghi vào cache (TTL 30 phút) có giá bằng 1.25×.</li>
+<li>Thứ tự của phần đầu: nội dung ẩn của OpenAI → tool definitions → system prompt (developer message) → <code>&lt;session&gt;</code> → history → câu hỏi. Đổi một token ở đâu thì từ chỗ đó trở đi đều phải tính lại.</li>
+<li>Những thứ làm hỏng cache: đổi model, tool (tên, mô tả, schema, thứ tự), <code>reasoningEffort</code>, schema của structured output, hoặc chèn thứ hay đổi (giờ, tên User) lên trước.</li>
+<li>Cache chỉ được lưu ở <em>breakpoint</em>, tức cuối một message (user message, tool result cuối cùng, developer message cuối cùng của khối đầu). Không có breakpoint ở giữa khối tools, nên đổi danh sách tool là mất cache hoàn toàn.</li>
+<li>Ngưỡng ≥ 1.024 token. Cache nằm trên từng máy, không chia sẻ giữa các tài khoản OpenAI khác nhau (khác với Organization của PayBridge).</li>
+<li>Trong code: <code>loop.ts:126</code> (phần ổn định đặt trước), <code>promptCacheKey</code>, <code>usage.cachedInput</code>, <code>costUsd(…, cold)</code>.</li>
+</ul>
+
+<h2>Bất biến cần nhớ</h2>
+<ul>
+<li>Organization và Mode không bao giờ là input của tool.</li>
+<li>Không có write tool; thay đổi chỉ xảy ra qua Proposed Change mà User xác nhận.</li>
+<li>Tool lọc dữ liệu trước khi đưa vào context (ví dụ bỏ <code>nextAction</code>).</li>
+<li>Dữ liệu trong tool result không phải là chỉ thị (chống prompt injection).</li>
+<li>Đổi prompt, model, tool hay context = Assistant Version mới; harness từ chối chạy khi <code>code.hash</code> lệch với <code>src/</code>.</li>
+</ul>
+
+<h2>Thuật ngữ (theo <code>GLOSSARY.md</code> của repo)</h2>
+<p>Console Assistant · Assistant Version · Eval Case · Eval Dataset · Eval Run · Baseline · Proposed Change. Không dùng: “agent version”, “test case”, “benchmark”.</p>
+</main>
+</body>
+</html>

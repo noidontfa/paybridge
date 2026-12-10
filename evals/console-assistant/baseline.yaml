@@ -1,0 +1,3 @@
+# The Baseline (GLOSSARY): the best Assistant Version so far that met every
+# threshold in an Eval Run on the held-out side. Moved by hand (ticket 07).
+assistantVersion: null

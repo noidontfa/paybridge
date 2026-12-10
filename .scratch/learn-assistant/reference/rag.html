@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: RAG</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0004-rag-la-mot-tool.html">Bài 4</a> · xem thêm <a href="add-a-tool.html">Thêm một tool</a>, <a href="eval-run.html">Đọc một Eval Run</a></p>
+<h1>RAG</h1>
+<p class="subtitle">Tìm đoạn liên quan → đưa vào context. Trong Console Assistant, bước tìm là một tool.</p>
+
+<h2>Chọn bậc</h2>
+<table>
+<tr><th>Bậc</th><th>Cách làm</th><th>Chọn khi</th></tr>
+<tr><td>0</td><td>Đưa toàn bộ kho vào system prompt, cộng prompt cache</td><td>Kho &lt; ~200k token và hầu hết các turn đều cần đến nó</td></tr>
+<tr><td>1</td><td>BM25 (theo từ khoá)</td><td>Query có tên riêng, mã, tên enum; cần kết quả lặp lại được và không dùng dịch vụ ngoài</td></tr>
+<tr><td>2</td><td>Embeddings: <code>embedMany</code> lúc build, <code>cosineSimilarity</code> lúc tìm</td><td>Câu hỏi diễn đạt khác chữ trong docs, hoặc khác ngôn ngữ, mà model không tự viết lại query được</td></tr>
+<tr><td>3</td><td>BM25 kết hợp embeddings, cộng reranking và contextual retrieval</td><td>Kho lớn, recall@k đo được vẫn còn thấp</td></tr>
+</table>
+<p>Lên bậc trên chỉ khi <strong>số đo</strong> cho thấy bậc hiện tại đang trượt.</p>
+
+<h2>Docs PayBridge (10/12/2026)</h2>
+<p><code>apps/console/src/features/docs/content/*.mdx</code> · 18 file · 69 section (chia ở <code>## </code>) · ~64k ký tự ≈ 16k token · tiếng Anh · có <code>import</code>/JSX cần loại bỏ · giống nhau cho mọi Organization và Mode.</p>
+
+<h2><code>search_docs</code>: những điều cần nhớ</h2>
+<ul>
+<li>Description nói rõ: docs bằng tiếng Anh, hãy viết query là từ khoá tiếng Anh; cite là <code>docs:&lt;file&gt;#&lt;slug&gt;</code>.</li>
+<li>Không gọi <code>ConsoleApi</code>; đọc một index cục bộ.</li>
+<li>Sửa system prompt: bỏ chữ “documentation” khỏi câu “no tool can answer”.</li>
+<li>Ghim docs vào version: chụp docs thành file <code>src/*.generated.ts</code> để <code>code.hash</code> bắt được mọi thay đổi.</li>
+<li>Tokenizer: <code>amount_mismatch</code> ≠ “amount mismatch”. Chuẩn hoá từ, hoặc dặn model.</li>
+</ul>
+
+<h2>Đo hai tầng</h2>
+<table>
+<tr><th>Tầng</th><th>Con số</th><th>Ở đâu</th></tr>
+<tr><td>Tìm kiếm</td><td>recall@k: section đúng có trong top k không</td><td>Unit test, không gọi model (<code>src/docs-search.test.ts</code>)</td></tr>
+<tr><td>Cả hệ thống</td><td>Pass rate của family <code>docs</code></td><td>Eval Run <code>--only docs-01,docs-02,docs-03,docs-04</code></td></tr>
+</table>
+<p>Tầng tìm kiếm đạt mà cả hệ thống trượt: lỗi nằm ở cách model dùng đoạn tìm được, hoặc ở prompt. Tầng tìm kiếm trượt: sửa query (qua description), tokenizer, hoặc lên bậc.</p>
+
+<h2>BM25 trong một dòng</h2>
+<p>score(q, d) = Σ<sub>t∈q</sub> IDF(t) · tf·(k1+1) / (tf + k1·(1 − b + b·|d|/avg)), với k1 = 1.2, b = 0.75. Từ hiếm (IDF cao), xuất hiện nhiều lần trong một section ngắn, sẽ cho điểm cao.</p>
+
+<p class="meta">Nguồn: <a href="https://www.anthropic.com/engineering/contextual-retrieval">Anthropic: Contextual Retrieval</a> · <a href="https://ai-sdk.dev/docs/ai-sdk-core/embeddings">AI SDK: Embeddings</a> · <a href="https://en.wikipedia.org/wiki/Okapi_BM25">Okapi BM25</a></p>
+</main>
+</body>
+</html>

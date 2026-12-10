@@ -33,7 +33,7 @@ describe('the docs page list', () => {
   it('hides a page that needs a Permission from people without it, everything for the all-allowed mock identity', () => {
     const platform = { ...page('platform'), permission: 'organizations:manage' };
     const pages = [page(''), platform];
-    expect(visiblePages(pages, ['api-keys:manage'])).toEqual([pages[0]]);
+    expect(visiblePages(pages, ['payments:view'])).toEqual([pages[0]]);
     expect(visiblePages(pages, ['organizations:manage'])).toEqual(pages);
     expect(visiblePages(pages, undefined)).toEqual(pages);
   });

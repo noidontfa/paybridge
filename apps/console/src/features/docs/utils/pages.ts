@@ -13,8 +13,8 @@
 /** Where the MDX files live, relative to the Console app folder. */
 export const DOCS_CONTENT_DIR = 'src/features/docs/content';
 
-/** The Permission that opens Docs: Organization Admins and Super Admins hold it, Operators do not. */
-export const DOCS_PERMISSION = 'api-keys:manage';
+/** The Permission that opens Docs: every Role holds it, so everyone who signs in reads Docs. */
+export const DOCS_PERMISSION = 'payments:view';
 
 export interface DocsPage {
   /** The part of the route after `/docs`; empty for the overview. */

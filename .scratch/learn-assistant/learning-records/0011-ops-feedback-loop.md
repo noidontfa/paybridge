@@ -1,0 +1,5 @@
+# Vận hành: log chung RunRecord, cảnh báo theo loại, trace thành case qua người duyệt
+
+Bài 15 dựng template/05-ops (redact, log, monitor, alerts.yaml) và 06-feedback (triage, draft), chạy trên một tuần production GIẢ LẬP của MiniShop (211 lượt, 3 sự cố cài sẵn). Cảnh báo bắt đủ 3 sự cố đúng loại. Triage lần đầu bị timeout chiếm chỗ; sửa: bỏ lượt chỉ có lỗi vận hành, giữ chỗ mẫu ngẫu nhiên (test bắt thêm lỗi mẫu ngẫu nhiên lấp hết chỗ). Người duyệt phát hiện thiếu định nghĩa "tháng trước" → thêm D3 vào requirements → 3 case production chung root → dataset minishop-v2 (54 case), oracle 100%.
+
+**Implications**: Sáu giai đoạn của playbook đã có template và ví dụ chạy được. Người học theo hướng (a) và chưa chạy lệnh nào; mọi số liệu production là giả lập, ms-1 chưa gọi model thật. Bước tiếp theo có giá trị nhất: (1) bài ôn trộn 15 bài để đo storage strength, hoặc (2) áp template lên một hệ thống thật của người học, hoặc (3) Eval Run thật ms-1 bằng key của người học rồi làm vòng tối ưu lên ms-2 (giả thuyết: mốc tháng theo D3 trong session).

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 5: Tìm theo ngữ nghĩa và chọn embedding model</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 5 · khoảng 30 phút · trước đó: <a href="0004-rag-la-mot-tool.html">Bài 4</a> · tra cứu: <a href="../reference/embeddings.html">Embeddings</a>, <a href="../reference/rag.html">RAG</a></p>
+<h1>Tìm theo ngữ nghĩa và chọn embedding model</h1>
+<p class="subtitle">Bảng xếp hạng benchmark giúp bạn lọc ra vài model đáng thử. Quyết định cuối cùng phải đến từ bộ eval trên chính docs của bạn.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Giải thích embedding và cosine similarity bằng hình. Lọc embedding model theo các ràng buộc thật của PayBridge. Rồi chạy một bộ eval cho phần tìm kiếm, so BM25, embeddings và cách kết hợp hai cái trên cùng 16 case, để quyết định có nên lên bậc 2 hay không.
+</div>
+
+<h2>0. Khởi động</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Embedding là gì</h2>
+
+<p>Một <strong>embedding model</strong> biến một đoạn chữ thành một dãy số cố định độ dài, gọi là <em>vector</em>. Ví dụ, <code>text-embedding-3-small</code> trả về 1536 số<span class="sidenote">OpenAI, <a href="https://developers.openai.com/api/docs/guides/embeddings">Embeddings guide</a>: “1536 for text-embedding-3-small or 3072 for text-embedding-3-large”.</span>. Model được huấn luyện để những đoạn có <em>nghĩa</em> gần nhau cho ra vector <em>chỉ về cùng một hướng</em>, dù chúng không có chữ nào chung, kể cả khi khác ngôn ngữ. Theo AI SDK: “similar words are close to each other”<span class="sidenote">AI SDK, <a href="https://ai-sdk.dev/docs/ai-sdk-core/embeddings">Embeddings</a>.</span>.</p>
+
+<p><strong>Cosine similarity</strong> đo hai vector chỉ về hướng gần nhau tới mức nào: 1 là cùng hướng, 0 là vuông góc. Nó chỉ quan tâm tới <em>hướng</em>, không quan tâm độ dài. Tìm kiếm theo ngữ nghĩa gồm ba bước: embed câu query, tính cosine với mọi section, lấy top k.</p>
+
+<p>Hình dưới chỉ có 2 chiều, để bạn nhìn được; vector thật có hàng trăm tới hàng nghìn chiều, nhưng nguyên lý giống hệt. Vị trí các section trong hình là <em>minh hoạ</em>, không phải số đo thật.</p>
+
+<div class="vtoy" id="toy"></div>
+
+<h2>2. Chọn embedding model: lọc trước, đo sau</h2>
+
+<p>Đừng bắt đầu từ câu “model nào mạnh nhất”. Hãy bắt đầu từ những ràng buộc loại bỏ được model ngay, theo thứ tự dưới đây:</p>
+
+<table>
+<tr><th>#</th><th>Ràng buộc</th><th>Với PayBridge</th></tr>
+<tr><td>1</td><td><strong>Dữ liệu đi đâu</strong></td><td>Query là câu hỏi của User, có thể chứa id Payment, kể cả ở Mode LIVE. Ticket 04 yêu cầu dữ liệu Live chỉ đi qua các tính năng hỗ trợ Zero Data Retention (ZDR). Với OpenAI, <code>/v1/embeddings</code> không dùng dữ liệu để huấn luyện, mặc định giữ log chống lạm dụng 30 ngày, và hỗ trợ ZDR, nhưng ZDR phải được OpenAI duyệt trước<span class="sidenote">OpenAI, <a href="https://developers.openai.com/api/docs/guides/your-data">Data controls</a>, bảng các endpoint.</span>. Thêm một nhà cung cấp khác đồng nghĩa với thêm một hợp đồng về dữ liệu phải duyệt.</td></tr>
+<tr><td>2</td><td><strong>Ngôn ngữ</strong></td><td>Câu hỏi tiếng Việt, docs tiếng Anh: model phải tìm được <em>xuyên ngôn ngữ</em>. Benchmark MTEB có một bảng xếp hạng đa ngôn ngữ (MMTEB), và danh sách benchmark của nó có cả VN-MTEB cho tiếng Việt<span class="sidenote"><a href="https://github.com/embeddings-benchmark/mteb">MTEB</a> · <a href="https://docs.mteb.org/overview/available_benchmarks/">danh sách benchmark</a>.</span>. Dùng nó để chọn ra vài model đáng thử, không dùng để quyết định thay bạn.</td></tr>
+<tr><td>3</td><td><strong>Nhà cung cấp đã có</strong></td><td>Repo đã có <code>@ai-sdk/openai</code> và key OpenAI. Thêm model của OpenAI không cần thêm dependency hay hợp đồng nào.</td></tr>
+<tr><td>4</td><td><strong>Chi phí</strong></td><td>OpenAI tính theo token đầu vào. Embed toàn bộ docs (khoảng 16k token) bằng <code>text-embedding-3-small</code> tốn dưới 1 xu (suy ra từ con số 62.500 “pages per dollar”, mỗi trang khoảng 800 token, trong bảng của OpenAI). Mỗi lần tìm tốn thêm một lần embed câu query.</td></tr>
+<tr><td>5</td><td><strong>Kích thước vector</strong></td><td>Có thể rút ngắn bằng tham số <code>dimensions</code>. OpenAI khuyên dùng tham số này, và viết rằng <code>3-large</code> rút còn 256 chiều vẫn “outperforming a full-length text-embedding-ada-002”. Với 69 section, kích thước không đáng lo; nó chỉ quan trọng khi lưu hàng triệu vector.</td></tr>
+<tr><td>6</td><td><strong>Bị khoá vào model</strong></td><td>Vector của hai model khác nhau không so được với nhau. Đổi model là phải embed lại toàn bộ docs. Vì vậy tên model và số chiều phải nằm trong Assistant Version.</td></tr>
+</table>
+
+<h3>Các lựa chọn hiện có</h3>
+<table>
+<tr><th>Lựa chọn</th><th>Ghi chú</th></tr>
+<tr><td><code>text-embedding-3-small</code> (OpenAI)</td><td>1536 chiều, tối đa 8192 token đầu vào, MTEB 62.3%. Rẻ nhất. <strong>Nên thử đầu tiên.</strong></td></tr>
+<tr><td><code>text-embedding-3-large</code> (OpenAI)</td><td>3072 chiều, MTEB 64.6%. Theo bảng “pages per dollar” thì đắt hơn khoảng 6.5 lần. Là nhánh thứ hai để so trong eval.</td></tr>
+<tr><td><code>text-embedding-ada-002</code> (OpenAI)</td><td>Thế hệ cũ, MTEB 61.0%. Không có lý do gì để chọn.</td></tr>
+<tr><td>Nhà cung cấp khác trong AI SDK</td><td>Chính thức: Google, Mistral, Cohere, Amazon Bedrock, Azure OpenAI. Cộng đồng: Voyage AI, Mixedbread<span class="sidenote">AI SDK, <a href="https://ai-sdk.dev/docs/foundations/providers-and-models">Providers and Models</a>. Trang này không liệt kê id của embedding model; hãy xem trang riêng của từng provider.</span>. Mỗi nhà cung cấp mới là thêm ràng buộc #1.</td></tr>
+<tr><td>Tự host (ví dụ qua provider Ollama của cộng đồng)</td><td>Dữ liệu không rời khỏi hạ tầng của mình. Đổi lại, bạn phải tự vận hành một dịch vụ.</td></tr>
+</table>
+
+<p>Ba cột MTEB ở trên là điểm <em>trung bình trên nhiều tác vụ tiếng Anh</em>. Chúng không nói gì về câu hỏi tiếng Việt trên docs thanh toán của bạn. Đó là bài học của Bài 3: con số chung chung không thay được eval trên dữ liệu của chính mình.</p>
+
+<h2>3. Đo: 16 case, ba cách tìm</h2>
+
+<p>Bộ case nằm ở <code>.scratch/learn-assistant/code/semantic-search/retrieval-cases.ts</code>, chia thành bốn loại để biết <em>vì sao</em> một case trượt: <code>exact-term</code>, <code>paraphrase</code> (cố ý không dùng chung chữ với docs), <code>vietnamese</code>, và <code>enum</code>. Với mỗi case, <code>relevant</code> liệt kê mọi section trả lời được câu hỏi.</p>
+
+<p>Mức nền tôi đã chạy (BM25, không cần key):</p>
+<div class="scorecard">BM25  recall@3 31%  MRR 0.28  exact-term 100% · paraphrase 20% · vietnamese 0% · enum 0%</div>
+
+<p><strong>Trước khi chạy embeddings, hãy ghi dự đoán ra giấy</strong>: loại case nào sẽ tăng? Có loại nào sẽ <em>giảm</em> không? Đoán rồi mới chạy, và so kết quả với dự đoán. Đó là cách nhanh nhất để mô hình trong đầu bạn khớp với thực tế.</p>
+
+<ol class="checklist" id="steps" data-key="lesson-0005">
+<li><strong>Chuẩn bị nhánh và chép code mẫu</strong>
+<pre><code>git switch -c learn/semantic-search
+nvm use 26
+cp .scratch/learn-assistant/code/semantic-search/*.ts packages/console-assistant/src/
+echo ".retrieval-cache.json" &gt;&gt; packages/console-assistant/.gitignore</code></pre>
+<p>Sáu file: <code>docs-search.ts</code> (BM25, Bài 4), <code>semantic-search.ts</code>, <code>retrieval-eval.ts</code> (recall@k, MRR), <code>retrieval-cases.ts</code>, và hai file test.</p></li>
+
+<li><strong>Chạy nhánh BM25 (miễn phí)</strong>
+<pre><code>cd packages/console-assistant
+pnpm vitest run src/retrieval-compare.test.ts --silent=false</code></pre>
+<p>Bạn phải thấy đúng dòng mức nền ở trên. Nhánh embeddings tự bỏ qua khi chưa có key.</p></li>
+
+<li><strong>Ghi dự đoán, rồi chạy embeddings (tốn dưới 1 xu)</strong>
+<pre><code>set -a; source ../../evals/console-assistant/.env.local; set +a   # nạp OPENAI_API_KEY
+pnpm vitest run src/retrieval-compare.test.ts --silent=false</code></pre>
+<p>Lần đầu, test embed 69 section và 16 câu query, rồi lưu vector vào <code>.retrieval-cache.json</code>. Từ lần sau, chạy lại không tốn tiền, và kết quả không đổi. Đọc danh sách <code>misses</code> của từng nhánh.</p></li>
+
+<li><strong>Đổi model hoặc số chiều</strong>
+<p>Trong <code>semantic-search.ts</code>, đổi <code>EMBEDDING</code>, ví dụ <code>dimensions: 1536</code>, hoặc <code>model: 'text-embedding-3-large'</code>. Cache được lưu theo cặp <code>model@dimensions</code>, nên mỗi cấu hình chỉ phải embed một lần. Ghi kết quả vào một bảng: cấu hình, recall@3, MRR, và kết quả từng loại case.</p></li>
+
+<li><strong>Thêm 4 case của chính bạn</strong>
+<p>Viết những câu hỏi mà Operator thật sẽ hỏi, rồi tự mở docs để gán <code>relevant</code> cho đúng. Gán sai <code>relevant</code> là lỗi “case hoặc grader sai” của Bài 3. Với 20 case, mỗi case đáng 5 điểm phần trăm, nên đừng diễn giải quá đà một chênh lệch nhỏ.</p></li>
+
+<li><strong>Ra quyết định và ghi lại lý do</strong>
+<p>Quy tắc gợi ý: chọn cách tìm có recall@3 cao nhất <em>mà không làm giảm exact-term</em>. Nếu hai cách gần bằng nhau, chọn cách đơn giản hơn: BM25 không cần mạng, không tốn tiền, và không có thêm ràng buộc #1. Nếu chọn embeddings hoặc kết hợp, hãy làm tiếp bước 5 đến 8 của Bài 4: bọc thành tool, ghim vector vào <code>src/</code>, ghi model vào Assistant Version, rồi chạy Eval Run family <code>docs</code>.</p></li>
+</ol>
+
+<details><summary>Một điều nên để ý khi đọc kết quả</summary>
+<p>Bộ eval tìm kiếm này <strong>không gọi chat model</strong>. Trong thực tế, model tự viết query cho <code>search_docs</code>, và Bài 4 đã dặn nó viết bằng tiếng Anh. Vì vậy, nhánh “vietnamese” ở đây là trường hợp <em>xấu nhất</em>: model không dịch query. Nếu BM25 cộng với query tiếng Anh do model viết đã đủ tốt trong Eval Run, có thể bạn không cần embeddings. Hai tầng đo trả lời hai câu hỏi khác nhau, và bạn cần cả hai.</p>
+</details>
+
+<h2>4. Tự kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc (15 phút)</strong>
+<a href="https://developers.openai.com/api/docs/guides/embeddings">OpenAI: Embeddings guide</a>. Đọc phần giới thiệu các model, bảng so sánh, và mục về rút ngắn vector (<code>dimensions</code>). Rồi đọc lướt <a href="https://github.com/embeddings-benchmark/mteb">README của MTEB</a> để biết bảng xếp hạng đo những gì.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi, ví dụ: “vì sao vector của hai model khác nhau không so được”, “MRR khác recall@k ở đâu”, hoặc “khi nào cần pgvector”. Khi đã chạy xong bước 3, hãy dán bảng kết quả vào đây; tôi sẽ cùng bạn đọc các <code>misses</code>. Gõ <code>/teach</code> để sang Bài 6: độ ổn định.
+</div>
+
+<nav class="course"><a href="0004-rag-la-mot-tool.html">← Bài 4</a><a href="0006-do-on-dinh.html">Bài 6: Độ ổn định →</a></nav>
+
+</main>
+
+<script src="../assets/vector-toy.js"></script>
+<script src="../assets/checklist.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+vectorToy('toy', {
+  k: 2,
+  docs: [
+    { label: 'Verify a Webhook', x: 0.95, y: 0.25 },
+    { label: 'Handle Webhooks', x: 0.8, y: 0.55 },
+    { label: 'Refunds', x: -0.3, y: 0.92 },
+    { label: 'Go live', x: -0.9, y: 0.35 },
+    { label: 'Roles, inviting', x: -0.6, y: -0.75 },
+    { label: 'Why a Review opens', x: 0.45, y: -0.88 },
+  ],
+  presets: [
+    { label: 'xác thực chữ ký webhook', x: 0.9, y: 0.32 },
+    { label: 'give money back to a buyer', x: -0.38, y: 0.9 },
+    { label: 'shopper paid less than total', x: 0.5, y: -0.83 },
+    { label: 'cùng hướng, dài gấp đôi', x: 0.95, y: 0.25 },
+    { label: '…ngắn bằng nửa', x: 0.475, y: 0.125 },
+  ],
+});
+checklist('steps');
+
+quiz('warmup', [
+  {
+    q: '(Ôn Bài 4) Vì sao bộ eval tìm kiếm dùng recall@3 mà không dùng recall@20 như Anthropic?',
+    options: ['k bằng số section model nhận', 'recall@20 luôn bằng một trăm', 'Anthropic yêu cầu dùng đúng ba', 'MRR không tính được với 20'],
+    answer: 0,
+    why: '<code>search_docs</code> đưa cho model 3 section (giá trị mặc định của <code>limit</code>). Một section đứng ở vị trí 7 thì model không bao giờ thấy, nên đo recall@20 sẽ tô hồng kết quả. Anthropic dùng 20 vì họ đưa 20 chunk vào prompt. Hãy chọn k theo đúng hệ thống của bạn.',
+  },
+  {
+    q: '(Ôn Bài 3) Bộ eval có 16 case. Một case chuyển từ trượt sang trúng thì recall@3 tăng bao nhiêu?',
+    options: ['1.6 điểm', '3.1 điểm', '6.3 điểm', '16 điểm'],
+    answer: 2,
+    why: '1/16 = 6.25 điểm. Với cache vector, kết quả chạy lại không đổi (không có spread giữa các lần chạy như Eval Run), nhưng mỗi case vẫn có trọng lượng rất lớn. Hãy đọc từng <code>miss</code> thay vì chỉ nhìn phần trăm, và thêm case trước khi kết luận.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Hai vector chỉ cùng một hướng, nhưng vector này dài gấp đôi vector kia. Cosine similarity giữa chúng là bao nhiêu? (Thử hai nút cuối trong hình.)',
+    options: ['bằng 0.5 vì ngắn', 'bằng 2 vì dài', 'bằng 1, cùng hướng', 'bằng 0, khác dài'],
+    answer: 2,
+    why: 'Cosine chỉ đo góc giữa hai vector, không đo độ dài. Đó là lý do một section dài và một section ngắn nói về cùng chuyện vẫn được xếp gần nhau.',
+  },
+  {
+    q: 'Index docs được embed bằng <code>text-embedding-3-small</code>; còn query lại được embed bằng <code>text-embedding-3-large</code>. Chuyện gì xảy ra?',
+    options: ['điểm số vô nghĩa, cần embed lại', 'kết quả tốt hơn một chút', 'SDK tự đổi sang cùng model', 'chỉ chậm hơn nhưng vẫn đúng'],
+    answer: 0,
+    why: 'Mỗi model có “không gian” vector riêng. Nếu số chiều khác nhau (1536 so với 3072), <code>cosineSimilarity</code> của AI SDK ném lỗi “Vectors must have the same length”: may mắn, vì bạn thấy ngay. Nguy hiểm hơn là khi cả hai cùng <code>dimensions: 256</code>, như trong code mẫu: không có lỗi nào, chỉ là điểm số vô nghĩa. Đó là lý do tên model và <code>dimensions</code> phải đi cùng nhau, được ghim trong một hằng số và trong Assistant Version.',
+  },
+  {
+    q: 'Với Console Assistant, tiêu chí nào loại một embedding model khỏi danh sách <em>trước tiên</em>?',
+    options: ['điểm MTEB thấp hơn chút', 'vector có tới 3072 số', 'giá đắt hơn gấp đôi', 'query Live đi ngoài ZDR'],
+    answer: 3,
+    why: 'Ticket 04: dữ liệu Live chỉ đi qua các tính năng hỗ trợ ZDR. Query của User có thể chứa id Payment Live. Điểm MTEB, kích thước vector hay giá là những thứ để <em>so sánh</em> sau khi đã lọc; còn ràng buộc về dữ liệu là thứ <em>loại bỏ</em> ngay.',
+  },
+  {
+    q: 'Embeddings cho recall@3 tổng cao hơn BM25, nhưng exact-term giảm từ 100% xuống 75%. Nên làm gì tiếp?',
+    options: ['chọn embeddings vì tổng cao', 'kết hợp bằng RRF rồi đo', 'giữ BM25 vì exact-term tốt', 'tăng k lên mười section'],
+    answer: 1,
+    why: 'Hai cách tìm mạnh ở hai chỗ khác nhau: BM25 bắt được tên riêng và mã, embeddings bắt được nghĩa. Anthropic thấy kết hợp hai cái tốt hơn từng cái riêng lẻ. Nhánh <code>hybrid</code> trong test đã có sẵn. Tăng k chỉ che lỗi bằng cách nhồi thêm token vào context.',
+  },
+]);
+</script>
+</body>
+</html>

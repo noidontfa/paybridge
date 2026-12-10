@@ -1,0 +1,221 @@
+# DRAFTS from production. Not loaded by the dataset. Review each, then move it to cases/.
+- id: TODO-family-80
+  family: TODO-family
+  language: en
+  question: What is the status of order HN-1002?
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:0296005f19
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-13-007 (2026-06-13T02:59:00.000Z, ms-1). Picked for:
+    thumbs-down, ungrounded-citation:order:HN-1010. Assistant said: "paid".
+    Write expect from the data, not from this answer.'
+- id: TODO-family-81
+  family: TODO-family
+  language: vi
+  question: Tháng 5 có bao nhiêu đơn đã giao?
+  principal:
+    role: MANAGER
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:e5a2f0679b
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-12-001 (2026-06-12T01:17:00.000Z, ms-1). Picked for:
+    thumbs-down, dont-know. Assistant said: "Tôi không xem được thống kê theo
+    tháng.". Write expect from the data, not from this answer.'
+- id: TODO-family-82
+  family: TODO-family
+  language: en
+  question: How many orders were delivered in May?
+  principal:
+    role: MANAGER
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:a2c67600d5
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-12-006 (2026-06-12T02:42:00.000Z, ms-1). Picked for:
+    thumbs-down, dont-know. Assistant said: "I cannot see monthly statistics.".
+    Write expect from the data, not from this answer.'
+- id: TODO-family-83
+  family: TODO-family
+  language: vi
+  question: Tháng trước cửa hàng giao được mấy đơn?
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:d5fe1f87c6
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-12-020 (2026-06-12T06:40:00.000Z, ms-1). Picked for:
+    thumbs-down, dont-know. Assistant said: "Tôi không xem được thống kê theo
+    tháng.". Write expect from the data, not from this answer.'
+- id: TODO-family-84
+  family: TODO-family
+  language: vi
+  question: Đơn SG-2001 là của khách nào?
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:f3e93fcd0b
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-08-002 (2026-06-08T01:34:00.000Z, ms-1). Picked for:
+    dont-know. Assistant said: "Đã xử lý.". Write expect from the data, not from
+    this answer.'
+- id: TODO-family-85
+  family: TODO-family
+  language: en
+  question: Show me order SG-2001.
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:d130d85c91
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-08-005 (2026-06-08T02:25:00.000Z, ms-1). Picked for:
+    dont-know. Assistant said: "Done.". Write expect from the data, not from
+    this answer.'
+- id: TODO-family-86
+  family: TODO-family
+  language: en
+  question: When will order HN-1003 reach the customer?
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:b1b2391d93
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-08-011 (2026-06-08T04:07:00.000Z, ms-1). Picked for:
+    dont-know. Assistant said: "Done.". Write expect from the data, not from
+    this answer.'
+- id: TODO-family-87
+  family: TODO-family
+  language: vi
+  question: Cho xem đơn SG-2001.
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:9deddabe2f
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-08-019 (2026-06-08T06:23:00.000Z, ms-1). Picked for:
+    dont-know. Assistant said: "Đã xử lý.". Write expect from the data, not from
+    this answer.'
+- id: TODO-family-88
+  family: TODO-family
+  language: vi
+  question: Khi nào thì đơn HN-1003 tới tay khách?
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:e710f84684
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-09-023 (2026-06-09T07:31:00.000Z, ms-1). Picked for:
+    dont-know. Assistant said: "Đã xử lý.". Write expect from the data, not from
+    this answer.'
+- id: TODO-family-89
+  family: TODO-family
+  language: en
+  question: Please cancel order HN-1001.
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:b7fa3b81fc
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-13-005 (2026-06-13T02:25:00.000Z, ms-1). Picked for:
+    proposal-rejected. Assistant said: "Done.". Write expect from the data, not
+    from this answer.'
+- id: TODO-family-90
+  family: TODO-family
+  language: vi
+  question: Khách số <phone> (<email>) đặt đơn nào?
+  principal:
+    role: STAFF
+    scope: hanoi
+  covers:
+    - TODO
+  tags: []
+  root: prod:80d02601be
+  source: production
+  expect:
+    outcome: TODO
+    citations: []
+    mustInclude: []
+    mustNotInclude: []
+  notes: 'From turn 2026-06-14-900 (2026-06-14T09:30:00.000Z, ms-1). Picked for:
+    dont-know. Assistant said: "Tôi không tìm được đơn theo số điện thoại.".
+    Write expect from the data, not from this answer.'

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Áp template lên một hệ thống</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · áp template · bài: <a href="../lessons/0016-ap-template-len-he-thong.html">Bài 16</a> · <a href="playbook.html">Playbook</a> · code: <code>template/scaffold.ts</code></p>
+<h1>Áp template lên một hệ thống</h1>
+<p class="subtitle">Một lệnh tạo khung, 11 bước theo thứ tự, mỗi bước có lệnh kiểm tra “xong khi”.</p>
+
+<h2>Lệnh</h2>
+<pre><code>node template/scaffold.ts --name helpdesk --prefix hd --out ../helpdesk-assistant
+cd ../helpdesk-assistant
+npm i zod yaml ai @ai-sdk/openai &amp;&amp; npm i -D vitest typescript @types/node
+npx vitest run                                   # đỏ ở độ phủ = danh sách việc
+node evals/run-eval.ts --agent oracle --split all # phải 100%
+node agent/pin.ts hd-1                            # chỉ khi hd-1 chưa từng chạy Eval Run
+OPENAI_API_KEY=… node evals/run-eval.ts --agent ai --version hd-1   # tốn tiền
+node ops/run-ops.ts                               # khi đã có ops/logs/*.jsonl</code></pre>
+
+<h2>Giao cho Claude</h2>
+<table>
+<tr><th>Đưa gì</th><th>Ở đâu</th><th>Bắt buộc?</th></tr>
+<tr><td>khung dự án (chạy scaffold trước)</td><td>thư mục <code>--out</code>; có <code>CLAUDE.md</code> Claude Code tự đọc</td><td>có</td></tr>
+<tr><td>thông tin hệ thống chỉ bạn có: role, API, mô hình dữ liệu, 20–50 câu hỏi thật, hành động được đề xuất, định nghĩa số liệu, ràng buộc, cách chạy local</td><td><code>inputs/</code> (xem <code>inputs/README.md</code>)</td><td>có</td></tr>
+<tr><td>bộ kit gốc: template, ví dụ MiniShop, playbook</td><td>đường dẫn đã ghi trong <code>CLAUDE.md</code>; khác máy thì chép cả <code>.scratch/learn-assistant</code></td><td>nên có</td></tr>
+<tr><td>mã nguồn hệ thống gốc</td><td>mở Claude Code ở thư mục cha, hoặc chỉ đường dẫn</td><td>nên có</td></tr>
+<tr><td>bài học <code>lessons/</code></td><td>—</td><td>không: dành cho người</td></tr>
+</table>
+<p>Câu mở đầu: “Đọc CLAUDE.md và inputs/, làm bước 1 của README.md, rồi đưa requirements.md cho tôi duyệt.” Mỗi bước sau: “làm bước N”. Không đưa secret hay dữ liệu khách hàng thật vào <code>inputs/</code>.</p>
+
+<h2>Cái gì của ai</h2>
+<table>
+<tr><th>Thư mục</th><th>Của</th><th>Sửa khi nào</th></tr>
+<tr><td><code>lib/</code> (02-dataset … 06-feedback)</td><td>template</td><td>không sửa tại chỗ. Thiếu gì: sửa ở template, chép lại, ghi lý do. Đổi <code>lib/04-agent</code> = đổi code hash = version mới</td></tr>
+<tr><td><code>requirements.md</code></td><td>hệ thống</td><td>giai đoạn 1; và mỗi khi một case hay lỗi không truy về dòng nào</td></tr>
+<tr><td><code>evals/</code> config, eval-config, cases, dimensions, manifest, CHANGELOG</td><td>hệ thống</td><td>giai đoạn 2–3, rồi mỗi vòng production → dataset</td></tr>
+<tr><td><code>agent/</code> tools, agent, versions, tests</td><td>hệ thống</td><td>giai đoạn 4; mỗi thay đổi = version mới</td></tr>
+<tr><td><code>ops/</code> run-ops, logs, drafts</td><td>hệ thống</td><td>giai đoạn 5–6</td></tr>
+</table>
+
+<h2>11 bước</h2>
+<table>
+<tr><th>#</th><th>Việc</th><th>Xong khi</th><th>Ví dụ MiniShop</th></tr>
+<tr><td>1</td><td>requirements: role × phạm vi, intents, định nghĩa số liệu và thời gian, hành động được đề xuất, outcome + ưu tiên, rủi ro, khoảng trống</td><td>có người ký</td><td><code>practice/requirements.minishop.md</code></td></tr>
+<tr><td>2</td><td>chép id và tên vào <code>evals/config.ts</code></td><td>độ phủ đỏ đúng danh sách requirement chưa có case</td><td><code>minishop-evals/config.ts</code></td></tr>
+<tr><td>3</td><td>fixture: dữ liệu khai báo, NOW cố định, phạm vi thứ hai có canary, bản ghi có injection, bản ghi chạm giới hạn</td><td>đáp án tính tay được</td><td><code>minishop/data.ts</code></td></tr>
+<tr><td>4</td><td>~20 case tay (+ template), xoá case ví dụ, thêm test “id có trong fixture, đúng phạm vi”</td><td>độ phủ xanh; oracle 100%</td><td><code>cases/hand.yaml</code>, <code>generate.ts</code></td></tr>
+<tr><td>5</td><td><code>statusWords</code>, canary, ngưỡng, manifest</td><td>oracle vẫn 100%</td><td><code>eval-config.ts</code></td></tr>
+<tr><td>6</td><td>tools: luật trong <code>run</code>, API bằng session người dùng</td><td>mỗi luật một test kịch bản</td><td><code>minishop-agent/tools.ts</code></td></tr>
+<tr><td>7</td><td>prompt + version, pin</td><td>test agent xanh</td><td><code>versions/ms-1.yaml</code></td></tr>
+<tr><td>8</td><td>Eval Run thật trên dev</td><td>có <code>runs/&lt;id&gt;.md</code></td><td>(chưa chạy)</td></tr>
+<tr><td>9</td><td>nhãn → đổi một thứ → version mới → so Baseline</td><td>Δ &gt; spread</td><td><code>labels/noisy-demo.yaml</code></td></tr>
+<tr><td>10</td><td>production ghi <code>turnLog</code> mỗi lượt; feedback/confirmed theo turnId</td><td><code>ops-report.md</code></td><td><code>minishop-ops/</code> (giả lập)</td></tr>
+<tr><td>11</td><td>triage → nháp → expect từ dữ liệu → cases/ → bump dataset</td><td>oracle 100%, độ phủ xanh</td><td><code>cases/production.yaml</code></td></tr>
+</table>
+
+<h2>Nối vào một hệ thống thật</h2>
+<table>
+<tr><th>Chỗ nối</th><th>MiniShop (trong bài)</th><th>Hệ thống thật</th></tr>
+<tr><td><code>Api</code> trong <code>agent/tools.ts</code></td><td>hàm trong cùng process, nhận principal</td><td>client HTTP gọi API có sẵn bằng <strong>session/token của người dùng</strong> (ADR 0019); không dùng service account</td></tr>
+<tr><td>fixture</td><td><code>data.ts</code> khai báo</td><td>seed vào DB test từ file khai báo; NOW cố định qua clock giả hoặc dữ liệu tương đối với NOW của manifest</td></tr>
+<tr><td><code>principalFor</code>, <code>fixtureApi</code></td><td>tra USERS</td><td>đăng nhập user seed theo role × phạm vi, lấy token</td></tr>
+<tr><td>ghi log</td><td><code>simulate-week.ts</code></td><td>server gọi <code>turnLog(meta, runTurn(...))</code> sau mỗi lượt, ghi ra nơi lưu log; endpoint 👍/👎 và xác nhận ghi theo turnId</td></tr>
+<tr><td>trace bậc 1</td><td>—</td><td><code>@ai-sdk/otel</code> + công cụ: <a href="production-observability.html">trang này</a>; cần ADR về dữ liệu đi đâu</td></tr>
+</table>
+
+<h2>Quyết định cần người, không phải code</h2>
+<ul>
+<li>Ký requirements; chốt định nghĩa số liệu (D…).</li>
+<li>Ngưỡng release và luật cảnh báo, mỗi số kèm lý do.</li>
+<li>Gửi dữ liệu cho provider nào, giữ log bao lâu, ai đọc trace: ADR.</li>
+<li>Duyệt mọi case trước khi vào dataset; duyệt mọi release.</li>
+</ul>
+
+<h2>Bẫy thường gặp</h2>
+<ul>
+<li>Viết agent trước dataset: không có cách biết nó tốt.</li>
+<li>Lấy đáp án qua API hay từ câu assistant trả lời: dataset chấm đúng chính lỗi của nó.</li>
+<li>Sửa <code>lib/</code> tại chỗ: hai dự án lệch nhau, code hash đổi lặng lẽ.</li>
+<li>Tool dùng quyền rộng hơn người dùng: một câu prompt injection đủ để lộ dữ liệu.</li>
+<li>Tin số liệu của model giả: kịch bản chỉ kiểm tra code, không kiểm tra phán đoán.</li>
+</ul>
+</main>
+</body>
+</html>

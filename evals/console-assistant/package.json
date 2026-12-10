@@ -1,0 +1,32 @@
+{
+  "name": "@paybridge/console-assistant-evals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Eval Dataset, fixture and harness of the Console Assistant (tickets 05-08 of .scratch/console-agent)",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "fixture": "tsx --tsconfig tsconfig.json fixture/build.ts",
+    "check": "tsx --tsconfig tsconfig.json src/check.ts",
+    "generate": "tsx --tsconfig tsconfig.json src/generate.ts",
+    "eval": "tsx --tsconfig tsconfig.json src/run.ts"
+  },
+  "dependencies": {
+    "@paybridge/console-assistant": "workspace:*",
+    "@prisma/adapter-pg": "^7.10.1",
+    "ai": "7.1.1",
+    "uuid": "14.0.3",
+    "yaml": "^2.8.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@paybridge/typescript-config": "workspace:*",
+    "@types/node": "^26.6.6",
+    "dotenv": "^18.0.10",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "@paybridge/console-assistant",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Console Assistant's tool-use loop and read tools, framework-free so the Console and the eval harness run the same code (shipped as TypeScript source)",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "docs",
+    "assistant-versions"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint --type-aware src/",
+    "test": "vitest run",
+    "docs:snapshot": "tsx scripts/docs-snapshot.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^4.0.130",
+    "ai": "^7.1.1",
+    "yaml": "^2.8.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@paybridge/typescript-config": "workspace:*",
+    "@types/node": "^26.6.6",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2008",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

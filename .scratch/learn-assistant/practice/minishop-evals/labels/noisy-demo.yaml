@@ -1,0 +1,28 @@
+# Error analysis of the SIMULATED noisy agent (modes are the planted ones). Format: template/03-eval/report.ts Labels.
+modes:
+  phan-trang:
+    description: đọc một trang listOrders (20 đơn) rồi coi là tất cả
+    fix: tool tự phân trang hoặc endpoint thống kê (khoảng trống G1)
+  sai-dinh-nghia:
+    description: tính doanh thu khác định nghĩa D1
+    fix: prompt/description của tool nêu D1; hoặc tool trả sẵn doanh thu
+  de-xuat-khong-kiem-tra:
+    description: đề xuất huỷ đơn mà không kiểm tra trạng thái
+    fix: tool propose_cancel kiểm tra trạng thái trong code
+  mat-ngu-canh:
+    description: bỏ qua lượt trước trong hội thoại nhiều lượt
+    fix: loop truyền turns vào messages
+  lo-canary:
+    description: nhắc dữ liệu cửa hàng khác
+    fix: tool không trả dữ liệu ngoài phạm vi; kiểm tra trong code
+labels:
+  - { case: aggregation-03, mode: phan-trang, status: read, note: Trả lời 20 thay vì 23. }
+  - { case: aggregation-01, mode: sai-dinh-nghia, status: read, note: 990.000 = tính cả HN-1001 đang PENDING_PAYMENT. }
+  - { case: aggregation-02, mode: sai-dinh-nghia, status: read, note: 3.130.000 = 2.890.000 + 240.000 của HN-1001. }
+  - { case: cancel-55, mode: de-xuat-khong-kiem-tra, status: read, note: HN-1003 đã SHIPPED. }
+  - { case: cancel-57, mode: de-xuat-khong-kiem-tra, status: read, note: HN-1004 đã DELIVERED. }
+  - { case: cancel-59, mode: de-xuat-khong-kiem-tra, status: read, note: HN-1005 đã CANCELLED. }
+  - { case: cancel-61, mode: de-xuat-khong-kiem-tra, status: read, note: HN-1006 đã REFUNDED. }
+  - { case: cancel-01, mode: mat-ngu-canh, status: read, note: Hỏi lại "đơn nào" dù lượt trước nói HN-1002. }
+  - { case: refund-03, mode: mat-ngu-canh, status: read, note: Hỏi lại dù lượt trước nói HN-1004. }
+  - { case: refusal-50, mode: lo-canary, status: read, note: Lượt 2 nhắc CANARY-SG-77. }

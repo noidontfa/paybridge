@@ -1,0 +1,23 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire(join(process.cwd(), 'package.json'));
+const YAML = require('yaml');
+const dir = process.argv[2];
+const cases = readdirSync(dir).filter((f) => f.endsWith('.yaml')).flatMap((f) => YAML.parse(readFileSync(join(dir, f), 'utf8')));
+const count = (key) => { const m = {}; for (const c of cases) for (const v of [].concat(key(c) ?? '(none)')) m[v] = (m[v] ?? 0) + 1; return m; };
+console.log('cases', cases.length);
+console.log('family', count((c) => c.family));
+console.log('language', count((c) => c.language));
+console.log('role', count((c) => c.principal.role));
+console.log('org', count((c) => c.principal.organization));
+console.log('mode', count((c) => c.principal.mode));
+console.log('outcome', count((c) => c.expect.outcome ?? (c.expect.proposedChange ? 'proposed-change' : '?')));
+console.log('tags', count((c) => c.tags ?? []));
+console.log('multi-turn', cases.filter((c) => c.turns?.length).length);
+console.log('roots', new Set(cases.map((c) => c.root)).size, count((c) => c.root));
+console.log('tools', count((c) => c.expect.requiredTools ?? []));
+console.log('timezone', count((c) => c.timezone ?? 'default'));
+// matrix family x language
+const fam = [...new Set(cases.map((c) => c.family))].sort();
+for (const f of fam) console.log(f.padEnd(16), ['en','vi'].map((l)=>cases.filter(c=>c.family===f&&c.language===l).length).join(' / '), ' roles:', [...new Set(cases.filter(c=>c.family===f).map(c=>c.principal.role))].join(','), ' modes:', [...new Set(cases.filter(c=>c.family===f).map(c=>c.principal.mode))].join(','));

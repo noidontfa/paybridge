@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Embeddings</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0005-tim-theo-ngu-nghia.html">Bài 5</a> · xem thêm <a href="rag.html">RAG</a>, <a href="eval-run.html">Đọc một Eval Run</a></p>
+<h1>Embeddings</h1>
+<p class="subtitle">Đoạn chữ → vector; nghĩa gần nhau → chỉ cùng hướng; cosine đo góc giữa hai vector.</p>
+
+<h2>Code (AI SDK 7, <code>@ai-sdk/openai</code>)</h2>
+<pre><code>const EMBEDDING = { model: 'text-embedding-3-small', dimensions: 256 } as const;  // ghim cả hai
+const m = createOpenAI().embedding(EMBEDDING.model);
+const { embeddings } = await embedMany({ model: m, values: texts, dimensions: EMBEDDING.dimensions }); // lúc build
+const { embedding } = await embed({ model: m, value: query, dimensions: EMBEDDING.dimensions });    // lúc tìm
+cosineSimilarity(embedding, embeddings[i]);   // ném lỗi nếu hai vector khác độ dài
+rrf([bm25Ranking, vectorRanking], k);         // kết hợp: Σ 1/(60 + thứ hạng)</code></pre>
+<p class="meta">Code mẫu đã kiểm tra: <code>.scratch/learn-assistant/code/semantic-search/</code></p>
+
+<h2>Lọc model theo thứ tự</h2>
+<ol>
+<li><strong>Dữ liệu đi đâu</strong>: query Live chỉ được đi qua tính năng hỗ trợ ZDR (ticket 04). OpenAI <code>/v1/embeddings</code>: không dùng để huấn luyện, log chống lạm dụng 30 ngày mặc định, hỗ trợ ZDR nếu được duyệt.</li>
+<li><strong>Ngôn ngữ</strong>: tìm xuyên tiếng Việt và tiếng Anh. Lọc ra vài model bằng MMTEB và VN-MTEB, rồi đo trên dữ liệu của mình.</li>
+<li><strong>Nhà cung cấp đã có</strong>: OpenAI. Nhà cung cấp mới là thêm một hợp đồng về dữ liệu.</li>
+<li><strong>Chi phí, kích thước, độ trễ</strong>: chỉ dùng để so sánh sau khi đã lọc.</li>
+<li><strong>Bị khoá vào model</strong>: đổi model là phải embed lại toàn bộ, và tạo Assistant Version mới.</li>
+</ol>
+
+<h2>Model của OpenAI</h2>
+<table>
+<tr><th>Model</th><th>Số chiều mặc định</th><th>Đầu vào tối đa</th><th>MTEB</th><th>~Pages / $</th></tr>
+<tr><td><code>text-embedding-3-small</code></td><td>1536</td><td>8192</td><td>62.3%</td><td>62.500</td></tr>
+<tr><td><code>text-embedding-3-large</code></td><td>3072</td><td>8192</td><td>64.6%</td><td>9.615</td></tr>
+<tr><td><code>text-embedding-ada-002</code></td><td>(cũ)</td><td>8192</td><td>61.0%</td><td>12.500</td></tr>
+</table>
+<p>Nhà cung cấp khác trong AI SDK: Google, Mistral, Cohere, Amazon Bedrock, Azure OpenAI (chính thức); Voyage AI, Mixedbread, Ollama (cộng đồng). Id của model: xem trang riêng của từng provider.</p>
+
+<h2>Đo phần tìm kiếm</h2>
+<ul>
+<li>Case = query + mọi section liên quan + loại case (exact-term, paraphrase, vietnamese, enum).</li>
+<li>recall@k với k bằng đúng số section đưa cho model; MRR; kết quả theo từng loại case; danh sách miss.</li>
+<li>Lưu vector vào cache theo <code>model@dimensions</code>: chạy lại không tốn tiền và không đổi kết quả.</li>
+<li>Mức nền của PayBridge (10/12, 16 case): BM25 recall@3 31% · MRR 0.28 · exact-term 100% · paraphrase 20% · vietnamese 0% · enum 0%.</li>
+<li>Quy tắc: recall@3 cao nhất mà không làm giảm exact-term; gần bằng nhau thì chọn cách đơn giản hơn.</li>
+</ul>
+
+<p class="meta">Nguồn: <a href="https://developers.openai.com/api/docs/guides/embeddings">OpenAI: Embeddings</a> · <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI: Data controls</a> · <a href="https://ai-sdk.dev/docs/ai-sdk-core/embeddings">AI SDK: Embeddings</a> · <a href="https://ai-sdk.dev/docs/foundations/providers-and-models">AI SDK: Providers</a> · <a href="https://github.com/embeddings-benchmark/mteb">MTEB</a> · <a href="https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf">RRF (Cormack et al. 2009)</a></p>
+</main>
+</body>
+</html>

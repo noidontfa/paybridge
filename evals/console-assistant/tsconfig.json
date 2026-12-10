@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@paybridge/typescript-config/nest.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "declaration": false,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": ["src", "fixture", "*.ts"],
+  "exclude": ["node_modules"]
+}

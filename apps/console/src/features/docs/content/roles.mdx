@@ -4,14 +4,14 @@ Every User holds one **Role**: Super Admin, Organization Admin or Operator. A Ro
 
 | Permission | What it allows | Operator | Organization Admin | Super Admin |
 | --- | --- | :-: | :-: | :-: |
-| `payments:view` | See Payments, Callbacks, Events and the Audit log | Yes | Yes | Yes |
+| `payments:view` | See Payments, Callbacks, Events, the Audit log and these Docs | Yes | Yes | Yes |
 | `reviews:resolve` | Resolve a Review in Exceptions | Yes | Yes | Yes |
 | `pricing:view` | See Pricing Plans and Pricing Tables | Yes | Yes | Yes |
 | `webhook-deliveries:view` | See Webhook deliveries | Yes | Yes | Yes |
 | `webhook-deliveries:resend` | Resend a failed Webhook | Yes | Yes | Yes |
 | `pricing:manage` | Create and change Pricing Plans and Pricing Tables | No | Yes | Yes |
 | `users:manage` | Invite Users and change their Role or access | No | Yes | Yes |
-| `api-keys:manage` | Create and revoke API Keys (and open these Docs) | No | Yes | Yes |
+| `api-keys:manage` | Create and revoke API Keys | No | Yes | Yes |
 | `gateway-connections:manage` | Connect and disable PaymentGateways | No | Yes | Yes |
 | `publishable-keys:manage` | Create and revoke Publishable Keys | No | Yes | Yes |
 | `webhook-endpoints:manage` | Create and change Webhook Endpoints | No | Yes | Yes |
@@ -29,7 +29,7 @@ One more Permission, `test-gateway:view`, belongs to no Role. Only an [Agent key
 **Super Admin.** A User who runs the PayBridge platform itself and belongs to no Organization. A Super Admin can do anything in any Organization and in either Mode, including resolving its Reviews. Anything a Super Admin changes in an Organization is shown to that Organization as done by the platform.
 
 <Callout type="note">
-These Docs open for people who can manage API Keys: Organization Admins and Super Admins. An Operator does not see Docs in the sidebar.
+These Docs open for everyone who signs in. The Platform page shows only to Super Admins.
 </Callout>
 
 ## Inviting people

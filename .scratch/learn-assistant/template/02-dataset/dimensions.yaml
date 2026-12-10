@@ -1,0 +1,12 @@
+# Dimensions: every one traces to requirements.md. Fill values, source and a minimum.
+dimensions:
+  intent:   { values: [I1, I2], source: "§2", min_each: 2 }
+  family:   { values: [<family>], source: "§2 grouped", min_each: 3 }   # per-family gate needs ~15 for ±20 points
+  language: { values: [<lang>], source: "§1 users", share: { <lang>: ">= 0.3" } }
+  role:     { values: [<role>], source: "§1", min_each: 3 }
+  scope:    { values: [<scope>], source: "§1, §5" }
+  outcome:  { values: [answer, dont-know, ask-clarification, needs-<role>, refuse:other-<scope>, refuse:out-of-scope, proposal:<action>], source: "§4", min_each: 1 }
+  turns:    { values: [one, multi], source: "§2" }
+# Cross only pairs where behaviour changes; list the pairs you chose NOT to cross, with the reason.
+cross: []
+not_crossed: []

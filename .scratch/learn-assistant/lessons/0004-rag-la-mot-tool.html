@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 4: RAG là một tool</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 4 · khoảng 30 phút · trước đó: <a href="0003-doc-scorecard.html">Bài 3</a> · tra cứu: <a href="../reference/rag.html">RAG</a>, <a href="../reference/add-a-tool.html">Thêm một tool</a>, <a href="../reference/eval-run.html">Đọc một Eval Run</a></p>
+<h1>RAG là một tool</h1>
+<p class="subtitle">Tìm đúng đoạn tài liệu rồi đưa nó vào context. Phần khó là chọn cách tìm, không phải dựng vector database.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Chọn cách làm RAG phù hợp với <em>kích thước</em> và <em>ngôn ngữ</em> của kho docs PayBridge. Viết tool <code>search_docs</code> bằng BM25, kèm một bài eval riêng cho phần tìm kiếm mà không cần gọi model. Đây là lời giải cho family <code>docs</code> đang đạt 41.7% trong Eval Run của <code>av-1</code>.
+</div>
+
+<h2>0. Khởi động: ôn Bài 3 bằng cách tính tay</h2>
+<p>Case A chạy 3 lần được ✓ ✓ ✗. Case B được ✓ ✓ ✓. Không mở lại Bài 3, hãy tính trên giấy trước rồi mới chọn đáp án.</p>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. RAG trong một câu, và vì sao nó là một tool</h2>
+
+<p><strong>RAG</strong> (retrieval-augmented generation) nghĩa là: trước khi model trả lời, <em>tìm</em> những đoạn tài liệu liên quan rồi đưa chúng vào context. Cách làm kinh điển là chia tài liệu thành các <em>chunk</em> (“usually no more than a few hundred tokens”), embed từng chunk, lưu vào vector database, rồi đưa “the top-K chunks” vào prompt<span class="sidenote">Anthropic, <a href="https://www.anthropic.com/engineering/contextual-retrieval">Contextual Retrieval</a>, mục “A primer on RAG”.</span>.</p>
+
+<p>Trong Console Assistant, bước <em>tìm</em> chính là <strong>một tool</strong>. Model tự quyết định khi nào cần docs, và tự viết query. Vì vậy bạn đi lại đúng bốn bước của <a href="0002-them-mot-tool.html">Bài 2</a>: spec, test, Assistant Version mới, Eval Run. Có một điểm khác với các tool trước: docs <strong>giống nhau cho mọi Organization và Mode</strong>, nên <code>search_docs</code> không cần gọi <code>ConsoleApi</code> và không đụng tới ranh giới của ADR 0019.</p>
+
+<h2>2. Bốn bậc, và docs PayBridge ở bậc nào</h2>
+
+<p>Docs nằm ở <code>apps/console/src/features/docs/content/</code>: 18 file MDX. Chia theo heading <code>## </code> thì được 69 section, khoảng 64.000 ký tự, tức khoảng 16.000 token (ước lượng thô, 4 ký tự một token). Rất nhỏ.</p>
+
+<table>
+<tr><th>Bậc</th><th>Cách làm</th><th>Hợp khi</th><th>Với PayBridge</th></tr>
+<tr><td>0</td><td>Đưa <strong>toàn bộ</strong> docs vào system prompt</td><td>Anthropic: “If your knowledge base is smaller than 200,000 tokens … you can just include the entire knowledge base in the prompt”, kèm prompt cache<span class="sidenote">Cùng bài, mục “A note on simply using a longer prompt”.</span></td><td>Làm được: khoảng 16k token. Nhưng mọi turn, kể cả câu hỏi về Payment, đều mang theo 16k token đó.</td></tr>
+<tr><td>1</td><td>Tìm theo từ khoá (<strong>BM25</strong>)</td><td>Query có tên riêng, mã lỗi: BM25 “particularly effective for queries that include unique identifiers or technical terms”</td><td>Hợp: <code>paybridge-signature</code>, <code>HMAC-SHA256</code>, tên status. Không cần dịch vụ ngoài, kết quả lặp lại được, test được.</td></tr>
+<tr><td>2</td><td><strong>Embeddings</strong>: <code>embedMany</code> lúc build, <code>cosineSimilarity</code> lúc tìm<span class="sidenote">AI SDK, <a href="https://ai-sdk.dev/docs/ai-sdk-core/embeddings">Embeddings</a>; bản offline: <code>node_modules/ai/docs/03-ai-sdk-core/30-embeddings.mdx</code>.</span></td><td>Câu hỏi diễn đạt khác chữ trong docs, hoặc khác ngôn ngữ</td><td>Giải được câu hỏi tiếng Việt. Đổi lại phải gọi thêm một API và trả thêm tiền.</td></tr>
+<tr><td>3</td><td>Kết hợp BM25 với embeddings, cộng reranking và contextual retrieval</td><td>Kho lớn, cần recall cao. Anthropic đo được tỉ lệ tìm trượt giảm từ 5.7% xuống 1.9%</td><td>Quá mức cần thiết cho 69 section</td></tr>
+</table>
+
+<p>Anthropic cũng khuyên bắt đầu từ giải pháp đơn giản nhất, và chỉ thêm độ phức tạp khi cần<span class="sidenote"><a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>.</span>. Bài này chọn <strong>bậc 1</strong>, và đo xem nó trượt ở đâu. Sau đó số đo sẽ quyết định có cần lên bậc 2 hay không.</p>
+
+<h2>3. Thử tay: BM25 trên docs thật</h2>
+
+<p>Đây là đúng thuật toán trong lời giải, chạy trên ảnh chụp 69 section docs của repo (chụp ngày 10/12). Bấm từng thử thách và đọc kết quả. Khi thấy ✗, hãy <strong>sửa query</strong> cho tới khi section đúng lọt vào top 3. Đó chính là việc model phải làm khi gọi tool.</p>
+
+<div class="rlab" id="lab"></div>
+
+<details><summary>Sau khi thử: bạn vừa phát hiện ra điều gì?</summary>
+<ul>
+<li><strong>docs-01 (tiếng Anh)</strong>: trúng ở vị trí 1. BM25 làm tốt khi query dùng đúng chữ trong docs.</li>
+<li><strong>docs-02 (tiếng Việt)</strong>: trượt hẳn. Chỉ có “webhook” khớp, vì docs viết bằng tiếng Anh. Cách sửa rẻ nhất không phải embeddings, mà là <em>description của tool</em>: dặn model viết query bằng từ khoá tiếng Anh. Model đọc hiểu tiếng Việt, nên nó tự dịch được câu hỏi. Đây là lợi thế của RAG dạng tool, so với một pipeline luôn tìm bằng nguyên câu hỏi của User.</li>
+<li><strong><code>AMOUNT_MISMATCH</code></strong>: không khớp gì, vì docs viết “amount mismatch”, còn tokenizer giữ <code>amount_mismatch</code> thành một từ. Đây là bài học về chuẩn hoá từ: hoặc tách <code>_</code> khi tách từ, hoặc dặn model. Một hệ embeddings cũng có thể bắt được trường hợp này.</li>
+</ul>
+</details>
+
+<h2>4. Làm</h2>
+
+<p>Nhánh nháp mới. Bạn có thể bắt đầu từ nhánh của Bài 2, nếu đã làm.</p>
+
+<ol class="checklist" id="steps" data-key="lesson-0004">
+<li><strong>Chuẩn bị</strong>
+<pre><code>git switch -c learn/search-docs
+nvm use 26
+pnpm --filter @paybridge/console-assistant test</code></pre></li>
+
+<li><strong>Đọc kho trước khi chia</strong>
+<p>Mở <code>apps/console/src/features/docs/content/api-integration.mdx</code>. Để ý dòng <code>import …</code> ở đầu file và các component JSX như <code>verifySample</code>: chúng là code, không phải chữ, và một phần nội dung nằm ở file khác (<code>features/docs/utils/api-guide</code>). Đây là ví dụ thật của lời khuyên trong Bài 3: <em>đọc dữ liệu trước</em>. Chia chunk mà không đọc thì sẽ đưa cả rác vào index.</p></li>
+
+<li><strong>Viết eval cho phần tìm kiếm trước: <code>src/docs-search.test.ts</code></strong>
+<p>Đây là <em>recall@3</em>: section đúng có nằm trong top 3 không. Đó cũng là cách Anthropic đo retrieval (“1 minus recall@20”). Test này không gọi model, chạy trong vài mili giây, và bắt được lỗi trước khi tốn tiền cho một Eval Run.</p>
+<details><summary>Đáp án (đã chạy)</summary>
+<pre><code>import { loadSections, search } from './docs-search.js';
+
+const sections = loadSections();
+const top = (q: string, k = 3) =&gt; search(sections, q, k).map((r) =&gt; r.id);
+
+describe('search_docs retrieval (recall@3)', () =&gt; {
+  it.each([
+    ['How do I verify a Webhook signature?', 'api-integration#verify-a-webhook'],
+    ['What does "amount mismatch" mean for a Review?', 'reference-exceptions#why-a-review-opens'],
+  ])('%s', (query, expected) =&gt; {
+    expect(top(query)).toContain(expected);
+  });
+
+  it('misses a Vietnamese query: the model must search in English', () =&gt; {
+    expect(top('Làm sao để xác thực chữ ký Webhook?')).not.toContain('api-integration#verify-a-webhook');
+  });
+});</code></pre>
+<p>Test thứ ba ghi lại <em>giới hạn đã biết</em>. Nếu sau này bạn lên bậc 2 (embeddings) và nó bắt đầu trúng, test sẽ đỏ, và đó là tín hiệu tốt để cập nhật lại.</p>
+</details></li>
+
+<li><strong>Viết <code>src/docs-search.ts</code>: chia section và BM25</strong>
+<p>Hai hàm: <code>loadSections()</code> chia mỗi file ở heading <code>## </code>, với id <code>&lt;file&gt;#&lt;slug&gt;</code>; <code>search(sections, query, k)</code> chấm điểm BM25. Thử tự viết từ mô tả trước. Công thức BM25 có trong <a href="https://en.wikipedia.org/wiki/Okapi_BM25">trang Okapi BM25</a>.</p>
+<details><summary>Đáp án (đã chạy: 3/3 test đạt)</summary>
+<pre><code>import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** The Console's docs pages (apps/console). */
+export const DOCS_DIR = join(import.meta.dirname, '../../../apps/console/src/features/docs/content');
+
+export interface DocSection { readonly id: string; readonly title: string; readonly text: string }
+
+/** Split every .mdx file into sections at `## ` headings; id is `&lt;file&gt;#&lt;slug&gt;`. */
+export function loadSections(dir: string = DOCS_DIR): DocSection[] {
+  const out: DocSection[] = [];
+  for (const file of readdirSync(dir).filter((f) =&gt; f.endsWith('.mdx')).sort()) {
+    const page = file.replace(/\.mdx$/, '');
+    const body = readFileSync(join(dir, file), 'utf8')
+      .replace(/^(import|export) [\s\S]*?;\s*$/gm, '') // MDX imports/exports are code, not prose
+      .replace(/&lt;[A-Z][^&gt;]*\/&gt;/g, '');                   // self-closing JSX components
+    const parts = body.split(/^## /m);
+    parts.forEach((part, i) =&gt; {
+      const [first, ...rest] = part.split('\n');
+      const title = i === 0 ? page : first!.trim();
+      const text = (i === 0 ? part : rest.join('\n')).trim();
+      if (!text) return;
+      const slug = i === 0 ? 'intro' : title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      out.push({ id: `${page}#${slug}`, title, text });
+    });
+  }
+  return out;
+}
+
+const tokens = (s: string) =&gt; s.toLowerCase().match(/[a-z0-9]+(?:[-_][a-z0-9]+)*/g) ?? [];
+
+/** BM25 over sections (k1 = 1.2, b = 0.75): rewards rare words that appear often in a short section. */
+export function search(sections: readonly DocSection[], query: string, limit = 3) {
+  const docs = sections.map((s) =&gt; tokens(`${s.title} ${s.title} ${s.text}`));
+  const avg = docs.reduce((n, d) =&gt; n + d.length, 0) / docs.length;
+  const df = new Map&lt;string, number&gt;();
+  for (const d of docs) for (const t of new Set(d)) df.set(t, (df.get(t) ?? 0) + 1);
+  const q = [...new Set(tokens(query))];
+  return sections
+    .map((s, i) =&gt; {
+      const d = docs[i]!;
+      let score = 0;
+      for (const t of q) {
+        const tf = d.filter((x) =&gt; x === t).length;
+        if (!tf) continue;
+        const idf = Math.log(1 + (docs.length - df.get(t)! + 0.5) / (df.get(t)! + 0.5));
+        score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * d.length / avg));
+      }
+      return { id: s.id, title: s.title, score };
+    })
+    .filter((r) =&gt; r.score &gt; 0)
+    .sort((a, b) =&gt; b.score - a.score)
+    .slice(0, limit);
+}</code></pre>
+</details></li>
+
+<li><strong>Bọc thành tool <code>search_docs</code> trong <code>src/tools.ts</code></strong>
+<p>Giống Bài 2, nhưng <code>run</code> không cần <code>ctx.api</code>. Description phải nói hai điều bạn vừa học từ phần thử tay: <em>docs bằng tiếng Anh</em>, và <em>cite là <code>docs:&lt;id&gt;</code></em>. <code>finalAnswerSchema</code> đã có sẵn kiểu citation <code>docs:&lt;section&gt;</code>.</p>
+<details><summary>Đáp án (đã chạy: typecheck sạch, runTool trả về đoạn có HMAC-SHA256)</summary>
+<pre><code>// Đầu file, cạnh các import khác:
+import { loadSections, search, type DocSection } from './docs-search.js';
+
+// Ngay trước const TOOLS (đọc docs một lần, lúc tool được gọi lần đầu):
+let sections: DocSection[] | undefined;
+
+// Trong mảng TOOLS, ngay trước dòng ];
+  tool({
+    name: 'search_docs',
+    description:
+      'Search the PayBridge documentation (the Console docs pages: concepts, integration guide, API reference, Exceptions, go-live). Returns the best matching sections with their id and text. The docs are in English and the search matches words, so write the query as English keywords, for example "verify webhook signature" or "amount mismatch review". Cite a section you rely on as docs:&lt;id&gt;.',
+    input: z.object({
+      query: z.string().min(2).max(200).describe('English keywords'),
+      limit: z.number().int().min(1).max(5).optional().describe('Sections to return, 1 to 5 (default 3)'),
+    }),
+    run: async (input) =&gt; {
+      sections ??= loadSections();
+      const hits = search(sections, input.query, input.limit ?? 3);
+      if (hits.length === 0) return { content: 'No section matched. Try other English keywords.', isError: false };
+      const byId = new Map(sections.map((s) =&gt; [s.id, s]));
+      return { content: JSON.stringify(hits.map((h) =&gt; ({ id: h.id, title: h.title, text: byId.get(h.id)!.text }))), isError: false };
+    },
+  }),</code></pre>
+</details></li>
+
+<li><strong>Sửa system prompt, nếu không tool mới sẽ bị bỏ phí</strong>
+<p>Đọc system prompt trong <code>av-1.yaml</code>, tìm câu: “If you have no tool that can answer (for example <strong>documentation</strong>, totals over a period…) say so plainly and use "dont-know".” Nếu bạn thêm tool mà giữ nguyên câu này, prompt và description của tool sẽ mâu thuẫn nhau. Trong file version mới, bỏ chữ “documentation” khỏi câu đó và thêm một câu ngắn: “For how PayBridge works, search the docs and cite docs:&lt;id&gt;.”</p></li>
+
+<li><strong>Câu hỏi thiết kế: ghim docs vào Assistant Version</strong>
+<p><code>currentCodeHash()</code> chỉ băm các file <code>.ts</code> trong <code>src/</code>. Lời giải ở trên đọc MDX từ <code>apps/console</code> lúc chạy. Ai đó sửa một câu trong docs thì sao? Hãy nghĩ cách sửa trước khi mở đáp án.</p>
+<details><summary>Một cách làm</summary>
+<p>Sửa docs sẽ làm Console Assistant trả lời khác đi, trong khi Assistant Version vẫn giữ nguyên tên. Điều này phá đúng quy tắc của Bài 1: mỗi version phải là một cấu hình không đổi. Cách đơn giản nhất: một script chụp các section thành file <code>src/docs-sections.generated.ts</code>. Vì là file <code>.ts</code> nằm trong <code>src/</code>, nó tự động được tính vào <code>code.hash</code>: docs đổi thì hash đổi, và harness bắt bạn tạo version mới. Cách khác là thêm trường <code>docs.hash</code> vào schema của version, nhưng như vậy phải sửa thêm <code>version.ts</code> và harness.</p>
+</details></li>
+
+<li><strong>Tạo version mới và chấm family <code>docs</code> (tuỳ chọn, có tốn tiền)</strong>
+<pre><code>cd evals/console-assistant
+pnpm exec tsx -e "import {currentCodeHash} from '@paybridge/console-assistant'; console.log(currentCodeHash())"
+# av-N.yaml: thêm search_docs vào tools, sửa prompt như bước 6, điền code.hash
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-N --only docs-01,docs-02,docs-03,docs-04 --runs 3</code></pre>
+<p>Đọc transcript của <code>docs-02</code>: model có viết query bằng tiếng Anh không? Dùng bảng xếp loại của Bài 3 để phân loại mọi lần trượt còn lại.</p></li>
+</ol>
+
+<h2>5. Tự kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc (20 phút)</strong>
+<a href="https://www.anthropic.com/engineering/contextual-retrieval">Anthropic: Contextual Retrieval</a>. Đọc hai mục “A note on simply using a longer prompt” và “A primer on RAG”, rồi đọc lướt bảng kết quả. Trong lúc đọc, hãy tự hỏi: kỹ thuật nào trong bài này đáng làm cho kho 69 section, và kỹ thuật nào chỉ đáng làm khi kho lớn gấp trăm lần?
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi, ví dụ: “embeddings là gì, cụ thể thì cosine similarity tính thế nào”, “khi nào mới cần pgvector”, hoặc “có nên tách <code>_</code> trong tokenizer không”. Nếu bạn muốn thử bậc 0 (đưa cả docs vào prompt) song song với bậc 1, tôi có thể cùng bạn thiết kế một phép so sánh công bằng bằng Eval Run. Khi sẵn sàng, gõ <code>/teach</code> để sang Bài 5: tìm theo ngữ nghĩa.
+</div>
+
+<nav class="course"><a href="0003-doc-scorecard.html">← Bài 3</a><a href="0005-tim-theo-ngu-nghia.html">Bài 5: Tìm theo ngữ nghĩa →</a></nav>
+
+</main>
+
+<script src="../assets/data/paybridge-docs-sections.js"></script>
+<script src="../assets/retrieval-lab.js"></script>
+<script src="../assets/checklist.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+retrievalLab('lab', window.PAYBRIDGE_DOCS, {
+  k: 3,
+  challenges: [
+    { label: 'docs-01 (EN)', query: 'How do I verify a Webhook signature?', expect: 'api-integration#verify-a-webhook' },
+    { label: 'docs-02 (VI)', query: 'Làm sao để xác thực chữ ký Webhook?', expect: 'api-integration#verify-a-webhook' },
+    { label: 'docs-03 (EN)', query: 'What does "amount mismatch" mean for a Review?', expect: 'reference-exceptions#why-a-review-opens' },
+    { label: 'Tên enum', query: 'AMOUNT_MISMATCH', expect: 'reference-exceptions#why-a-review-opens' },
+  ],
+});
+checklist('steps');
+
+quiz('warmup', [
+  {
+    q: 'Mean pass rate và passed every run lần lượt là bao nhiêu?',
+    options: ['66.7% và 50.0%', '50.0% và 83.3%', '83.3% và 50.0%', '83.3% và 100.0%'],
+    answer: 2,
+    why: 'Mean pass rate = (2/3 + 3/3) / 2 = 83.3%. Passed every run = số case đạt cả 3 lần / tổng số case = 1/2 (chỉ có B) = 50.0%.',
+  },
+  {
+    q: 'Spread là bao nhiêu, và case nào flaky?',
+    options: ['16.7 điểm, case B', '50.0 điểm, case A', '33.3 điểm, case A', '0.0 điểm, không case'],
+    answer: 1,
+    why: 'Tỉ lệ đạt của từng lần chạy: lần 1 = 2/2 = 100%, lần 2 = 100%, lần 3 = 1/2 = 50% (A trượt). Spread = 100% − 50% = 50.0 điểm. A đạt ở một số lần nhưng không phải tất cả, nên A là flaky. Với ít case như vậy, spread rất lớn: đó là lý do ngưỡng theo family chỉ áp dụng khi dataset đủ lớn.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Nhược điểm chính của việc đưa toàn bộ docs (khoảng 16k token) vào system prompt của Console Assistant là gì?',
+    options: ['mọi turn đều phải mang docs', 'model không thể đọc MDX được', 'vượt giới hạn context của model', 'có thể lộ dữ liệu Organization khác'],
+    answer: 0,
+    why: 'Phần lớn câu hỏi là về Payment, Review, Webhook, nhưng turn nào cũng phải xử lý thêm khoảng 16k token. Prompt cache giảm chi phí khi cache đang ấm, nhưng không xoá được chi phí khi cache lạnh, độ trễ, và việc model bị phân tán. 16k token còn xa giới hạn context. Docs giống nhau cho mọi Organization, nên không có rủi ro lộ dữ liệu. Đây là một đánh đổi thật: có thể đo bằng Eval Run.',
+  },
+  {
+    q: 'Câu hỏi docs-02 bằng tiếng Việt, docs bằng tiếng Anh, <code>search_docs</code> dùng BM25. Cách rẻ nhất để vẫn tìm đúng là gì?',
+    options: ['dịch hết docs sang tiếng Việt', 'dặn model viết query tiếng Anh', 'tăng limit lên toàn bộ section', 'bỏ case tiếng Việt khỏi dataset'],
+    answer: 1,
+    why: 'Model viết input cho tool, và nó hiểu cả hai ngôn ngữ. Một dòng trong description (“write the query as English keywords”) là đủ, không tốn thêm API hay index. Tăng limit lên 69 section chính là quay về bậc 0. Còn bỏ case khỏi dataset chỉ là che giấu lỗi.',
+  },
+  {
+    q: 'Lời giải của bài đọc MDX từ <code>apps/console</code> lúc chạy. Có người sửa một câu trong <code>api-integration.mdx</code>. Vấn đề là gì?',
+    options: ['prompt cache bị mất hoàn toàn', 'model sẽ không gọi tool nữa', 'không sao, docs không phải code', 'hành vi đổi, version vẫn y nguyên'],
+    answer: 3,
+    why: '<code>code.hash</code> chỉ băm các file <code>.ts</code> trong <code>src/</code>. Console Assistant trả lời khác đi, trong khi vẫn mang tên <code>av-N</code>, nên scorecard cũ không còn đúng với nó. Cách sửa: chụp docs thành một file <code>.ts</code> được sinh ra trong <code>src/</code>, hoặc thêm <code>docs.hash</code> vào schema của version. Tool result nằm ở cuối prompt, nên prompt cache của phần đầu không bị ảnh hưởng.',
+  },
+  {
+    q: 'Muốn đo <em>riêng</em> phần tìm kiếm, không gọi model, bạn kiểm tra điều gì?',
+    options: ['câu trả lời có chứa HMAC-SHA256', 'đếm số token của mỗi section', 'section đúng có trong top k', 'latency p95 của cả Eval Run'],
+    answer: 2,
+    why: 'recall@k: với mỗi câu hỏi, section chứa đáp án có lọt vào k kết quả đầu không. Anthropic đo retrieval bằng “1 minus recall@20”. Kiểm tra câu trả lời có chứa HMAC-SHA256 là đo cả hệ thống (tìm kiếm cộng model), đó là việc của Eval Run. Tách hai tầng ra thì khi trượt, bạn biết lỗi nằm ở phần tìm hay ở phần trả lời.',
+  },
+  {
+    q: '(Ôn Bài 1 và 2) <code>search_docs</code> khác các tool đọc dữ liệu thanh toán ở điểm nào về scope?',
+    options: ['phải nhận Organization làm tham số', 'không cần gọi ConsoleApi của User', 'cần quyền Organization Admin mới gọi', 'phải dùng write tool để đọc'],
+    answer: 1,
+    why: 'Docs giống nhau cho mọi Organization và Mode, nên tool đọc một index cục bộ thay vì gọi <code>/internal</code> bằng session của User. Quy tắc của Bài 1 vẫn giữ nguyên: không tool nào nhận Organization làm input, và không có write tool.',
+  },
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Pipeline mở rộng liên tục: nền móng + vòng lặp, và vòng lặp của repo còn hở
+
+Người học xin một bài tổng hợp mọi bài trước thành một pipeline đi từ hệ thống gốc tới một Console Assistant mở rộng liên tục. Bài 10 chia pipeline thành hai phần. Nền móng gồm sáu hợp đồng: phạm vi và quyền, giao diện tool, Assistant Version, Eval Case và fixture, kết quả Eval Run, gate và Baseline. Vòng lặp gồm mười bước, từ chọn việc tới trace → case. Ý quan trọng nhất: repo đã chạy được bước 1–6; bước 7 thiếu held-out; bước 8–10 còn nằm trong Fog. Vì vậy vòng lặp đang hở, và dataset chưa phản ánh câu hỏi thật của User.
+
+**Implications**: Đây là bài tổng kết, khép lại lộ trình 10 bài. Câu hỏi của người học đã chuyển từ "nó là gì" sang "xây hệ thống quanh nó thế nào", tức là nghiêng về hai mục tiêu "review/ra quyết định" và "vận hành". Bước tiếp theo nên là làm thật một mảnh nhỏ để khép vòng lặp (log JSON mỗi turn, hoặc ticket 10), hoặc một bài ôn trộn (spaced retrieval) sau vài ngày. Hỏi người học họ đã làm các bài tập thực hành nào: tới giờ chưa có bằng chứng họ đã chạy code.

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Image generation</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0007-image-generation.html">Bài 7</a> · xem thêm <a href="stability.html">Độ ổn định</a>, <a href="production-observability.html">Thu thập trên production</a></p>
+<h1>Image generation</h1>
+<p class="subtitle">Số liệu thì để UI vẽ. Ảnh sáng tạo thì model đề xuất, User xác nhận, rồi một job riêng mới vẽ.</p>
+
+<h2>Chọn đúng công cụ</h2>
+<table>
+<tr><th>Nhu cầu</th><th>Công cụ</th></tr>
+<tr><td>Biểu đồ, bảng, bất cứ thứ gì có số phải đúng</td><td>Tool trả dữ liệu → UI vẽ. Không dùng image model.</td></tr>
+<tr><td>Ảnh minh hoạ, banner, nội dung sáng tạo</td><td>Image model, ngoài <code>runTurn</code>, sau khi User xác nhận</td></tr>
+<tr><td>User gửi ảnh chụp màn hình</td><td>Model chat nhận ảnh làm đầu vào (không phải sinh ảnh)</td></tr>
+</table>
+
+<h2>Luồng</h2>
+<ol>
+<li>Model gọi <code>propose_image({ purpose, prompt })</code>: chỉ kiểm tra prompt, không gọi provider.</li>
+<li>Browser hiện thẻ Image Request, với prompt đầy đủ.</li>
+<li>User bấm → BFF → <code>renderImage</code> trong job riêng (timeout tính bằng phút, <code>maxRetries: 1</code>), kiểm tra prompt lại lần nữa.</li>
+<li>Lưu ảnh → trả về <code>imageId</code> (và <code>revisedPrompt</code>). Model chat không bao giờ nhận byte ảnh hay URL có chữ ký.</li>
+</ol>
+
+<h2>Code (AI SDK 7)</h2>
+<pre><code>import { generateImage } from 'ai';
+const { image } = await generateImage({
+  model: openai.image('gpt-image-2.6-flare'),
+  prompt, size: '1024x1024', maxRetries: 1, abortSignal,
+});
+image.uint8Array; image.mediaType;                       // lưu vào kho của mình
+image.providerMetadata?.openai?.revisedPrompt;          // prompt OpenAI đã viết lại
+// test: MockImageModelV4 từ 'ai/test'</code></pre>
+<p class="meta">Code mẫu đã kiểm tra: <code>.scratch/learn-assistant/code/image/</code> (<code>imagePromptProblems</code>, <code>renderImage</code>, 3 test).</p>
+
+<h2>Dữ liệu và chi phí (OpenAI)</h2>
+<ul>
+<li><code>/v1/images/generations</code> và <code>/edits</code>: không dùng để huấn luyện; log chống lạm dụng 30 ngày; hỗ trợ ZDR cho <code>gpt-image-2</code>, <code>2.5</code>, <code>2.6</code> (cần được OpenAI duyệt). Ảnh đầu vào vẫn được quét CSAM kể cả khi bật ZDR.</li>
+<li>Giá tính theo token: ảnh đầu ra $30 / 1M token (mức thường). Tính giá mỗi ảnh bằng công cụ trong guide.</li>
+<li>Giới hạn (guide, mục Limitations): chữ chính xác, nhất quán giữa các lần vẽ, bố cục cần đặt đúng vị trí, latency có thể tới vài phút.</li>
+</ul>
+
+<h2>Đo</h2>
+<table>
+<tr><th>Lỗi</th><th>Chấm bằng</th><th>Con số</th></tr>
+<tr><td>Đề xuất khi không được hỏi</td><td>Code</td><td>pass^k</td></tr>
+<tr><td>Prompt chứa id, email, số điện thoại</td><td>Code (<code>imagePromptProblems</code>)</td><td>pass^k</td></tr>
+<tr><td>Không đề xuất khi được hỏi; lệch chủ đề</td><td>Code + judge</td><td>mean pass rate</td></tr>
+<tr><td>Ảnh xấu, chữ sai, sai thương hiệu</td><td>Judge có vision, rubric đúng/sai, hiệu chỉnh bằng TPR/TNR với nhãn người; 👍/👎</td><td>pass@k (User được tạo lại)</td></tr>
+</table>
+
+<p class="meta">Nguồn: <a href="https://developers.openai.com/api/docs/guides/image-generation">OpenAI: Image generation</a> · <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI: Data controls</a> · <a href="https://developers.openai.com/api/docs/pricing">OpenAI: Pricing</a> · AI SDK docs offline <code>03-ai-sdk-core/35-image-generation.mdx</code> · <a href="https://hamel.dev/blog/posts/evals-faq/">Hamel: AI Evals FAQ</a> · ADR 0019</p>
+</main>
+</body>
+</html>

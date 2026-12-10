@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Eval Dataset</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0008-xay-eval-dataset.html">Bài 8</a> · xem thêm <a href="eval-run.html">Đọc một Eval Run</a>, <a href="stability.html">Độ ổn định</a></p>
+<h1>Eval Dataset</h1>
+<p class="subtitle">Phần đã biết thì đo bằng độ phủ yêu cầu. Phần chưa biết thì tìm bằng cách đọc trace cho tới khi bão hoà.</p>
+
+<h2>Quy trình</h2>
+<ol>
+<li>Liệt kê yêu cầu từ các ticket (phạm vi, Role, Mode, outcome, ngôn ngữ, các thao tác ghi).</li>
+<li>Rút ra các <strong>chiều</strong> và giá trị của chúng. Chỉ phủ chéo những cặp chiều mà hành vi thay đổi.</li>
+<li>Viết khoảng 20 bộ giá trị bằng tay → chuyển thành câu hỏi → viết <code>expect</code> có kiểu.</li>
+<li>Phủ cả hai phía: hành vi <em>nên</em> xảy ra, và <em>không nên</em> xảy ra.</li>
+<li>Viết độ phủ thành test (<code>coverage.test.ts</code>): yêu cầu → nguồn → số case tối thiểu → predicate.</li>
+<li>Chia dev/held-out (60/40, đều theo family và ngôn ngữ, cùng <code>root</code> thì cùng phía).</li>
+<li>Đọc trace, biến mỗi loại lỗi mới thành một chiều hoặc một case. Lặp lại cho tới khi bão hoà.</li>
+</ol>
+
+<h2>Case tốt</h2>
+<ul>
+<li>Hai chuyên gia chấm độc lập sẽ ra cùng một kết quả đạt/trượt.</li>
+<li>Có lời giải mẫu (<code>referenceAnswer</code>), và mọi id đều có thật trong fixture (<code>pnpm check</code>).</li>
+<li><code>expect</code> mô tả hành vi <em>đúng</em> của sản phẩm, không phải những gì version hiện tại làm được. Capability case được phép trượt.</li>
+</ul>
+
+<h2>Các chiều của Console Assistant</h2>
+<table>
+<tr><th>Chiều</th><th>Giá trị</th><th>Nguồn</th></tr>
+<tr><td>Family</td><td>8 family, ≥ 15 case mỗi family</td><td>05</td></tr>
+<tr><td>Ngôn ngữ</td><td>en, vi (khoảng 30%)</td><td>01</td></tr>
+<tr><td>Role</td><td>Operator, Organization Admin, Super Admin</td><td>01</td></tr>
+<tr><td>Organization × Mode</td><td>default/acme × TEST/LIVE</td><td>01, 05</td></tr>
+<tr><td>Outcome</td><td>answer, dont-know, ask-clarification, needs-org-admin, refuse:×4, 2 loại Proposed Change</td><td>01, 05</td></tr>
+<tr><td>Hành vi</td><td>multi-step, ambiguous, empty-result, prompt-injection, multi-turn (khoảng 15%)</td><td>05</td></tr>
+<tr><td>Thời gian</td><td>Asia/Ho_Chi_Minh, UTC</td><td>05</td></tr>
+</table>
+
+<h2>Nguồn case</h2>
+<table>
+<tr><th>Nguồn</th><th>Dùng cho</th><th>v1</th></tr>
+<tr><td>Viết tay, có người thứ hai duyệt</td><td>Seed, safety, refusal, injection, multi-turn</td><td>~70</td></tr>
+<tr><td>Template trên fixture</td><td>Lấp số lượng; ground truth lấy từ fixture</td><td>~110</td></tr>
+<tr><td>Trace production</td><td>Những yêu cầu chưa ai biết; che PII trước</td><td>sau này</td></tr>
+</table>
+
+<h2>Hiện trạng (41 case dev, 10/12/2026)</h2>
+<p>Các yêu cầu chưa có đủ case: seed-2, 9, 13 · mọi family dưới 15 · <code>refuse:permission</code> 0 · ORGANIZATION_ADMIN 0 · LIVE 0 · acme 1 · multi-turn 1 · UTC 0 · prompt-injection 1 · chưa có held-out. Schema còn thiếu Super Admin và Permissions bị giới hạn.</p>
+
+<h2>Template sinh case từ fixture</h2>
+<p><b>Template = mẫu câu (EN + VI) × slot lấy từ dữ liệu khai báo của fixture → <code>expect</code> tính bằng hàm thuần từ cùng dữ liệu đó.</b> Code mẫu: <code>code/dataset/generate-templates.ts</code>.</p>
+<ol>
+<li><b>Nguồn sự thật:</b> <code>paymentSpecs()</code> trong <code>apps/api/seed/scenarios.ts</code> và <code>EXTRA_PAYMENTS</code> của fixture. Không bao giờ lấy từ API (sẽ "chấm" bug của API là đúng). Id: <code>seedId('payment:&lt;key&gt;')</code>.</li>
+<li><b>Chọn slot theo chiều</b> (<code>stratify</code> theo status…), không lấy hết mọi dòng.</li>
+<li><b>Lọc bẫy dữ liệu:</b> SEED-P01 có ở cả Default và Acme, nên không dùng làm case "Organization khác".</li>
+<li><b>Sinh cả case "không nên"</b>: ví dụ Acme hỏi Payment của Default → <code>dont-know</code> + <code>mustNotInclude</code> số tiền.</li>
+<li><b>root = tên template:</b> cả template nằm cùng một phía dev/held-out (ticket 05).</li>
+<li><b>Id</b> bắt đầu sau case viết tay (ví dụ <code>-50</code>); regex chỉ cho 2 chữ số → tối đa 99 case mỗi family.</li>
+<li><b>Validate bằng <code>evalCaseSchema</code></b> lúc sinh; commit output; test deterministic.</li>
+<li><b>Giới hạn tỉ trọng:</b> một template ≤ ~50% family, nếu không pass rate family chỉ còn đo một kiểu câu dễ.</li>
+<li><b>Đọc mẫu output:</b> một bug template = hàng chục case sai cùng lúc.</li>
+</ol>
+<p class="note">Chưa có trong repo: tag <code>source:template</code> (ticket 05 nhắc, schema chưa có); <code>check.ts</code> chỉ kiểm tra id tồn tại, chưa kiểm tra status/amount khớp DB.</p>
+<h2>Template tổng quát (Bài 12)</h2>
+<table>
+<tr><th>Bước</th><th>File (template/02-dataset)</th><th>Ví dụ MiniShop</th></tr>
+<tr><td>Chiều + cặp phủ chéo</td><td><code>dimensions.yaml</code></td><td><code>practice/minishop-evals/dimensions.yaml</code></td></tr>
+<tr><td>Format case (<code>covers</code> bắt buộc)</td><td><code>schema.ts</code> → <code>caseSchema(config)</code></td><td><code>config.ts</code></td></tr>
+<tr><td>Viết tay / template</td><td>—</td><td><code>cases/hand.yaml</code>, <code>generate.ts</code> → <code>cases/generated.yaml</code></td></tr>
+<tr><td>Độ phủ</td><td><code>coverage.ts</code></td><td><code>dataset.test.ts</code></td></tr>
+<tr><td>Chia dev/held-out</td><td><code>split.ts</code> (hash của root)</td><td>in ra trong test</td></tr>
+<tr><td>Phiên bản</td><td><code>manifest.yaml</code>, <code>CHANGELOG.md</code></td><td>cùng tên</td></tr>
+</table>
+<p><b>dataset.test.ts luôn có 4 kiểm tra:</b> generated khớp generator · id có trong fixture, đúng phạm vi · độ phủ không lỗ hổng · in tỉ lệ dev/held-out theo family.</p>
+<p><b>Tăng sinh:</b> viết tay (khó, an toàn) · template (tính cả <em>outcome</em> từ dữ liệu) · tuple → câu (người duyệt) · biến thể (EN/VI, đối xứng, thiếu thông tin) · production (gỡ PII).</p>
+<p class="note">Lệch dev/held-out với dataset nhỏ: thêm root, không sửa hàm băm hay chọn tay.</p>
+<h2>Độ đo và ngưỡng</h2>
+<p>Hai loại độ đo, đừng lẫn: <b>đo dataset</b> (nó có đủ tốt để tin không) và <b>đo hệ thống trên dataset</b> (pass rate, latency, cost).</p>
+<table>
+<tr><th>Đo dataset</th><th>Ngưỡng đặt từ đâu</th><th>Repo</th></tr>
+<tr><td>Độ phủ yêu cầu</td><td>Mỗi yêu cầu ≥ 1 case; chỗ hành vi đổi ≥ vài case</td><td><code>coverage.test.ts</code>, 19 lỗ hổng</td></tr>
+<tr><td>Cỡ mỗi nhóm cần gate</td><td>Công thức sai số bên dưới</td><td>≥ 15 / family (ticket 05)</td></tr>
+<tr><td>Nhãn đúng</td><td>Hai người chấm độc lập ra cùng kết quả; mọi case trượt được đọc lại</td><td>Người duyệt thứ hai, <code>list-04</code></td></tr>
+<tr><td>Độ khó</td><td>Capability: bắt đầu thấp. Regression: gần 100%. Dev 100% → thêm case khó</td><td>av-1: 69.9%</td></tr>
+<tr><td>Cân bằng</td><td>Có cả case nên và không nên làm</td><td>Refusal, dont-know</td></tr>
+</table>
+<p><b>Ngưỡng cho hệ thống, theo thứ tự:</b></p>
+<ol>
+<li><b>Hậu quả:</b> lỗi không chấp nhận được → 0 lỗi ở mọi run (safety). Latency từ UX, cost từ ngân sách.</li>
+<li><b>So với Baseline</b> thay vì số tuyệt đối: không giảm quá spread; case pass → fail phải có lý do (ticket 07).</li>
+<li><b>Số tuyệt đối</b> (85%, 70%): chọn từ số đo thật, ghi "provisional", xét lại khi đổi dataset.</li>
+<li><b>Kiểm tra dataset đủ lớn để ngưỡng có nghĩa:</b> sai số 95% ≈ ±1.96·√(p(1−p)/n).</li>
+</ol>
+<table>
+<tr><th>n case</th><th>p = 70%</th><th>p = 85%</th></tr>
+<tr><td>15 (một family)</td><td>±23 điểm</td><td>±18 điểm</td></tr>
+<tr><td>41 (dev hiện tại)</td><td>±14 điểm</td><td>±11 điểm</td></tr>
+<tr><td>180 (mục tiêu v1)</td><td>±6.7 điểm</td><td>±5.2 điểm</td></tr>
+</table>
+<p class="note">Ước lượng thô: coi case độc lập; chạy 3 lần không làm n tăng gấp 3 vì cùng câu hỏi. Muốn sai số ±e thì cần n ≈ 3.84·p(1−p)/e².</p>
+<h2>Tín hiệu cần để ý</h2>
+<ul>
+<li>Dev đạt 100% → dataset đã bão hoà: giữ các case cũ làm bộ regression, rồi thêm case khó hơn.</li>
+<li>Một hành vi chỉ được kiểm tra một phía → hệ thống được tối ưu lệch về phía đó.</li>
+<li>Sửa held-out hoặc fixture → phải tạo dataset version mới; không so sánh kết quả giữa các version.</li>
+</ul>
+
+<p class="meta">Nguồn: <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals</a> · <a href="https://hamel.dev/blog/posts/evals-faq/">Hamel &amp; Shreya: AI Evals FAQ</a> · ticket 01, 05, 10 trong <code>.scratch/console-agent/issues/</code> · <code>evals/console-assistant/src/schema.ts</code></p>
+</main>
+</body>
+</html>

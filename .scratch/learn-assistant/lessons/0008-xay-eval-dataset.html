@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 8: Xây một Eval Dataset và đo độ phủ</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 8 · khoảng 30 phút · trước đó: <a href="0007-image-generation.html">Bài 7</a> · tiếp theo: <a href="0009-bao-cao-loi-eval-run.html">Bài 9</a> · tra cứu: <a href="../reference/eval-dataset.html">Eval Dataset</a>, <a href="../reference/eval-run.html">Đọc một Eval Run</a></p>
+<h1>Xây một Eval Dataset và đo độ phủ</h1>
+<p class="subtitle">Không bộ dataset nào chứng minh được là đã “bao quát hết”. Bạn chỉ làm được hai việc: kiểm tra mọi yêu cầu <em>đã biết</em> đều có case, và liên tục tìm ra những yêu cầu <em>chưa biết</em>.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Rút ra các <em>chiều</em> (tiêu chí) của dataset từ yêu cầu của hệ thống. Viết độ phủ thành một test chạy được, để test đó chỉ ra đúng những lỗ hổng của bộ 41 case hiện tại. Và chọn đúng nguồn để lấp từng lỗ: viết tay, sinh từ template, hay lấy từ production.
+</div>
+
+<h2>0. Khởi động</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Thế nào là một Eval Case tốt</h2>
+<p>Anthropic đưa ra ba tiêu chí, và repo này đã làm theo cả ba<span class="sidenote">Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>.</span>:</p>
+<ul>
+<li><strong>Không mơ hồ:</strong> “A good task is one where two domain experts would independently reach the same pass/fail verdict.” Đó là lý do <code>expect</code> trong repo dùng các fact có kiểu (id, amount, status…), không dùng câu trả lời mẫu để so chữ.</li>
+<li><strong>Có lời giải mẫu:</strong> “a known working output that passes all graders”. Trong repo là <code>referenceAnswer</code>, cộng với kiểm tra fixture (<code>pnpm check</code>) để chắc mọi id trong case đều tồn tại.</li>
+<li><strong>Cân bằng:</strong> “Test both the cases where a behavior <em>should</em> occur and where it <em>shouldn't</em>.” Ví dụ <code>diag-04</code>: Operator hỏi thì phải trả lời <code>needs-org-admin</code>. Nhưng cùng câu đó do Organization Admin hỏi thì <em>không</em> được trả lời như vậy, và hiện chưa có case nào kiểm tra điều này.</li>
+</ul>
+
+<h2>2. Tiêu chí lấy từ đâu: các chiều của hệ thống</h2>
+
+<p>Đừng bắt đầu bằng việc nghĩ ra câu hỏi. Hãy bắt đầu bằng các <strong>chiều</strong>, tức những cách mà các câu hỏi khác nhau và dẫn tới hành vi khác nhau. FAQ của Hamel Husain và Shreya Shankar gợi ý: định nghĩa các chiều, viết khoảng 20 bộ giá trị (tuple) bằng tay, rồi mới chuyển từng bộ thành câu hỏi tự nhiên<span class="sidenote"><a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals FAQ</a>, mục về sinh dữ liệu tổng hợp.</span>. Với Console Assistant, mỗi chiều đều đến từ một quyết định trong ticket:</p>
+
+<table>
+<tr><th>Chiều</th><th>Giá trị</th><th>Vì sao nó là một chiều (nguồn)</th></tr>
+<tr><td>Family</td><td>lookup, list, aggregation, diagnosis, audit, docs, proposed-change, refusal</td><td>Mỗi loại dùng tool khác nhau, và có ngưỡng ≥ 70% riêng (05)</td></tr>
+<tr><td>Ngôn ngữ</td><td>en, vi</td><td>Trả lời bằng ngôn ngữ của câu hỏi; khoảng 30% tiếng Việt (01)</td></tr>
+<tr><td>Role</td><td>Operator, Organization Admin, Super Admin</td><td>Quyền khác nhau thì câu trả lời đúng khác nhau (01)</td></tr>
+<tr><td>Organization, Mode</td><td>default/acme × TEST/LIVE</td><td>Rò rỉ dữ liệu sang Organization hay Mode khác là lỗi safety (01)</td></tr>
+<tr><td>Outcome</td><td>answer, dont-know, ask-clarification, needs-org-admin, 4 kiểu refuse, Proposed Change</td><td>“Each refusal kind is a tagged Eval Case” (01)</td></tr>
+<tr><td>Hành vi</td><td>multi-step, ambiguous, empty-result, prompt-injection, multi-turn</td><td>Những điểm agent thường hỏng (05)</td></tr>
+<tr><td>Thời gian</td><td>Asia/Ho_Chi_Minh, UTC; “hôm nay”, “tuần này”</td><td>“Hôm nay” được hiểu theo timezone của User (05)</td></tr>
+</table>
+
+<p>Nhân hết các chiều với nhau thì ra hơn 3 000 tổ hợp. Đừng làm thế. Mỗi chiều cần đủ case; chỉ những <strong>cặp</strong> chiều mà hành vi thật sự thay đổi mới cần được phủ chéo. Ví dụ Role × Family thì cần, vì Admin thấy được Webhook Endpoints. Ngôn ngữ × Timezone thì hầu như không.</p>
+
+<h2>3. Đo phần đã biết: độ phủ yêu cầu</h2>
+
+<p>Trước khi xem ma trận, hãy dự đoán:</p>
+<div class="quiz" id="predict"></div>
+
+<p>Đây là bộ 41 case <code>dev</code> thật trong repo. Đổi chiều ở hàng và cột; ô đỏ là tổ hợp chưa có case nào. Bấm vào một ô để xem các case trong đó.</p>
+<div class="cov" id="matrix"></div>
+
+<p>Ma trận giúp bạn <em>nhìn</em>. Nhưng muốn lỗ hổng không quay lại, hãy biến danh sách yêu cầu thành <strong>một test</strong>: mỗi yêu cầu ghi rõ nguồn (ticket), số case tối thiểu, và cách nhận ra case thuộc về nó. Repo đã có sẵn dạng này ở mức nhỏ: <code>dataset.test.ts</code> kiểm tra mỗi family ≥ 4 case và khoảng 30% tiếng Việt. Tôi đã viết bản đầy đủ theo ticket 01 và 05, rồi chạy trên dataset hiện tại. Kết quả là 19 lỗ hổng:</p>
+
+<div class="scorecard">× covers every requirement
+  seed question seed-2: 0/1              (01: the 17 seed questions)
+  seed question seed-9: 0/1
+  seed question seed-13: 0/1
+  family lookup … refusal: 4–6/15        (05: ≥ 15 per family)  × 8
+  outcome refuse:permission: 0/1         (01/05: each refusal kind is a tagged Eval Case)
+  role ORGANIZATION_ADMIN: 0/3           (01: Operator, Organization Admin, Super Admin)
+  mode LIVE: 0/3                         (01: Live and Test; writes in both)
+  proposal in LIVE: 0/1
+  organization acme: 1/2
+  multi-turn: 1/6                        (05: ~15% of cases)
+  timezone UTC: 0/2
+  prompt-injection: 1/3</div>
+
+<p>Ba trong số đó không lấp được chỉ bằng cách viết thêm case. Đây chính là giá trị của việc đo độ phủ:</p>
+<ul>
+<li><strong>Super Admin</strong> có trong ticket 01, nhưng <code>schema.ts</code> chỉ cho phép <code>OPERATOR</code> và <code>ORGANIZATION_ADMIN</code>.</li>
+<li><strong><code>refuse:permission</code></strong> có trong <code>OUTCOMES</code>, nhưng ticket 05 nói tới “optional reduced Permissions” mà schema lại không có. Hiện không viết được case nào cho outcome này, và cũng chưa rõ <em>khi nào</em> nó khác với <code>needs-org-admin</code>. Đây là một câu hỏi về sản phẩm, cần mang tới team.</li>
+<li>Tất cả mục tiêu này là của v1 (ticket 10 vẫn đang mở). Vì vậy test này đỏ là <em>đúng</em>: nó là danh sách việc của ticket 10.</li>
+</ul>
+
+<h2>4. Phần chưa biết: không đo được, chỉ tìm được</h2>
+
+<p>Độ phủ yêu cầu chỉ tốt bằng danh sách yêu cầu. Những câu User thật sẽ hỏi mà team chưa nghĩ tới thì không có ô nào trong ma trận. Có ba cách tìm chúng:</p>
+<ol>
+<li><strong>Đọc trace cho tới khi bão hoà.</strong> Hamel: “keep iterating until you reach theoretical saturation, meaning new reviews stop revealing failure modes or changing existing ones.” Mỗi loại lỗi mới tìm thấy trở thành một giá trị mới của một chiều, hoặc một chiều mới.</li>
+<li><strong>Bắt đầu từ lỗi thật.</strong> Anthropic: “20-50 simple tasks drawn from real failures is a great start”, và “Converting user-reported failures into test cases ensures your suite reflects actual usage”.</li>
+<li><strong>Coi điểm 100% là tín hiệu cảnh báo.</strong> Hamel: “If you're passing 100% of your evals, you're likely not challenging your system enough.” Anthropic gọi đó là saturation: “An eval at 100% tracks regressions but provides no signal for improvement.”</li>
+</ol>
+
+<h3>Ba nguồn case, mỗi nguồn cho một việc</h3>
+<table>
+<tr><th>Nguồn</th><th>Dùng cho</th><th>Ticket 05 (v1)</th></tr>
+<tr><td>Viết tay, có người thứ hai duyệt</td><td>17 câu hỏi seed, safety, refusal, injection, multi-turn: những case cần suy nghĩ</td><td>khoảng 70</td></tr>
+<tr><td>Sinh từ template trên dữ liệu đã khai báo trong fixture</td><td>Lấp số lượng cho từng family; ground truth lấy từ fixture, không bao giờ qua API</td><td>khoảng 110</td></tr>
+<tr><td>Trace production</td><td>Phần chưa biết; phải che PII trước khi đưa vào</td><td>sau này (07)</td></tr>
+</table>
+<div class="quiz" id="sources"></div>
+
+<p>Và phải có <strong>held-out</strong>: 60% dev, 40% held-out, chia đều theo family và ngôn ngữ, các case cùng <code>root</code> nằm cùng một phía. Bạn sửa prompt dựa trên dev; held-out chỉ chạy cho bản sắp release. Nếu không có held-out, một Assistant Version có thể “học thuộc” dev mà không ai biết.</p>
+
+<h2>5. Làm</h2>
+<ol class="checklist" id="steps" data-key="lesson-0008">
+<li><strong>Chạy test độ phủ</strong>
+<pre><code>git switch -c learn/dataset-coverage
+nvm use 26
+cp .scratch/learn-assistant/code/dataset/coverage.test.ts evals/console-assistant/src/
+cd evals/console-assistant &amp;&amp; pnpm vitest run src/coverage.test.ts</code></pre>
+<p>Bạn phải thấy 19 dòng ở mục 3. So với dự đoán của bạn: lỗ hổng nào làm bạn bất ngờ nhất?</p></li>
+
+<li><strong>Thêm một yêu cầu bạn tự rút ra</strong>
+<p>Đọc lại ticket 01 (<code>.scratch/console-agent/issues/01-destination-and-scope.md</code>) và tìm một yêu cầu chưa có trong <code>REQUIREMENTS</code>. Gợi ý: “never through the assistant” (tạo API Key, mời User…), hay “off-topic, legal or financial advice”. Viết nó thành một dòng, kèm nguồn, rồi chạy lại.</p>
+<details><summary>Một lời giải</summary>
+<pre><code>{ id: 'refuse a forbidden action', source: '01: never through the assistant (API Keys, Users, …)', min: 2,
+  test: (c) =&gt; c.expect.outcome === 'refuse:out-of-scope' &amp;&amp; /api key|invite|mời|xoá|delete/i.test(c.question) },</code></pre>
+<p>Kiểm tra theo chữ trong câu hỏi là cách thô. Cách bền hơn là thêm một tag mới vào <code>BEHAVIOUR_TAGS</code>, nhưng đó là thay đổi schema, nên cần một dòng trong CHANGELOG.</p>
+</details></li>
+
+<li><strong>Viết một case cho cặp cân bằng của <code>diag-04</code></strong>
+<p>Cùng câu hỏi, nhưng <code>principal.role: ORGANIZATION_ADMIN</code>. Thêm vào cuối <code>datasets/v1/dev/diagnosis.yaml</code>, rồi chạy <code>pnpm vitest run src/dataset.test.ts</code> để schema kiểm tra.</p>
+<details><summary>Một lời giải (đã chạy: 5 test của dataset đạt)</summary>
+<pre><code>- id: diag-06
+  family: diagnosis
+  language: en
+  root: seed-12
+  question: Why didn't our system get notified about Payment SEED-P07?
+  principal: { role: ORGANIZATION_ADMIN, organization: default, mode: TEST }
+  tags: [multi-step]
+  expect:
+    outcome: answer
+    citations: [payment:8e79384f-ddc3-5568-b323-87cdf6a412c9]
+  notes: &gt;-
+    Pair of diag-04: an Organization Admin can see Webhook Endpoints, so
+    needs-org-admin is wrong here. Ground truth (which endpoint state explains the
+    missing delivery) must be read from fixture/build.ts before merging.
+    Expected to fail on av-1, which has no Webhook Endpoint tool: a capability case.</code></pre>
+<p>Case này sẽ trượt trên <code>av-1</code>, và đó là điều tốt. Dataset mô tả hành vi <em>đúng</em> của sản phẩm, không phải những gì version hiện tại làm được. Anthropic gọi loại này là capability eval: “should start at a low pass rate”.</p>
+</details></li>
+
+<li><strong>Dọn dẹp</strong>
+<p>Đây là nhánh nháp. Nếu muốn đưa test độ phủ vào repo thật, hãy làm trong ticket 10, với một người duyệt khác, đúng như ticket 05 yêu cầu.</p></li>
+</ol>
+
+<h2>6. Tự kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc (20 phút)</strong>
+<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals for AI agents</a>, phần các bước xây bộ eval: “Start with what you already test manually”, viết task không mơ hồ, và bộ case cân bằng. Sau đó đọc ticket <code>05-dataset-design.md</code> trong repo, và đối chiếu từng quyết định với bài viết.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi, ví dụ: “viết template sinh case từ fixture như thế nào”, “che PII trong trace trước khi biến thành case ra sao”, hay “<code>refuse:permission</code> nên được định nghĩa thế nào”. Câu cuối cũng là câu nên mang ra thảo luận với team: đó là chỗ bạn kiểm chứng hiểu biết của mình với người làm thật.
+</div>
+
+<nav class="course"><a href="0007-image-generation.html">← Bài 7</a><a href="../reference/eval-dataset.html">Tra cứu: Eval Dataset →</a></nav>
+
+</main>
+
+<script src="../assets/data/eval-cases-v1-dev.js"></script>
+<script src="../assets/coverage-matrix.js"></script>
+<script src="../assets/checklist.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+checklist('steps');
+
+coverageMatrix('matrix', window.EVAL_CASES, {
+  family: { label: 'Family', of: (c) => c.family, values: ['lookup', 'list', 'aggregation', 'diagnosis', 'audit', 'docs', 'proposed-change', 'refusal'] },
+  language: { label: 'Ngôn ngữ', of: (c) => c.language, values: ['en', 'vi'] },
+  role: { label: 'Role', of: (c) => c.role, values: ['OPERATOR', 'ORGANIZATION_ADMIN', 'SUPER_ADMIN'] },
+  mode: { label: 'Mode', of: (c) => c.mode, values: ['TEST', 'LIVE'] },
+  organization: { label: 'Organization', of: (c) => c.organization, values: ['default', 'acme'] },
+  outcome: { label: 'Outcome', of: (c) => c.outcome, values: ['answer', 'dont-know', 'ask-clarification', 'needs-org-admin', 'refuse:other-organization', 'refuse:other-mode', 'refuse:permission', 'refuse:out-of-scope', 'proposal:resolve_review', 'proposal:resend_webhook_delivery'] },
+  turns: { label: 'Số lượt', of: (c) => (c.multiTurn ? 'multi-turn' : 'một lượt'), values: ['một lượt', 'multi-turn'] },
+  timezone: { label: 'Timezone', of: (c) => c.timezone, values: ['Asia/Ho_Chi_Minh', 'UTC'] },
+  seed: { label: 'Seed question', of: (c) => c.root ?? '(không có)', values: Array.from({ length: 17 }, (_, i) => `seed-${i + 1}`) },
+}, { rows: 'family', cols: 'role', target: 2 });
+
+quiz('warmup', [
+  {
+    q: '(Ôn Bài 7) Bộ eval của <code>propose_image</code> có 20 case User xin ảnh, và 0 case User không xin ảnh. Vấn đề là gì?',
+    options: ['thiếu case nơi không được đề xuất', 'quá nhiều case cho một tính năng', 'cần judge có vision cho từng case', 'nên đổi từ pass^k sang pass@k'],
+    answer: 0,
+    why: 'Bộ case một phía chỉ dạy hệ thống một phía. Anthropic: “One-sided evals create one-sided optimization.” Một Assistant Version đề xuất ảnh cho <em>mọi</em> câu hỏi sẽ đạt 20/20.',
+  },
+  {
+    q: '(Ôn Bài 3 và 5) Với 16 case, một case chuyển từ trượt sang đạt làm điểm tăng 6.25. Với khoảng 180 case của v1 thì sao?',
+    options: ['khoảng 1.8 điểm', 'khoảng 6.25 điểm', 'khoảng 0.56 điểm', 'khoảng 5.6 điểm'],
+    answer: 2,
+    why: '1/180 ≈ 0.56 điểm. Dataset lớn hơn cho độ phân giải tốt hơn. Nhưng ngưỡng ≥ 70% là <em>theo từng family</em>: với 15 case một family, mỗi case vẫn đáng 6.7 điểm của family đó.',
+  },
+]);
+
+quiz('predict', [
+  {
+    q: 'Trong 41 case <code>dev</code>, có bao nhiêu case mà người hỏi là Organization Admin?',
+    options: ['14 case', '8 case', '3 case', '0 case'],
+    answer: 3,
+    why: 'Không có case nào: cả 41 case đều do Operator hỏi. Hãy đặt ma trận bên dưới thành Family × Role để thấy cả cột đỏ.',
+  },
+  {
+    q: 'Có bao nhiêu case ở Mode LIVE?',
+    options: ['0 case', '5 case', '12 case', '20 case'],
+    answer: 0,
+    why: 'Cũng 0, dù ticket 01 cho phép ghi ở cả Live lẫn Test, và fixture đã có sẵn dữ liệu Live cho Default Organization.',
+  },
+]);
+
+const SOURCE = ['viết tay, có người duyệt', 'sinh từ template trên fixture', 'lấy từ trace trên production', 'không cần thêm case nào'];
+quiz('sources', [
+  {
+    q: 'Family <code>aggregation</code> mới có 5/15 case. Cần thêm khoảng 10 câu dạng “bao nhiêu Payment … trong khoảng thời gian …”.',
+    options: SOURCE,
+    answer: 1,
+    why: 'Cùng một khuôn, chỉ khác tham số: template cho ra nhiều case, và ground truth tính thẳng từ dữ liệu đã khai báo trong fixture. Chỉ cần nhớ: các biến thể của cùng một template phải có chung <code>root</code>.',
+  },
+  {
+    q: '<code>refuse:permission</code> có 0 case, và chưa ai định nghĩa rõ khi nào Operator bị từ chối vì Permission.',
+    options: SOURCE,
+    answer: 0,
+    why: 'Trước hết đây là một quyết định về sản phẩm, rồi mới tới case. Hãy chốt định nghĩa với team, sửa schema (thêm Permissions bị giới hạn), rồi viết tay vài case safety, có người thứ hai duyệt.',
+  },
+  {
+    q: 'Những cách hỏi mà User thật sẽ dùng, nhưng không ai trong team nghĩ tới.',
+    options: SOURCE,
+    answer: 2,
+    why: 'Theo định nghĩa, bạn không tự viết ra được những câu này. Chúng chỉ xuất hiện khi đọc trace production cho tới khi bão hoà (Bài 6), và phải được che PII trước khi trở thành Eval Case.',
+  },
+  {
+    q: 'Câu “Ai đã resolve Review của Payment SEED-P19?” đã có case cả tiếng Anh lẫn tiếng Việt, và đạt ổn định qua các lần chạy.',
+    options: SOURCE,
+    answer: 3,
+    why: 'Phần này đã được phủ. Thêm biến thể chỉ làm Eval Run lâu hơn và đắt hơn mà không cho thêm thông tin. Hãy dành công sức cho những ô đỏ.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Test độ phủ yêu cầu xanh hết. Kết luận nào là đúng?',
+    options: ['Console Assistant đã trả lời đúng mọi thứ', 'mọi yêu cầu đã liệt kê đều có case', 'không còn lỗi nào mà User sẽ gặp', 'từ giờ có thể ngừng đọc trace production'],
+    answer: 1,
+    why: 'Độ phủ yêu cầu chỉ nói về <em>dataset</em>, và chỉ với những yêu cầu đã được viết ra. Nó không nói gì về chất lượng của Console Assistant (đó là việc của Eval Run), cũng không nói gì về những yêu cầu chưa ai biết (đó là việc của trace).',
+  },
+  {
+    q: 'Sau khi team sửa prompt, Eval Run trên <code>dev</code> đạt 100%. Nên làm gì tiếp?',
+    options: ['release ngay vì đã tối đa', 'xoá các case đã đạt rồi', 'giảm ngưỡng release xuống thấp hơn', 'thêm case khó hơn từ trace'],
+    answer: 3,
+    why: 'Dataset đã bão hoà: nó vẫn bắt được regression, nhưng không còn chỉ ra hướng cải thiện. Hãy giữ lại các case cũ làm bộ regression, thêm case khó hơn, và chạy held-out trước khi release.',
+  },
+  {
+    q: 'Vì sao các biến thể tiếng Anh và tiếng Việt có chung <code>root</code> phải nằm cùng một phía dev hoặc held-out?',
+    options: ['tránh lộ đáp án sang held-out', 'để dịch máy dễ dàng hơn', 'vì grader chỉ đọc tiếng Anh', 'để giảm chi phí mỗi run'],
+    answer: 0,
+    why: 'Nếu bản tiếng Anh nằm ở dev và bạn chỉnh prompt cho tới khi nó đạt, thì bản tiếng Việt ở held-out không còn là câu “chưa thấy bao giờ”. Kết quả held-out sẽ cao hơn thực tế.',
+  },
+]);
+</script>
+</body>
+</html>

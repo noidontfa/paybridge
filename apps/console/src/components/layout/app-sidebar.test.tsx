@@ -109,14 +109,14 @@ describe('Console sidebar', () => {
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
   });
 
-  it('hides Docs from a User without the Permission to manage API Keys', () => {
+  it('shows Docs to an Operator', () => {
     renderShell('/', null, { id: 'op', name: 'Op', role: 'OPERATOR', permissions: ['payments:view'] });
-    expect(screen.queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Docs' })).toBeInTheDocument();
   });
 
-  it('shows Docs to a User with the Permission to manage API Keys', () => {
-    renderShell('/', null, { id: 'ad', name: 'Ad', role: 'ORGANIZATION_ADMIN', permissions: ['api-keys:manage'] });
-    expect(screen.getByRole('link', { name: 'Docs' })).toBeInTheDocument();
+  it('hides Docs from a User without the Permission to see Payments', () => {
+    renderShell('/', null, { id: 'x', name: 'X', role: 'OPERATOR', permissions: ['pricing:view'] });
+    expect(screen.queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument();
   });
 
   it('highlights Overview only on the root', () => {

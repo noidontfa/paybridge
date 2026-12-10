@@ -1,0 +1,5 @@
+dataset: <name>-v1
+fixture: <path or version>      # any change → new dataset version
+now: "<ISO time>"               # frozen NOW for every case
+timezone: <IANA timezone>
+split: { method: "fnv1a(salt:root) < 0.6 → dev", salt: v1 }

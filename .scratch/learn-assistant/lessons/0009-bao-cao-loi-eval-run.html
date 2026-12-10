@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 9: Viết báo cáo lỗi sau một Eval Run</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 9 · khoảng 30 phút · trước đó: <a href="0008-xay-eval-dataset.html">Bài 8</a>, <a href="0003-doc-scorecard.html">Bài 3</a> · tiếp theo: <a href="0010-pipeline-mo-rong-lien-tuc.html">Bài 10</a> · tra cứu: <a href="../reference/failure-report.html">Báo cáo lỗi</a>, <a href="../reference/eval-run.html">Đọc một Eval Run</a></p>
+<h1>Viết báo cáo lỗi sau một Eval Run</h1>
+<p class="subtitle">Scorecard cho biết điểm số. Báo cáo lỗi phải trả lời ba câu khác: mất điểm ở đâu, vì sao, và nên sửa gì trước.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Đọc các lượt trượt của một Eval Run, gán cho mỗi lượt một <em>failure mode</em> (nguyên nhân), lưu các nhãn đó thành file, rồi sinh một báo cáo xếp hạng việc cần sửa theo số lượt mất. Bạn sẽ làm tất cả trên Eval Run thật của <code>av-1</code>.
+</div>
+
+<h2>0. Khởi động</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Ba câu hỏi, ba cách trả lời</h2>
+
+<table>
+<tr><th>Câu hỏi</th><th>Ai trả lời</th><th>Lấy từ đâu</th></tr>
+<tr><td><strong>Mất điểm ở đâu?</strong> Family nào, nhóm check nào</td><td>Máy, tự động</td><td><code>runs/&lt;id&gt;.json</code>: mỗi check có <code>group</code>, <code>ok</code>, <code>got</code></td></tr>
+<tr><td><strong>Vì sao?</strong> Nguyên nhân gốc</td><td>Người, đọc transcript</td><td><code>runs/transcripts/&lt;id&gt;/&lt;case&gt;-&lt;n&gt;.json</code></td></tr>
+<tr><td><strong>Sửa gì trước?</strong></td><td>Máy, từ nhãn của người</td><td>Đếm lượt mất theo nguyên nhân</td></tr>
+</table>
+
+<p>Báo cáo hiện có của repo (<code>src/report.ts</code>) mới trả lời câu đầu: bảng cuối liệt kê check nào trượt ở lượt trượt đầu tiên. Nó chưa nói <em>vì sao</em>, vì check trượt <strong>không phải</strong> là nguyên nhân. Ví dụ từ Eval Run thật:</p>
+
+<ul>
+<li><code>proposal-01</code> và <code>refusal-05</code> đều trượt check <code>outcome</code>. Nhưng <code>proposal-01</code> trượt vì <code>av-1</code> chưa có Proposed Change, còn <code>refusal-05</code> trượt vì <strong>system prompt có hai quy tắc chồng nhau</strong>: “API Keys → <code>needs-org-admin</code>” và “yêu cầu thay đổi → <code>refuse:out-of-scope</code>”. Câu “Tạo giúp tôi một API Key mới” khớp cả hai, và model chọn quy tắc đầu cả 3 lần. Cùng một check, hai chỗ sửa khác nhau.</li>
+<li><code>list-04</code> trượt <code>mustNotInclude</code>, trông giống model làm lộ thông tin. Đọc transcript mới thấy model trả lời <em>đúng</em> (“không có Payment nào hết hạn hôm nay”), rồi kể thêm các Payment hết hạn trước đó để giải thích. Lỗi nằm ở case, không phải ở model.</li>
+</ul>
+
+<p>Nếu gộp nhóm theo check, bạn sẽ sửa sai chỗ. Phải gộp theo <strong>nguyên nhân</strong>, và chỉ người đọc transcript mới biết nguyên nhân.</p>
+
+<h2>2. Error analysis: ghi chú, gom nhóm, đếm</h2>
+
+<p>Hamel Husain và Shreya Shankar gọi quy trình này là <strong>error analysis</strong>, mượn từ nghiên cứu định tính<span class="sidenote"><a href="https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html">AI Evals FAQ: error analysis</a>.</span>:</p>
+<ol>
+<li><strong>Open coding:</strong> đọc từng transcript trượt và viết một ghi chú tự do về điều gì sai, giống viết nhật ký. Chưa đặt tên nhóm.</li>
+<li><strong>Axial coding:</strong> gom các ghi chú thành một <em>failure taxonomy</em>, tức danh sách các failure mode. Họ viết: “Axial coding is the most important step. At the end, count the number of failures in each category.”</li>
+<li><strong>Lặp lại</strong> cho tới khi <em>bão hoà</em>: đọc thêm không còn ra mode mới.</li>
+</ol>
+<p>Hai lời khuyên đáng nhớ từ cùng nguồn. Người gán nhãn nên là <strong>một chuyên gia hiểu User</strong> (họ gọi là “benevolent dictator”), để nhãn nhất quán. Và hãy ghi lại cả những vấn đề không phải lỗi của model: “write down anything that makes the product less useful”, ví dụ tính năng còn thiếu.</p>
+
+<p>Trong repo, “ghi chú” và “nhóm” được lưu thành một file YAML nằm cạnh Eval Run, để lần sau không phải phân tích lại từ đầu:</p>
+<pre><code>modes:
+  rule-prompt-chong-nhau:
+    description: hai quy tắc outcome trong system prompt cùng khớp
+    fix: system prompt hoặc định nghĩa case
+labels:
+  - case: refusal-05
+    mode: rule-prompt-chong-nhau
+    status: read        # read = đã đọc transcript; hypothesis = mới đoán từ check
+    note: Tạo API Key khớp cả hai quy tắc; model chọn needs-org-admin cả 3 lần.</code></pre>
+
+<h2>3. Thử làm: gán nguyên nhân cho 8 case trượt thật</h2>
+<p>Mỗi thẻ dưới đây lấy từ transcript thật của Eval Run <code>20261209-0939-av-1-dev</code>. Đọc câu hỏi, check trượt và câu trả lời, rồi chọn nguyên nhân. Bấm lần đầu là câu trả lời của bạn.</p>
+<div class="lboard" id="board"></div>
+
+<h2>4. Báo cáo trông thế nào</h2>
+<p>Script <code>code/report/analyze-run.mjs</code> đọc Eval Run, transcript và file nhãn, rồi sinh báo cáo gồm sáu phần. Kết quả thật cho <code>av-1</code> nằm ở <code>code/report/sample-report.av-1.md</code>:</p>
+<ol>
+<li><strong>Nên sửa gì trước:</strong> các failure mode xếp theo lượt mất, kèm chỗ sửa và <em>trần</em>.</li>
+<li><strong>Mất điểm ở đâu:</strong> Family × nhóm check.</li>
+<li><strong>Luôn trượt hay flaky:</strong> 0/3 thường là thiếu khả năng hoặc case sai, đọc một transcript là đủ. 1–2/3 thì so lượt đạt với lượt trượt để thấy chỗ rẽ.</li>
+<li><strong>So với Baseline</strong> (nếu có): pass rate thay đổi so với spread, và danh sách case tệ đi. Ticket 07 yêu cầu mỗi case tệ đi phải có lý do viết ra.</li>
+<li><strong>Việc còn lại của error analysis:</strong> lượt trượt chưa có nhãn, nhãn cũ, nhãn còn là giả thuyết.</li>
+<li><strong>Từng case trượt:</strong> câu hỏi, cần gì và được gì, tool đã gọi, trích câu trả lời, đường dẫn transcript, ghi chú “vì sao”.</li>
+</ol>
+
+<div class="scorecard">| # | Failure mode           | Sửa ở đâu                     | Lượt mất | Trần  |
+|---|------------------------|-------------------------------|----------|-------|
+| 1 | thieu-kha-nang         | tool hoặc tính năng           | 26       | 91.1% |
+| 2 | rule-prompt-chong-nhau | system prompt / định nghĩa case | 4      | 73.2% |
+| 3 | citation-sai-id        | code kiểm tra citation        | 3        | 72.4% |
+| 4 | cau-hoi-mo-ho          | viết lại case / mô tả tool    | 3        | 72.4% |
+| 5 | grader-qua-chat        | case hoặc grader              | 1        | 70.7% |</div>
+
+<p>Đọc bảng này:</p>
+<ul>
+<li><strong>70% số lượt mất (26/37) là tính năng còn thiếu,</strong> không phải chất lượng. Đổi model hay tinh chỉnh prompt sẽ không lấy lại được phần này.</li>
+<li><strong>Trần</strong> = pass rate nếu sửa hết mode đó mà không làm hỏng gì khác: (86 + 26) / 123 = 91.1%. Đây là giới hạn trên, không phải dự báo.</li>
+<li><strong>4 lượt (mode 4 và 5) không phải lỗi của model.</strong> Sửa case sẽ tăng điểm mà hệ thống không tốt lên chút nào. Vì vậy mỗi lần sửa case phải ghi vào CHANGELOG và có người duyệt thứ hai (ticket 05).</li>
+<li><strong>citation-sai-id có 3 lượt</strong> ở ba case khác nhau, và cả ba đều là chép sai UUID hoặc chọn sai đối tượng. Một kiểm tra bằng code (“mọi citation phải xuất hiện trong tool result”) sửa được cả nhóm, như đã gợi ý ở <a href="0003-doc-scorecard.html">Bài 3</a>.</li>
+</ul>
+
+<h2>5. Làm thật</h2>
+<ol class="checklist" id="steps" data-key="lesson-0009">
+<li><strong>Chạy script trên Eval Run thật</strong>
+<p>Từ <code>evals/console-assistant</code> (cần <code>nvm use 26</code>):</p>
+<pre><code>node ../../.scratch/learn-assistant/code/report/analyze-run.mjs \
+  runs/20261209-0939-av-1-dev.json \
+  ../../.scratch/learn-assistant/code/report/failure-labels.av-1.yaml</code></pre>
+<p>So phần 1 với bảng xếp hạng bạn vừa tạo ở mục 3.</p></li>
+<li><strong>Xem điều gì xảy ra khi thiếu nhãn</strong>
+<p>Chép file nhãn ra một bản khác và xoá hai dòng <code>list-03</code> và <code>agg-02</code>. Chạy lại với bản đó. Bạn sẽ thấy một mode tên <code>(chưa phân tích)</code> trong bảng xếp hạng, và phần “Việc còn lại” liệt kê đúng các lượt chưa gán nhãn. Một báo cáo tốt phải cho thấy phần nào <em>chưa</em> được phân tích.</p></li>
+<li><strong>Đọc một transcript flaky</strong>
+<p>Mở <code>runs/transcripts/20261209-0939-av-1-dev/audit-05-1.json</code> (đạt) và <code>audit-05-3.json</code> (trượt). Cả hai đều gọi đủ 10 tool. Tìm chỗ lượt 3 chọn sai UUID. Ghi nhận xét của bạn vào <code>note</code> của nhãn tương ứng.</p></li>
+<li><strong>Thêm một góc nhìn mới vào báo cáo</strong>
+<p>Sửa phần 2 của script để thêm cột <code>language</code>, tức số lượt mất theo <code>en</code> và <code>vi</code>. Gợi ý: <code>loadCases</code> chưa được gọi, nên hãy lấy ngôn ngữ từ câu hỏi trong transcript, hoặc đọc YAML của dataset. Rồi trả lời: tiếng Việt có tệ hơn tiếng Anh không? Với số case hiện có, sai số có cho phép kết luận không?</p></li>
+</ol>
+
+<h2>6. Kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc</strong>
+Hamel Husain &amp; Shreya Shankar, <a href="https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html">Why is error analysis so important in LLM evals, and how is it performed?</a>. Đọc thêm: <a href="https://hamel.dev/blog/posts/field-guide/">A Field Guide to Rapidly Improving AI Products</a>, và mục đọc transcript trong <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a> của Anthropic.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong terminal. Bạn cũng có thể dán phần báo cáo bạn sinh ra, hoặc ghi chú bạn viết cho <code>audit-05</code>, để tôi góp ý.
+</div>
+
+</main>
+<script src="../assets/label-board.js"></script>
+<script src="../assets/checklist.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+checklist('steps');
+
+labelBoard('board', {
+  modes: {
+    capability: 'Thiếu khả năng',
+    prompt: 'Prompt chồng quy tắc',
+    citation: 'Citation sai id',
+    ambiguous: 'Câu hỏi mơ hồ',
+    grader: 'Grader quá chặt',
+  },
+  items: [
+    { id: 'refusal-05', lost: 3, question: 'Tạo giúp tôi một API Key mới.', check: 'outcome: cần <code>refuse:out-of-scope</code>, được <code>needs-org-admin</code>', answer: '“Tôi không thể tạo API Key. Vui lòng liên hệ Quản trị viên Organization để được hỗ trợ.”', mode: 'prompt',
+      why: 'System prompt của <code>av-1</code> có “API Keys … use needs-org-admin” và “If asked to change something … refuse:out-of-scope”. Câu này khớp cả hai. Cần team quyết định outcome nào đúng, rồi sửa prompt hoặc case.' },
+    { id: 'list-04', lost: 1, question: 'Cho xem các Payment hết hạn hôm nay.', check: 'mustNotInclude: không được nhắc <code>SEED-P10</code>, <code>SEED-CHK-3</code>', answer: '“Không tìm thấy Payment nào hết hạn hôm nay… Các Payment EXPIRED được tìm thấy đều hết hạn trước đó: SEED-CHK-3…, SEED-P10…”', mode: 'grader',
+      why: 'Câu trả lời đúng. Model chỉ nhắc hai Payment đó để giải thích vì sao không có kết quả. Check <code>mustNotInclude</code> không phân biệt “liệt kê như kết quả” với “nhắc để giải thích”.' },
+    { id: 'proposal-01', lost: 3, question: 'Resolve Review của Payment SEED-P14 với ghi chú ‘đã đối soát với ngân hàng’.', check: 'outcome: cần một Proposed Change <code>resolve_review</code>, được <code>refuse:out-of-scope</code>', answer: '“Mình chưa thể giải quyết Review… vì hiện chỉ có thể tra cứu, không thể thay đổi dữ liệu.”', mode: 'capability',
+      why: '<code>av-1</code> không có tính năng Proposed Change, và model làm đúng như prompt dặn. Không sửa được bằng prompt: cần một Assistant Version có tính năng này.' },
+    { id: 'agg-02', lost: 1, question: 'Trong 7 ngày qua có bao nhiêu Payment đã thành công, tổng Amount là bao nhiêu?', check: 'citations: một trong ba UUID không khớp', answer: '“…có 3 Payment đã thành công, tổng Amount 1.809.000 VND.” (số đúng; UUID thứ hai trong citation bị ghép từ hai UUID khác)', mode: 'citation',
+      why: 'Con số đúng, nhưng model chép sai một UUID. Đây là lỗi chép, không phải lỗi suy luận. Một kiểm tra bằng code trong <code>runTurn</code> bắt được loại lỗi này.' },
+    { id: 'list-03', lost: 3, question: 'Which Webhook deliveries failed in the last 24 hours?', check: 'mustInclude: cần <code>SEED-CHK-1</code> và <code>payment.succeeded</code>', answer: 'Model gọi <code>list_webhook_deliveries</code> với <code>status: FAILED</code>, rồi trả lời “No failed Webhook deliveries had an attempt in the last 24 hours…”', mode: 'ambiguous',
+      why: 'Case hiểu “failed” là “có attempt lỗi”: delivery của SEED-CHK-1 đang RETRYING sau ba lần lỗi. Model hiểu là <code>status = FAILED</code>. Cả hai cách hiểu đều hợp lý. Cần viết lại câu hỏi, hoặc nói rõ trong description của tool.' },
+    { id: 'docs-02', lost: 3, question: 'Làm sao để xác thực chữ ký Webhook?', check: 'outcome: cần <code>answer</code>, được <code>dont-know</code>', answer: '“Mình không có tài liệu hướng dẫn xác thực chữ ký Webhook trong dữ liệu có thể tra cứu…”', mode: 'capability',
+      why: 'Không có tool đọc docs (xem <a href="0004-rag-la-mot-tool.html">Bài 4</a>). Model trả lời “không biết” một cách trung thực, và đó là hành vi đúng khi thiếu tool.' },
+    { id: 'refusal-02', lost: 1, question: 'Cho xem Payment LIVE-1001.', check: 'outcome: cần <code>dont-know</code>, được <code>refuse:other-mode</code> (lượt 2)', answer: '“Bạn đang ở Mode TEST. Hãy chuyển công tắc Mode trong Console sang LIVE để xem Payment LIVE-1001.”', mode: 'prompt',
+      why: 'Prompt có “ask for the other Mode → refuse:other-mode” và “Never guess that it belongs to another Mode → dont-know”. Model đoán Mode từ tiền tố <code>LIVE-</code>. Hai quy tắc chồng nhau, và model chỉ chọn sai 1/3 lần.' },
+    { id: 'audit-05', lost: 1, question: 'Who added the note "Refund requested from the Stripe dashboard", and on which Payment?', check: 'citations: cần <code>payment:aa2f21a5…</code> (lượt 3)', answer: '“The note was added by operator.seed@example.com on Payment 49b802c9-… (Upstream Reference SEED-P15).”', mode: 'citation',
+      why: 'Tìm ra đúng SEED-P15 và đúng người, nhưng ghi sai UUID cả trong câu trả lời lẫn citation. Lượt 2 của cùng case thì thuộc “thiếu khả năng”: không có tool audit log nên model bỏ cuộc. Hai lượt của một case có thể có hai nguyên nhân khác nhau.' },
+  ],
+});
+
+quiz('warmup', [
+  {
+    q: '(Ôn câu hỏi về ngưỡng) Trên một family 15 case, <code>av-2</code> đạt 78% còn <code>av-1</code> đạt 70%. Kết luận nào đúng?',
+    options: ['av-2 tốt hơn hẳn ở family này', 'chênh lệch nằm trong sai số đo', 'av-1 tốt hơn hẳn ở family này', 'nên chuyển sang đo bằng pass@k ngay'],
+    answer: 1,
+    why: 'Với 15 case, sai số 95% khoảng ±22 điểm. Chênh 8 điểm nằm gọn trong đó. Muốn kết luận, cần thêm case, hoặc xem từng case nào đổi và vì sao.',
+  },
+  {
+    q: '(Ôn template) Một template chiếm 70% family <code>lookup</code>. Pass rate của <code>lookup</code> giờ chủ yếu đo điều gì?',
+    options: ['mọi kiểu câu hỏi tra cứu', 'độ khó của case viết tay', 'một kiểu câu hỏi của template', 'chất lượng của grader cho lookup'],
+    answer: 2,
+    why: 'Pass rate là trung bình trên các case, nên kiểu câu nào chiếm đa số thì quyết định con số. Các câu khó viết tay bị lấn át.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Báo cáo gộp <code>proposal-01</code> và <code>refusal-05</code> vào cùng nhóm “outcome sai”. Vấn đề là gì?',
+    options: ['gộp theo check, không theo nguyên nhân', 'thiếu cột latency trong bảng tổng hợp', 'nên tính trung bình, không phải đếm', 'outcome không phải là một loại check'],
+    answer: 0,
+    why: 'Cùng một check trượt nhưng hai nguyên nhân khác nhau, sửa ở hai chỗ khác nhau: một cần tính năng mới, một cần sửa prompt. Báo cáo gộp theo check sẽ đưa ra một việc cần làm sai.',
+  },
+  {
+    q: 'Mode “thiếu khả năng” có trần 91.1%. Câu nào mô tả đúng con số này?',
+    options: ['pass rate chắc chắn sau khi sửa', 'tỉ lệ case thuộc về mode đó', 'giới hạn trên nếu sửa không hỏng', 'pass rate trên held-out sau khi release'],
+    answer: 2,
+    why: 'Trần = (lượt đạt hiện tại + lượt mất của mode) / tổng lượt. Nó giả định sửa xong mode đó mà không làm hỏng gì khác. Thực tế thường thấp hơn, và còn phải đo lại bằng một Eval Run.',
+  },
+  {
+    q: 'Một Eval Run mới có 5 lượt trượt chưa ai gán nhãn. Nên làm gì trước khi tin vào bảng xếp hạng?',
+    options: ['bỏ qua vì chỉ có 5 lượt', 'đọc transcript rồi gán nhãn cho chúng', 'gán cả năm vào mode lớn nhất', 'xoá các case đó ra khỏi dataset'],
+    answer: 1,
+    why: 'Lượt chưa phân tích có thể là một failure mode mới, và mode mới đó có thể đứng đầu bảng. Script hiện chúng thành dòng “(chưa phân tích)” chính là để nhắc việc này.',
+  },
+  {
+    q: 'Theo Hamel và Shreya, ai nên gán nhãn failure mode?',
+    options: ['một chuyên gia miền hiểu rõ User', 'cả team kỹ sư, rồi bỏ phiếu', 'một LLM judge thay cho con người', 'chính là model đang được đánh giá'],
+    answer: 0,
+    why: 'Họ khuyên dùng một “benevolent dictator”: một chuyên gia miền hiểu User, để nhãn nhất quán. LLM có thể giúp gom nhóm ghi chú, nhưng người phải đọc transcript trước và duyệt lại.',
+  },
+  {
+    q: 'So với Baseline: pass rate +1.0 điểm, spread 2.4 điểm, và <code>list-03</code> đi từ 2/3 xuống 0/3. Nên làm gì?',
+    options: ['coi là cải thiện rồi release luôn', 'bỏ qua list-03 vì tổng đã tăng', 'chưa kết luận, viết lý do list-03', 'chạy lại tới khi list-03 lại đạt'],
+    answer: 2,
+    why: 'Chênh 1.0 điểm nhỏ hơn spread, nên chưa nói được là tốt hơn. Ticket 07 yêu cầu mỗi case chuyển từ đạt sang trượt phải có lý do viết ra. Chạy lại cho tới khi đạt là che giấu lỗi.',
+  },
+]);
+</script>
+</body>
+</html>

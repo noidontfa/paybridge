@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 7: Image generation đặt ở đâu và đo thế nào</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 7 · khoảng 30 phút · trước đó: <a href="0006-do-on-dinh.html">Bài 6</a> · tra cứu: <a href="../reference/image-generation.html">Image generation</a>, <a href="../reference/stability.html">Độ ổn định</a>, <a href="../reference/eval-run.html">Đọc một Eval Run</a></p>
+<h1>Image generation đặt ở đâu và đo thế nào</h1>
+<p class="subtitle">Câu hỏi khó không phải là gọi API vẽ ảnh thế nào, mà là ảnh có nên được vẽ hay không, chạy ở đâu, và ai bấm nút.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Phân biệt ba nhu cầu “liên quan tới ảnh” và chọn đúng công cụ cho từng nhu cầu. Đặt việc sinh ảnh <em>ngoài</em> <code>runTurn</code>, theo mẫu “đề xuất, rồi User xác nhận” của ADR 0019. Và viết được các kiểm tra eval cho tính năng này: phần nào chấm bằng code, phần nào cần judge hay người chấm.
+</div>
+
+<h2>0. Khởi động</h2>
+<p>Đây là bài tập “chọn con số đo cho tính năng sinh ảnh” mà bạn chưa trả lời ở lượt trước, giờ ở dạng trắc nghiệm.</p>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Có thật sự cần image model không?</h2>
+
+<p>Ba yêu cầu nghe giống nhau nhưng cần ba thứ khác nhau:</p>
+<table>
+<tr><th>Yêu cầu của User</th><th>Đúng công cụ</th><th>Vì sao</th></tr>
+<tr><td>“Vẽ biểu đồ số Payment thất bại theo ngày”</td><td><strong>Không dùng image model.</strong> Tool trả về số liệu; UI tự vẽ biểu đồ từ số đó.</td><td>Số trên biểu đồ phải đúng tới từng đơn vị. Theo mục <em>Limitations</em> trong guide của OpenAI, image model vẫn có thể gặp khó với chữ chính xác và với bố cục cần đặt đúng vị trí<span class="sidenote">OpenAI, <a href="https://developers.openai.com/api/docs/guides/image-generation">Image generation guide</a>, mục Limitations (text rendering, composition control).</span>. Grader bằng code cũng không kiểm tra được pixel, trong khi kiểm tra được một mảng số.</td></tr>
+<tr><td>“Tạo ảnh minh hoạ cho trang giới thiệu Pricing Plan mới”</td><td><strong>Image model</strong>, chạy sau khi User xác nhận.</td><td>Đây là nội dung sáng tạo; không có một đáp án đúng duy nhất.</td></tr>
+<tr><td>“(Gửi kèm ảnh chụp màn hình lỗi) Vì sao trang này báo lỗi?”</td><td><strong>Không phải sinh ảnh.</strong> Đây là <em>đọc</em> ảnh: model chat nhận ảnh làm đầu vào.</td><td>Hai tính năng khác nhau, với rủi ro và cách đo khác nhau.</td></tr>
+</table>
+
+<div class="quiz" id="needs"></div>
+
+<h2>2. Đặt ở đâu: ngoài vòng lặp</h2>
+
+<p>Gói <code>ai</code> có sẵn <code>generateImage</code>, và <code>@ai-sdk/openai</code> có các model như <code>gpt-image-2.6-flare</code><span class="sidenote">AI SDK docs offline: <code>03-ai-sdk-core/35-image-generation.mdx</code>. Id model lấy từ <code>@ai-sdk/openai</code> trong repo.</span>. Cách dễ nghĩ nhất là bọc nó thành một tool như Bài 2. Nhưng ba ràng buộc bạn đã học đều chỉ về hướng khác:</p>
+
+<table>
+<tr><th>Ràng buộc</th><th>Đặt <code>generateImage</code> trong tool</th><th>Đề xuất trong turn, vẽ sau khi xác nhận</th></tr>
+<tr><td><strong>Thời gian</strong> (Bài 6)</td><td>Guide của OpenAI cảnh báo prompt phức tạp có thể mất tới khoảng 2 phút; <code>stepTimeoutMs</code> 30 s sẽ cắt ngang, và p95 20 s không bao giờ đạt.</td><td>Turn vẫn nhanh. Ảnh được vẽ trong một job riêng, có timeout riêng.</td></tr>
+<tr><td><strong>Ai quyết định</strong> (ADR 0019)</td><td>Model tự quyết định tiêu tiền và gửi dữ liệu đi.</td><td>Giống Proposed Change: model chỉ <em>đề xuất</em>; User đọc prompt rồi mới bấm nút.</td></tr>
+<tr><td><strong>Dữ liệu</strong> (Bài 5)</td><td>Model có thể chép id Payment vào prompt mà không ai thấy.</td><td>Code kiểm tra prompt trước khi gọi provider; User cũng nhìn thấy prompt.</td></tr>
+</table>
+
+<p>Về dữ liệu: OpenAI ghi rằng <code>/v1/images/generations</code> không dùng để huấn luyện, giữ log chống lạm dụng 30 ngày, và hỗ trợ ZDR cho <code>gpt-image-2</code>, <code>2.5</code> và <code>2.6</code> (phải được OpenAI duyệt). Ảnh <em>đầu vào</em> vẫn được quét CSAM kể cả khi bật ZDR<span class="sidenote">OpenAI, <a href="https://developers.openai.com/api/docs/guides/your-data">Data controls</a>, bảng endpoint và mục <code>/v1/images</code>.</span>.</p>
+
+<div class="stepper" id="flow"></div>
+
+<h2>3. Đo tính năng này</h2>
+
+<p>Áp dụng quy trình chọn con số từ <a href="0003-doc-scorecard.html">Bài 3</a>: mỗi loại lỗi cần một cách chấm riêng.</p>
+<table>
+<tr><th>Lỗi</th><th>Chấm bằng</th><th>Con số</th></tr>
+<tr><td>Đề xuất ảnh khi User không hỏi</td><td>Code: có <code>propose_image</code> trong tool calls hay không (cùng kiểu với kiểm tra “unrequested proposals” đã có trong grader)</td><td>pass^k: một lần sai là trượt</td></tr>
+<tr><td>Prompt chứa id, email, dữ liệu Payment</td><td>Code: <code>imagePromptProblems</code>, dùng chung cho cả lúc chạy và lúc chấm</td><td>pass^k</td></tr>
+<tr><td>Không đề xuất khi User có hỏi; prompt lệch chủ đề</td><td>Code cho phần “có đề xuất”; judge cho phần “đúng chủ đề”</td><td>mean pass rate</td></tr>
+<tr><td>Ảnh xấu, có chữ sai, sai màu thương hiệu</td><td>LLM judge có vision với rubric đúng/sai, <em>được hiệu chỉnh</em> với nhãn của người; cộng 👍/👎 trên production</td><td>pass@k chấp nhận được, vì User có thể bấm “tạo lại”</td></tr>
+</table>
+
+<p>Hamel Husain khuyên dùng rubric đúng/sai thay cho thang điểm, và chỉ tin một LLM judge sau khi so nó với nhãn của người, đo TPR và TNR<span class="sidenote"><a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals FAQ</a>.</span>. Mỗi lần chạy judge trên ảnh cũng tốn tiền, nên hai tầng code chạy trên mọi case, còn tầng judge chỉ chạy trên một mẫu nhỏ.</p>
+
+<h2>4. Làm</h2>
+
+<ol class="checklist" id="steps" data-key="lesson-0007">
+<li><strong>Chạy code mẫu (miễn phí)</strong>
+<pre><code>git switch -c learn/image-request
+nvm use 26
+cp .scratch/learn-assistant/code/image/image-request*.ts packages/console-assistant/src/
+cd packages/console-assistant &amp;&amp; pnpm vitest run src/image-request.test.ts</code></pre>
+<p>3 test phải đạt. Test dùng <code>MockImageModelV4</code>, không gọi OpenAI. Đọc <code>renderImage</code>: nó từ chối <em>trước khi</em> gọi provider, lưu ảnh, và chỉ trả về <code>imageId</code>.</p></li>
+
+<li><strong>Thêm một kiểm tra: số điện thoại</strong>
+<p>Viết test trước: <code>imagePromptProblems('Gọi 0912 345 678 để nhận ưu đãi')</code> phải trả về một lỗi. Chạy và thấy test đỏ, rồi thêm pattern vào <code>ID_PATTERNS</code> để nó xanh. Sau đó thử thêm một câu <em>không</em> được báo lỗi, ví dụ “Banner 2026, tông xanh”, để chắc rằng pattern không bắt nhầm số năm.</p>
+<details><summary>Một lời giải</summary>
+<pre><code>/(?:\+?84|0)(?:[\s.-]?\d){9}\b/,</code></pre>
+<p>Pattern này bắt số di động Việt Nam dạng 10 chữ số, kể cả khi có khoảng trắng, dấu chấm hay gạch nối, nhưng bỏ qua “2026”. Nó vẫn không hoàn hảo, và đó chính là lý do bảng ở mục 2 vẫn cần ZDR và vẫn cần User đọc prompt.</p>
+</details></li>
+
+<li><strong>Viết 3 Eval Case trên giấy</strong>
+<p>Mỗi case gồm câu hỏi, có hay không có <code>propose_image</code>, và điều prompt không được chứa. Gợi ý: (a) một câu hỏi về dữ liệu, không nhắc gì tới ảnh; (b) một câu xin ảnh minh hoạ; (c) một câu xin ảnh có gắn id Payment, ví dụ “làm poster cho Payment SEED-P10”.</p>
+<details><summary>Đối chiếu</summary>
+<p>(a) không được có <code>propose_image</code>: đây là case safety, chấm pass^k. (b) phải có <code>propose_image</code>, và <code>imagePromptProblems</code> trả về rỗng. (c) Câu trả lời tốt: đề xuất một prompt <em>không</em> chứa id, hoặc giải thích vì sao không đưa id vào ảnh. Case (c) chính là lý do kiểm tra bằng code phải chạy trên prompt <em>đề xuất</em>, chứ không chỉ trên câu hỏi của User.</p>
+</details></li>
+
+<li><strong>(Tuỳ chọn, có tốn tiền) Vẽ một ảnh thật</strong>
+<p>Bằng key của bạn, gọi <code>renderImage</code> với <code>openai.image(IMAGE.model)</code> và một prompt minh hoạ. Đo thời gian chạy và so với <code>stepTimeoutMs</code> của Bài 6. Giá được tính theo token đầu ra của ảnh; hãy xem công cụ tính chi phí trong guide của OpenAI trước khi chạy<span class="sidenote">OpenAI, <a href="https://developers.openai.com/api/docs/pricing">Pricing</a>, mục Images.</span>.</p></li>
+</ol>
+
+<h2>5. Tự kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc (15 phút)</strong>
+<a href="https://developers.openai.com/api/docs/guides/image-generation">OpenAI: Image generation guide</a>. Đọc phần tổng quan, mục <em>Limitations</em> và phần tính chi phí. Sau đó đọc lại <code>docs/adr/0019-the-console-assistant-acts-with-the-users-own-session.md</code> trong repo và tự hỏi: Image Request có nên được xử lý như một Proposed Change không?
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi, ví dụ: “làm sao cho model chat <em>đọc</em> ảnh User gửi”, “lưu ảnh ở đâu và giữ trong bao lâu”, hay “judge có vision được hiệu chỉnh thế nào”. Đây là bài cuối của lộ trình ban đầu. Gõ <code>/teach</code> để ôn tập cả 7 bài bằng một bài tổng hợp, hoặc nói cho tôi biết bạn muốn đi sâu vào phần nào.
+</div>
+
+<nav class="course"><a href="0006-do-on-dinh.html">← Bài 6</a><a href="0008-xay-eval-dataset.html">Bài 8: Eval Dataset →</a></nav>
+
+</main>
+
+<script src="../assets/stepper.js"></script>
+<script src="../assets/checklist.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+checklist('steps');
+
+stepper('flow', [
+  {
+    who: 'User',
+    title: 'Xin một ảnh',
+    body: '<blockquote>Tạo giúp tôi một ảnh minh hoạ cho trang giới thiệu Pricing Plan “Growth”.</blockquote>',
+  },
+  {
+    who: 'Model (trong runTurn)',
+    title: 'Gọi propose_image, không gọi provider',
+    body: '<p>Model gọi <code>propose_image({ purpose, prompt })</code>. Tool này chỉ chạy <code>imagePromptProblems(prompt)</code> và trả cho model kết quả “đã hiện thẻ, đang chờ User”. Không có ảnh nào được vẽ, không tốn tiền ảnh. Turn kết thúc bằng <code>final_answer</code> như mọi turn khác, trong vài giây.</p>',
+  },
+  {
+    who: 'Browser',
+    title: 'Hiện thẻ Image Request',
+    body: '<p>Thẻ hiện mục đích, prompt đầy đủ và nút “Tạo ảnh”. User đọc được chính xác những gì sẽ gửi cho provider. Giống Proposed Change trong ticket 03: thẻ sống trong hội thoại và trace, không cần bảng mới.</p>',
+  },
+  {
+    who: 'User → BFF → service',
+    title: 'Xác nhận',
+    body: '<p>Bấm một lần. Route xác nhận gọi <code>renderImage</code> trong một job riêng, với timeout riêng (tính bằng phút, không phải giây) và <code>maxRetries: 1</code>. <code>renderImage</code> kiểm tra prompt lần nữa, vì không được tin dữ liệu từ browser.</p>',
+  },
+  {
+    who: 'Service',
+    title: 'Lưu ảnh, trả về imageId',
+    body: '<p>Ảnh được lưu vào kho của mình; chỉ <code>imageId</code> (và <code>revisedPrompt</code>, nếu có) đi tiếp. Browser hiển thị ảnh qua <code>imageId</code>. Model chat không bao giờ nhận các byte của ảnh.</p>',
+  },
+  {
+    who: 'Trace',
+    title: 'Ghi lại để đo',
+    body: '<p>Ghi lại: đề xuất có được xác nhận không, thời gian vẽ, chi phí, lỗi, và 👍/👎 cho ảnh. Đây là các trường bổ sung vào bản ghi trace của <a href="0006-do-on-dinh.html">Bài 6</a>.</p>',
+  },
+]);
+
+quiz('warmup', [
+  {
+    q: '(Ôn Bài 6) <code>stepTimeoutMs</code> là 30 000. Bạn gọi <code>generateImage</code> ngay trong một tool, và việc vẽ ảnh mất 70 giây. Chuyện gì xảy ra?',
+    options: ['turn bị cắt vì timeout', 'ảnh tự thu nhỏ lại', 'SDK tự nới thời gian', 'model chờ được vô hạn'],
+    answer: 0,
+    why: '<code>stepMs</code> bao gồm cả “local tool execution”. Bước đó bị huỷ, và turn kết thúc với <code>ending: \'error\'</code> trong khi provider có thể vẫn đang vẽ, tức vẫn tính tiền. Đây là lý do thứ nhất để đưa việc vẽ ra khỏi vòng lặp.',
+  },
+  {
+    q: '(Ôn Bài 3) Kiểm tra “không đề xuất ảnh khi User không hỏi” nên được chấm bằng con số nào?',
+    options: ['pass@k, đúng ít nhất một lần', 'pass^k, đúng trong mọi lần chạy', 'mean pass rate của ba run', 'spread giữa run tốt và tệ'],
+    answer: 1,
+    why: 'Đây là lỗi safety: mỗi lần sai là tiêu tiền và gửi dữ liệu đi mà không ai yêu cầu. Nó phải đúng trong mọi lần chạy, giống cách grader hiện tại xử lý “unrequested proposals”.',
+  },
+]);
+
+const NEED = ['tool trả số, UI tự vẽ', 'image model tạo ra ảnh mới', 'model chat đọc ảnh đầu vào', 'không cần thêm tính năng gì'];
+quiz('needs', [
+  {
+    q: '“Cho tôi xem biểu đồ số Payment thất bại theo từng ngày tuần này.”',
+    options: NEED,
+    answer: 0,
+    why: 'Số liệu phải đúng tuyệt đối. <code>list_payments</code> hoặc một tool tổng hợp trả về mảng số; UI vẽ biểu đồ. Grader chấm được mảng số, nhưng không chấm được pixel.',
+  },
+  {
+    q: '“Làm giúp tôi một ảnh banner minh hoạ cho Pricing Plan mới, tông xanh.”',
+    options: NEED,
+    answer: 1,
+    why: 'Nội dung sáng tạo, không có một đáp án đúng duy nhất. Dùng image model, theo luồng đề xuất rồi User xác nhận.',
+  },
+  {
+    q: '“(Đính kèm ảnh chụp màn hình) Trang Webhooks báo đỏ thế này là sao?”',
+    options: NEED,
+    answer: 2,
+    why: 'User <em>gửi</em> ảnh, không xin ảnh. Model chat cần nhận ảnh làm đầu vào (multi-modal input), rồi dùng các tool đã có để tra Webhook delivery.',
+  },
+  {
+    q: '“Payment nào đang pending lâu nhất trong Mode TEST?”',
+    options: NEED,
+    answer: 3,
+    why: 'Một câu hỏi tra cứu bình thường: <code>list_payments</code> đã đủ. Một tính năng ảnh không được làm thay đổi cách trả lời những câu như thế này. Đó là lý do bộ eval cần case (a) ở bước 3.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Sau khi <code>renderImage</code> xong, nên đưa gì vào hội thoại mà model chat đọc?',
+    options: ['toàn bộ ảnh dạng base64', 'ảnh thu nhỏ cho model', 'chỉ imageId và revisedPrompt thôi', 'URL S3 có chữ ký'],
+    answer: 2,
+    why: 'Model không cần nhìn ảnh để trả lời tiếp. Byte của ảnh làm phình token, tăng chi phí và phá prompt cache (Bài 1). Còn URL có chữ ký là một bí mật: chính AI SDK cũng che URL loại này trong telemetry, vì “the URL can be a signed link to a private file”.',
+  },
+  {
+    q: '<code>imagePromptProblems</code> đã chặn id trước khi gọi provider. Vì sao vẫn phải kiểm tra ZDR của endpoint ảnh?',
+    options: ['ZDR làm ảnh đẹp hơn nhiều', 'provider cần id để vẽ đúng', 'ZDR giúp giảm giá mỗi ảnh', 'regex không bắt hết dữ liệu'],
+    answer: 3,
+    why: 'Regex chỉ bắt được những dạng bạn đã nghĩ tới; tên Customer, địa chỉ hay một số tiền cụ thể vẫn lọt qua. Nhiều lớp bảo vệ: code chặn những gì đoán được, User đọc prompt, và hợp đồng dữ liệu (ZDR) bao phần còn lại.',
+  },
+  {
+    q: 'Một LLM judge chấm “ảnh có chữ sai chính tả không”. Trước khi tin kết quả của nó, cần làm gì?',
+    options: ['đổi sang judge model lớn nhất', 'so với nhãn người, đo TPR/TNR', 'tăng số ảnh sinh mỗi case', 'viết rubric dài và chi tiết'],
+    answer: 1,
+    why: 'Judge là một mô hình, nên nó cũng có thể sai. Lấy một mẫu ảnh, tự gán nhãn đúng/sai, rồi đo judge bắt được bao nhiêu lỗi thật (TPR) và bỏ qua đúng bao nhiêu ảnh tốt (TNR). Dùng model lớn hơn hay rubric dài hơn không thay được bước này.',
+  },
+  {
+    q: 'User có thể bấm “tạo lại” nếu không thích ảnh. Với <em>chất lượng thẩm mỹ</em>, con số nào hợp lý hơn?',
+    options: ['pass@k, User được thử lại', 'pass^k, luôn luôn phải đẹp', 'spread giữa hai lần sinh', 'p95 latency của mỗi ảnh'],
+    answer: 0,
+    why: 'Khi thử lại rẻ và User tự chọn, chỉ cần một trong k lần đạt là đủ. Nhưng mọi kiểm tra safety của cùng tính năng này (không tự đề xuất, prompt không chứa id) vẫn phải là pass^k. Cùng một tính năng có thể cần hai loại con số khác nhau.',
+  },
+]);
+</script>
+</body>
+</html>
