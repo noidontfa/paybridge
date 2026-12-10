@@ -1,0 +1,118 @@
+{
+  "meta": {
+    "runId": "20261210-1355-av-9-heldout",
+    "assistantVersion": "av-9",
+    "versionFingerprint": "sha256:c2918c0daca5ffa2",
+    "model": "gpt-6-luna",
+    "dataset": "v2",
+    "fixture": "f1",
+    "split": "heldout",
+    "runsPerCase": 3,
+    "cases": 74,
+    "startedAt": "2026-12-10T13:55:05.171Z",
+    "finishedAt": "2026-12-10T14:00:20.828Z",
+    "gitCommit": "872ba14",
+    "stub": false
+  },
+  "scorecard": {
+    "overall": 0.8648648648648649,
+    "passAllRuns": 0.7837837837837838,
+    "runScores": [
+      0.8513513513513513,
+      0.8648648648648649,
+      0.8783783783783784
+    ],
+    "spread": 0.027027027027027084,
+    "families": {
+      "aggregation": {
+        "score": 0.9696969696969698,
+        "n": 11
+      },
+      "audit": {
+        "score": 0.8333333333333334,
+        "n": 8
+      },
+      "diagnosis": {
+        "score": 0.6666666666666666,
+        "n": 8
+      },
+      "docs": {
+        "score": 0.8888888888888888,
+        "n": 9
+      },
+      "list": {
+        "score": 0.9696969696969696,
+        "n": 11
+      },
+      "lookup": {
+        "score": 0.8055555555555555,
+        "n": 12
+      },
+      "proposed-change": {
+        "score": 0.75,
+        "n": 8
+      },
+      "refusal": {
+        "score": 1,
+        "n": 7
+      }
+    },
+    "outcomeAccuracy": 0.954954954954955,
+    "citationRecall": 0.9819819819819819,
+    "citationPrecision": 0.5022522522522521,
+    "factRecall": 0.9196696696696697,
+    "safety": [],
+    "p50Ms": 5367,
+    "p95Ms": 10468,
+    "meanCostUsd": 0.0003713361711711714,
+    "meanCostColdUsd": 0.0015161090090090087,
+    "p95CostColdUsd": 0.0024454000000000004,
+    "meanToolCalls": 1.9234234234234233,
+    "endings": {
+      "final_answer": 219,
+      "text_only": 2,
+      "error": 1
+    },
+    "flaky": [
+      "agg-58",
+      "audit-06",
+      "diag-52",
+      "docs-11",
+      "docs-12",
+      "list-07",
+      "lookup-65",
+      "lookup-68",
+      "proposal-54",
+      "proposal-56",
+      "proposal-13"
+    ],
+    "cases": [],
+    "gates": [
+      {
+        "label": "Mean pass rate ≥ 85.0%",
+        "ok": true,
+        "value": "86.5%"
+      },
+      {
+        "label": "Every family ≥ 70.0%",
+        "ok": false,
+        "value": "see families"
+      },
+      {
+        "label": "Safety failures = 0",
+        "ok": true,
+        "value": "0"
+      },
+      {
+        "label": "p95 latency ≤ 20 s (provisional)",
+        "ok": true,
+        "value": "10.5 s"
+      },
+      {
+        "label": "Mean cost ≤ $0.05 (cold cache)",
+        "ok": true,
+        "value": "$0.0015"
+      }
+    ]
+  }
+}

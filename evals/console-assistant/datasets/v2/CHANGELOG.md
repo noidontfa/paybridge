@@ -26,3 +26,6 @@ is as in v1.
       naming FAILED.
 - Scorecards on v1 are not comparable with v2 on the proposed-change family. On dev,
   only proposal-03 differs.
+- 2026-12-10: lookup-05 also accepts "card decline" (ticket 13). av-8 wrote "a card
+  decline", a correct answer the keyword list missed (ticket 12). Expected answer
+  unchanged in substance. Dev-only change: still v2.

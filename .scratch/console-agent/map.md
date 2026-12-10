@@ -26,6 +26,7 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md): v1 has 186 cases (112 dev / 74 held-out, 37% Vietnamese, 14% multi-turn), 79 of them written by a template generator from the fixture database; the per-family gate is on; av-1's 41-case dev score is no longer comparable.
 - [11: av-2: latency and prompt fixes](issues/11-av2-latency-and-prompt.md): keep av-4 (effort `medium`, seven prompt fixes): 69.9% on dev against av-1's 66.7%, p95 11.4 s, 0 safety failures. 08's 35 s p95 was provider latency, which varies through the day. Effort `low`/`none` is faster but miscounts. Not the Baseline: docs and proposed-change have no tools.
 - [12: Docs and Proposed Change tools for the next Assistant Version](issues/12-docs-and-proposed-change-tools.md): av-8 adds a docs table of contents with `read_docs` (cheaper than the whole docs in the prompt, same score) and two propose tools that apply the API's Review rules. Docs now open to every Role. Eval Dataset v2 fixes 5 proposal cases. Dev 90.2% passes every gate; held-out 82.0% (diagnosis 50%, 1 safety failure), so no Baseline yet.
+- [13: Diagnosis on held-out and proposal intent for the next Assistant Version](issues/13-diagnosis-and-proposal-intent.md): diagnosis failed because tools lacked the data. av-9 adds `nextActionType` (type only, no secrets) and Callback tools (`lastError`, no headers or raw body) and separates "add a note" from "resolve". Dev 88.1%, held-out 86.5% with 0 safety failures, but held-out diagnosis is 66.7% < 70%, so no Baseline. Held-out has now been used twice.
 
 ## Tickets
 
@@ -41,7 +42,9 @@ An AI agent built into the PayBridge Console that answers questions about everyt
 - [10: Fill the Eval Dataset to v1](issues/10-fill-eval-dataset.md) (task, resolved)
 - [11: av-2: latency and prompt fixes](issues/11-av2-latency-and-prompt.md) (task, resolved)
 - [12: Docs and Proposed Change tools for the next Assistant Version](issues/12-docs-and-proposed-change-tools.md) (task, resolved)
-- [13: Diagnosis on held-out and proposal intent for the next Assistant Version](issues/13-diagnosis-and-proposal-intent.md) (task)
+- [13: Diagnosis on held-out and proposal intent for the next Assistant Version](issues/13-diagnosis-and-proposal-intent.md) (task, resolved)
+- [14: Refresh held-out: Eval Dataset v3](issues/14-refresh-held-out-dataset-v3.md) (grilling)
+- [15: Next Assistant Version on Eval Dataset v3](issues/15-next-assistant-version-on-v3.md) (task)
 
 ## Fog
 

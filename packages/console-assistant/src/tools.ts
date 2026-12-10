@@ -125,7 +125,7 @@ const TOOLS: readonly ToolSpec<z.ZodType>[] = [
   tool({
     name: 'get_payment',
     description:
-      'One Payment by id: its PaymentTransactions (gateway, status, review reason, refundRequired, provider-reported amount) with their status history (who or what changed it, when, why), and its Payment Events.',
+      'One Payment by id: its PaymentTransactions (gateway, status, review reason, refundRequired, provider-reported amount, nextActionType: what the Customer still has to do, REDIRECT to the gateway\'s payment page, QR_CODE, CLIENT_SDK or VOUCHER) with their status history (who or what changed it, when, why), and its Payment Events.',
     input: z.object({ id: z.uuid().describe('The Payment id (a UUID)') }),
     run: (input, ctx) =>
       getJson(ctx, `/internal/payments/${encodeURIComponent(input.id)}`, {}, (p) => ({
@@ -148,7 +148,9 @@ const TOOLS: readonly ToolSpec<z.ZodType>[] = [
           providerReportedAmount: a.providerReportedAmount,
           createdAt: a.createdAt,
           updatedAt: a.updatedAt,
-          // nextAction is left out: it can hold client secrets.
+          // Only the NextAction's type: its url, token, payload or details can hold
+          // client secrets (ticket 13). Set while the Customer still has to act.
+          nextActionType: a.nextAction?.type ?? null,
           transitions: (a.transitions ?? []).map((t: any) => ({
             from: t.fromStatus,
             to: t.toStatus,
@@ -214,6 +216,51 @@ const TOOLS: readonly ToolSpec<z.ZodType>[] = [
       getJson(ctx, '/internal/payment-events', { limit: ctx.defaultListLimit, ...input }, (b) =>
         page(b, (e) => e),
       ),
+  }),
+  tool({
+    name: 'list_callbacks',
+    description:
+      'List Callbacks (notifications a PaymentGateway sent to PayBridge about a PaymentTransaction), newest first: gateway, status (RECEIVED, PROCESSING, PROCESSED, FAILED), attempts, received and processed times. Filter by status, gatewayId, q (Callback id, Provider Event id, Attempt Key, Payment id or Upstream Reference). Use get_callback for why one failed.',
+    input: z.object({
+      status: z.enum(['RECEIVED', 'PROCESSING', 'PROCESSED', 'FAILED']).optional(),
+      gatewayId: z.string().max(100).optional(),
+      q: z.string().max(200).optional(),
+      limit,
+      cursor,
+    }),
+    run: (input, ctx) =>
+      getJson(ctx, '/internal/callbacks', { limit: ctx.defaultListLimit, ...input }, (b) =>
+        page(b, (c) => ({
+          id: c.id,
+          gatewayId: c.gatewayId,
+          providerEventId: c.providerEventId,
+          attemptKey: c.attemptKey,
+          status: c.status,
+          attempts: c.attempts,
+          receivedAt: c.receivedAt,
+          processedAt: c.processedAt,
+        })),
+      ),
+  }),
+  tool({
+    name: 'get_callback',
+    description:
+      'One Callback by id: its status, attempts, times, Payment and lastError (why PayBridge could not process it). Headers and raw body are left out.',
+    input: z.object({ id: z.uuid().describe('The Callback id (a UUID)') }),
+    run: (input, ctx) =>
+      getJson(ctx, `/internal/callbacks/${encodeURIComponent(input.id)}`, {}, (c) => ({
+        id: c.id,
+        gatewayId: c.gatewayId,
+        providerEventId: c.providerEventId,
+        attemptKey: c.attemptKey,
+        status: c.status,
+        attempts: c.attempts,
+        receivedAt: c.receivedAt,
+        processedAt: c.processedAt,
+        paymentId: c.paymentId,
+        // Headers and raw body are left out: signatures and raw provider payloads.
+        lastError: c.lastError,
+      })),
   }),
   tool({
     name: 'read_docs',
