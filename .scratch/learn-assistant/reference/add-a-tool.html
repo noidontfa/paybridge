@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: thêm một tool</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0002-them-mot-tool.html">Bài 2</a> · xem thêm <a href="component-map.html">Bản đồ thành phần</a></p>
+<h1>Thêm một tool</h1>
+<p class="subtitle">Bốn chỗ cần sửa, theo đúng thứ tự.</p>
+
+<table>
+<tr><th>#</th><th>Ở đâu</th><th>Việc</th></tr>
+<tr><td>1</td><td><code>src/tools.ts</code>, mảng <code>TOOLS</code></td><td><code>tool({ name, description, input, run })</code></td></tr>
+<tr><td>2</td><td><code>src/&lt;tool&gt;.test.ts</code></td><td><code>runTool(name, input, { api: fake, defaultListLimit: 20 }, [name])</code>: kiểm tra path, query, các trường trả về, input sai bị chặn</td></tr>
+<tr><td>3</td><td><code>assistant-versions/av-N.yaml</code> (mới)</td><td>Copy version trước; sửa <code>id</code>, <code>description</code>, <code>tools:</code>, <code>code.hash</code>. Không sửa version cũ.</td></tr>
+<tr><td>4</td><td><code>evals/console-assistant</code></td><td><code>eval -- --version av-N</code>, rồi so với Baseline (Bài 3)</td></tr>
+</table>
+
+<h2>Khung code</h2>
+<pre><code>tool({
+  name: 'list_things',                 // list_… có phân trang · get_… một đối tượng
+  description: 'Trả về gì. Lọc theo gì. KHÔNG làm được gì.',
+  input: z.object({
+    kind: z.enum([...]).optional(),    // giá trị cố định → enum
+    id: z.uuid().optional(),           // khớp ràng buộc của API
+    q: z.string().max(200).optional().describe('…'),
+    limit, cursor,
+  }),
+  run: (input, ctx) =&gt;
+    getJson(ctx, '/internal/things', { limit: ctx.defaultListLimit, ...input }, (b) =&gt;
+      page(b, (x) =&gt; ({ /* chỉ những trường model cần; không có bí mật */ }))),
+}),</code></pre>
+
+<h2>Lệnh</h2>
+<pre><code>nvm use 26
+pnpm --filter @paybridge/console-assistant test
+pnpm --filter @paybridge/console-assistant typecheck
+cd evals/console-assistant
+pnpm exec tsx -e "import {currentCodeHash} from '@paybridge/console-assistant'; console.log(currentCodeHash())"
+pnpm exec tsx -e "import {loadAssistantVersion} from '@paybridge/console-assistant'; console.log(loadAssistantVersion('av-2').tools)"
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-2 --only &lt;case,case&gt; --runs 3</code></pre>
+
+<h2>Nguyên tắc viết tool</h2>
+<ul>
+<li>Bắt đầu từ một Eval Case đang trượt, không bọc mọi endpoint.</li>
+<li><code>description</code> là prompt: viết như giải thích cho người mới vào team, nói rõ các ngầm định.</li>
+<li><code>run</code> lọc dữ liệu: chỉ trả về những trường cần thiết, không có secret hay payload thô.</li>
+<li>Lỗi trả về phải chỉ cho model cách sửa (xem <code>getJson</code>: 404, 403, 400).</li>
+<li>Không có tool nào nhận Organization hay Mode làm input.</li>
+<li>Tool mới làm prompt cache lạnh lại một lần, vì tools đứng đầu prefix.</li>
+</ul>
+<p class="meta">Nguồn: <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Anthropic: Writing effective tools for agents</a> · <a href="https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling">AI SDK: Tools and Tool Calling</a></p>
+</main>
+</body>
+</html>

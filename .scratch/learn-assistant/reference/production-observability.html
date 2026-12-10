@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Thu thập chỉ số trên production</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · sau <a href="../lessons/0006-do-on-dinh.html">Bài 6</a> · xem thêm <a href="stability.html">Độ ổn định</a>, <a href="embeddings.html">Embeddings</a> (cùng tiêu chí “dữ liệu đi đâu”)</p>
+<h1>Thu thập chỉ số trên production</h1>
+<p class="subtitle">Bắt đầu bằng một dòng log mỗi turn. Thêm công cụ dựng sẵn khi cần xem trace. Quyết định dữ liệu đi đâu trước khi chọn công cụ.</p>
+
+<h2>Ba bậc</h2>
+<table>
+<tr><th>Bậc</th><th>Là gì</th><th>Có được</th><th>Giá phải trả</th></tr>
+<tr><td>0</td><td>Một dòng log JSON mỗi turn (pino, đã có ở <code>apps/api</code>)</td><td>p95, tỉ lệ <code>ending</code>, cost, <code>dont-know</code> theo version</td><td>Tự viết truy vấn và biểu đồ</td></tr>
+<tr><td>1</td><td>Công cụ LLM observability nhận telemetry của AI SDK</td><td>Cây trace từng bước, lọc theo version và hội thoại, gắn 👍/👎, biến trace thành dataset</td><td>Thêm một bên xử lý dữ liệu, hoặc tự vận hành</td></tr>
+<tr><td>2</td><td>Đưa chỉ số vào hệ thống giám sát chung (Datadog, Sentry, SigNoz…)</td><td>Cảnh báo, gộp chung với API và hạ tầng</td><td>Tốn công cấu hình; trùng một phần với bậc 1</td></tr>
+</table>
+
+<h2>Bậc 0: các trường của một dòng log</h2>
+<pre><code>{
+  // có sẵn trong TurnResult
+  "assistantVersion": "av-1", "ending": "final_answer", "outcome": "answered",
+  "modelCalls": 2, "latencyMs": 21400, "usage": { ... }, "costUsd": 0.0003,
+  "toolCalls": [{ "name": "list_payments", "isError": false, "ms": 120 }],
+  // cần thêm
+  "conversationId": "…", "turnId": "…", "organizationId": "…", "mode": "LIVE", "role": "OPERATOR",
+  "errorKind": null,            // timeout | rate_limit | provider_5xx | auth_401
+  "retries": 0,
+  "unsupportedCitations": 0,    // citation không có trong tool result nào
+  "feedback": null              // "up" | "down", gửi sau trong một event riêng
+}</code></pre>
+<p>Không ghi câu hỏi hay câu trả lời vào dòng này. Đó là nội dung, và thuộc quyết định PII bên dưới.</p>
+
+<h2>Bậc 1: công cụ dựng sẵn</h2>
+<p>AI SDK 7 phát telemetry theo OpenTelemetry. Sau <code>registerTelemetry(...)</code>, mọi lần gọi <code>generateText</code> đều được ghi lại, gồm từng bước và tool call, mà không phải sửa <code>runTurn</code>.</p>
+<p>Trang Observability của AI SDK liệt kê: Agnost AI, Axiom, Braintrust, Confident AI, Datadog, Helicone, HoneyHive, Laminar, <strong>Langfuse</strong>, LangSmith, LangWatch, Latitude, Maxim, MLflow, PostHog, Raindrop, Respan, Scorecard, Sentry, SigNoz, Traceloop, Weave.</p>
+
+<h3>Langfuse với AI SDK 7 (theo tài liệu của Langfuse, chưa chạy trong repo)</h3>
+<pre><code>pnpm add @langfuse/client @langfuse/vercel-ai-sdk @langfuse/tracing @langfuse/otel @opentelemetry/sdk-node
+// cần Node ≥ 22
+
+// instrumentation.ts: import trước mọi thứ khác
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { LangfuseSpanProcessor } from '@langfuse/otel';
+import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk';
+import { registerTelemetry } from 'ai';
+const sdk = new NodeSDK({ spanProcessors: [new LangfuseSpanProcessor()] });
+sdk.start();
+registerTelemetry(new LangfuseVercelAiSdkIntegration());
+
+// mỗi turn
+import { propagateAttributes } from '@langfuse/tracing';
+await propagateAttributes(
+  { traceName: 'console-assistant-turn', sessionId: conversationId,
+    metadata: { assistantVersion: version.id, mode } },
+  () =&gt; runTurn(opts),
+);</code></pre>
+<p>Phản hồi 👍/👎 được gắn vào trace dưới dạng <em>score</em> (xem “scores via SDK” trong tài liệu của Langfuse).</p>
+
+<h3>Tự host Langfuse</h3>
+<ul>
+<li>Mã nguồn mở; một số tính năng bổ sung cần license key.</li>
+<li>Cần: PostgreSQL (dữ liệu giao dịch), Redis/Valkey (cache, hàng đợi), ClickHouse (dữ liệu observability), S3 (event thô, file đính kèm). Container: <code>langfuse/langfuse</code> (web) và <code>langfuse/worker</code>.</li>
+<li>Docker Compose chỉ để chạy local và thử nghiệm: “Single VM without high availability, scaling, or backups.” Production: Helm/Kubernetes hoặc một nhà cung cấp cloud.</li>
+</ul>
+
+<h2>Dữ liệu đi đâu: quyết định trước khi chọn công cụ</h2>
+<p>Trace chứa câu hỏi của User và kết quả tool, tức là có dữ liệu Payment, kể cả ở Mode LIVE.</p>
+<table>
+<tr><th>Lựa chọn</th><th>Hệ quả</th></tr>
+<tr><td>SaaS (Langfuse Cloud, Braintrust, LangSmith, Datadog…)</td><td>Thêm một bên xử lý dữ liệu, phải duyệt như OpenAI trong ticket 04</td></tr>
+<tr><td>Tự host</td><td>Dữ liệu ở lại trong hạ tầng của mình; đổi lại phải vận hành 4 hệ thống lưu trữ</td></tr>
+<tr><td>Giảm nội dung</td><td><code>telemetry: { recordInputs: false, recordOutputs: false }</code>: chỉ còn thời gian, token và lỗi. <code>includeRuntimeContext: { requestId: true }</code>: chỉ gửi những trường được liệt kê.</td></tr>
+</table>
+<p>Chọn công cụ cho production và cách che PII là quyết định kiến trúc, đang nằm trong phần “fog” của <code>.scratch/console-agent/map.md</code>. Nên ghi thành một ADR.</p>
+
+<h2>Thứ tự gợi ý</h2>
+<ol>
+<li>Ghi log bậc 0 ngay khi Console Assistant lên production.</li>
+<li>Chạy thử Langfuse bằng Docker Compose trên máy local, chỉ với Mode TEST, để xem trace trông thế nào.</li>
+<li>Viết ADR: dùng công cụ nào, ghi những trường nội dung nào, giữ dữ liệu bao lâu, ai được đọc.</li>
+<li>Bật bậc 1 trên production theo đúng ADR đó; nối score 👎 với quy trình biến trace thành Eval Case.</li>
+</ol>
+
+<p class="meta">Nguồn: <a href="https://ai-sdk.dev/providers/observability">AI SDK: Observability</a> · AI SDK docs offline <code>03-ai-sdk-core/60-telemetry.mdx</code> · <a href="https://langfuse.com/integrations/frameworks/vercel-ai-sdk">Langfuse: Vercel AI SDK</a> · <a href="https://langfuse.com/changelog/2026-06-26-vercel-ai-sdk-7">Langfuse: AI SDK 7</a> · <a href="https://langfuse.com/self-hosting">Langfuse: Self-hosting</a> · <a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/">OpenTelemetry: GenAI conventions</a></p>
+</main>
+</body>
+</html>

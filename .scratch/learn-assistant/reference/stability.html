@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Độ ổn định</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0006-do-on-dinh.html">Bài 6</a> · xem thêm <a href="eval-run.html">Đọc một Eval Run</a></p>
+<h1>Độ ổn định</h1>
+<p class="subtitle">Eval Run đo trong phòng thí nghiệm; production đo ngoài đời; đọc transcript định kỳ để hiệu chỉnh cả hai.</p>
+
+<h2>Ba câu hỏi</h2>
+<table>
+<tr><th>Câu hỏi</th><th>Tín hiệu</th><th>Nguồn</th></tr>
+<tr><td>Chất lượng</td><td>pass^k, passed every run, flaky</td><td>Eval Run</td></tr>
+<tr><td>Vận hành</td><td><code>ending</code> ≠ <code>final_answer</code>, lỗi theo nguyên nhân, p95, cost</td><td>Eval Run (mức nền) + production</td></tr>
+<tr><td>Theo thời gian</td><td><code>dont-know</code>, từ chối, 👎, lỗi mới khi đọc transcript</td><td>Production + error analysis</td></tr>
+</table>
+
+<h2>Mức nền <code>av-1</code> (Eval Run 09/12, 123 turn)</h2>
+<ul>
+<li>p50 21.4 s · p95 35.0 s · ≈ 9.3 s mỗi lần gọi model · tool tối đa 0.5 s mỗi turn.</li>
+<li>1 / 2 / 3 / 4 lần gọi → median 9.4 / 21.5 / 26.6 / 41.4 s.</li>
+<li>0 lỗi tool trên 153 lần gọi, 123/123 <code>final_answer</code>: phòng thí nghiệm sạch theo thiết kế.</li>
+<li>Script: <code>node .scratch/learn-assistant/code/stability/latency-by-calls.mjs &lt;thư mục transcript&gt;</code></li>
+</ul>
+
+<h2>Rào chắn trong <code>runTurn</code></h2>
+<table>
+<tr><th>Rào chắn</th><th>Trạng thái</th></tr>
+<tr><td><code>maxModelCalls</code>, <code>maxOutputTokens</code>, <code>maxToolResultChars</code></td><td>Đã có</td></tr>
+<tr><td>Lỗi provider → <code>ending: 'error'</code>; lỗi tool → trả về cho model</td><td>Đã có</td></tr>
+<tr><td><code>timeout: { totalMs, stepMs }</code></td><td>Chưa có. Lời giải: <code>code/stability/turn-timeout.diff</code></td></tr>
+<tr><td><code>maxRetries</code></td><td>Mặc định SDK = 2. Đã đo với 429: thử ở 0, 2, 6 s rồi <code>AI_RetryError</code></td></tr>
+<tr><td>Timeout cho <code>fetch</code> tới <code>/internal</code></td><td>Chưa có</td></tr>
+</table>
+<p>Trường mới trong schema của Assistant Version phải là tuỳ chọn, nếu không các file version cũ sẽ không đọc được nữa.</p>
+
+<h2>Bản ghi trace mỗi turn</h2>
+<p><code>TurnResult</code> + id hội thoại/turn, Organization, Mode, Role, loại lỗi chuẩn hoá (<code>timeout</code> · <code>rate_limit</code> · <code>provider_5xx</code> · <code>auth_401</code>), số lần retry, citation không có trong tool result, 👍/👎 và ghi chú, thời gian tới token đầu tiên. Quyết định chuyện che PII và thời gian lưu <em>trước khi</em> bật trace. Telemetry của AI SDK: <code>@ai-sdk/otel</code>.</p>
+
+<h2>Đọc tín hiệu</h2>
+<table>
+<tr><th>Hình dạng</th><th>Thường là</th><th>Làm gì trước</th></tr>
+<tr><td>Chất lượng giảm, vận hành bình thường, không có version mới</td><td>Dữ liệu hoặc API thay đổi, hay User hỏi kiểu mới</td><td>Đọc transcript của các turn bị ảnh hưởng</td></tr>
+<tr><td>Lỗi và latency tăng cùng lúc, chất lượng không đổi</td><td>Provider quá tải, timeout</td><td>Tách lỗi theo mã; xem trang trạng thái của provider</td></tr>
+<tr><td>Thay đổi ngay sau khi triển khai version mới</td><td>Chính version đó</td><td>So với Baseline; rollback</td></tr>
+</table>
+<p>Assistant Version không ghim API mà tool gọi tới → cần contract test cho các trường tool đọc.</p>
+
+<h2>Thu thập trên production</h2>
+<ol>
+<li><strong>Bậc 0, không thêm hệ thống:</strong> mỗi turn ghi một dòng log JSON gồm <code>TurnResult</code> và các trường trace (repo đã dùng pino ở <code>apps/api</code>). Từ đó tính được p95, <code>ending</code>, cost và tỉ lệ lỗi.</li>
+<li><strong>Bậc 1, công cụ LLM observability:</strong> AI SDK 7 phát telemetry theo OpenTelemetry; trang Observability của AI SDK liệt kê 22 tích hợp (Langfuse, Braintrust, LangSmith, Datadog, Sentry, PostHog, SigNoz, Helicone, …). Ví dụ Langfuse: mã nguồn mở, tự host được (Postgres, Redis, ClickHouse, S3); có gói <code>@langfuse/vercel-ai-sdk</code> cho AI SDK 7 (Node ≥ 22). Docker Compose chỉ dành cho local và thử nghiệm.</li>
+<li><strong>Lọc theo dữ liệu trước:</strong> trace chứa dữ liệu Payment. Dùng SaaS tức là thêm một bên xử lý dữ liệu. Bật <code>recordInputs</code>/<code>recordOutputs: false</code>, hoặc tự host. Chỉ đưa vào trace những trường được liệt kê trong <code>includeRuntimeContext</code>.</li>
+</ol>
+
+<p>Chi tiết: <a href="production-observability.html">Thu thập chỉ số trên production</a>.</p>
+
+<h2>Vòng lặp</h2>
+<p>Theo dõi theo <code>assistantVersion</code> → đọc 20–50 transcript (👎, <code>dont-know</code>, ending bất thường) → mỗi lỗi mới thành một Eval Case → sửa trong version mới → Eval Run → so với Baseline.</p>
+
+<p class="meta">Nguồn: <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals</a> · <a href="https://hamel.dev/blog/posts/evals-faq/">Hamel: AI Evals FAQ</a> · AI SDK docs offline <code>03-ai-sdk-core/25-settings.mdx</code>, <code>60-telemetry.mdx</code> · <code>.scratch/console-agent/map.md</code> · ADR 0019</p>
+</main>
+</body>
+</html>

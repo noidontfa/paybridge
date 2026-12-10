@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 10: Pipeline để Console Assistant mở rộng liên tục</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 10 · khoảng 30 phút · bài tổng kết · trước đó: <a href="0009-bao-cao-loi-eval-run.html">Bài 9</a> · tiếp theo: <a href="0011-yeu-cau-tu-he-thong-goc.html">Bài 11</a> · tra cứu: <a href="../reference/pipeline.html">Bản đồ pipeline</a></p>
+<h1>Pipeline để Console Assistant mở rộng liên tục</h1>
+<p class="subtitle">“Mở rộng liên tục” không có nghĩa là agent tự sửa mình. Nó là một vòng lặp mà mỗi khả năng mới đi qua cùng một con đường, có người duyệt ở những điểm quan trọng.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Vẽ lại toàn bộ con đường từ hệ thống gốc (PayBridge với các API <code>/internal</code>) tới một Console Assistant liên tục có thêm khả năng mới. Với bất kỳ thay đổi nào, bạn biết nó đi qua những bước nào, file nào đổi, ai quyết định. Bạn cũng biết pipeline của repo còn thiếu đoạn nào.
+</div>
+
+<h2>0. Khởi động: trộn câu hỏi của cả 9 bài</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Hai phần của pipeline</h2>
+<p><code>map.md</code> của repo nói rõ: “‘Self-improving’ means a flywheel, not self-modification”. Trace và feedback từ production trở thành Eval Case, rồi một thay đổi được chấm điểm và chỉ được release khi qua gate. “A human approves what enters the dataset and what ships.”</p>
+<p>Pipeline vì thế có hai phần:</p>
+<ul>
+<li><strong>Nền móng</strong>, xây một lần: sáu “hợp đồng” cố định để mọi khả năng mới cắm vào được mà không phải sửa pipeline.</li>
+<li><strong>Vòng lặp</strong>, chạy cho mỗi thay đổi: mười bước, từ chọn việc tới đưa trace production trở lại thành case.</li>
+</ul>
+
+<h2>2. Nền móng: sáu hợp đồng</h2>
+<p>Một hệ thống “mở rộng được” khi thêm khả năng mới chỉ cần <em>thêm</em> file, không phải <em>sửa</em> bộ khung. Sáu hợp đồng dưới đây là bộ khung đó:</p>
+<table>
+<tr><th>Hợp đồng</th><th>Ở đâu</th><th>Nhờ nó, khi mở rộng thì…</th><th>Bài</th></tr>
+<tr><td>Phạm vi và quyền</td><td>ticket 01, ADR 0019</td><td>tool mới tự dùng quyền của User, Organization và Mode cố định phía server. Không phải thiết kế lại bảo mật.</td><td><a href="0001-mot-turn-cua-console-assistant.html">1</a></td></tr>
+<tr><td>Giao diện tool</td><td><code>tools.ts</code>: name, description, input, run</td><td>thêm khả năng (audit log, RAG, đề xuất ảnh) = thêm một tool. Loop không đổi.</td><td><a href="0002-them-mot-tool.html">2</a>, <a href="0004-rag-la-mot-tool.html">4</a>, <a href="0007-image-generation.html">7</a></td></tr>
+<tr><td>Assistant Version</td><td><code>av-N.yaml</code> + <code>code.hash</code></td><td>mọi thay đổi có tên, so sánh được và quay lại được.</td><td><a href="0002-them-mot-tool.html">2</a></td></tr>
+<tr><td>Eval Case và fixture</td><td><code>schema.ts</code>, <code>fixture/</code>, family</td><td>khả năng mới = case mới (có khi là family mới). Grader không đổi.</td><td><a href="0008-xay-eval-dataset.html">8</a></td></tr>
+<tr><td>Kết quả Eval Run</td><td><code>runs/&lt;id&gt;.json</code> + transcript</td><td>scorecard, báo cáo lỗi và so sánh version đều đọc cùng một định dạng.</td><td><a href="0003-doc-scorecard.html">3</a>, <a href="0009-bao-cao-loi-eval-run.html">9</a></td></tr>
+<tr><td>Gate và Baseline</td><td><code>V1_GATES</code>, <code>baseline.yaml</code>, ticket 07</td><td>quyết định ship là quy tắc viết sẵn, không phải cảm giác.</td><td><a href="0003-doc-scorecard.html">3</a>, <a href="0006-do-on-dinh.html">6</a></td></tr>
+</table>
+<p>Phép thử: khi thêm <code>search_docs</code> ở Bài 4, bạn sửa <code>tools.ts</code>, viết case <code>docs</code> và tạo <code>av-2.yaml</code>. Không có dòng nào trong <code>run.ts</code>, <code>grader.ts</code> hay script báo cáo phải đổi. Nếu một khả năng mới buộc bạn sửa harness, đó là dấu hiệu một hợp đồng còn thiếu.</p>
+
+<h2>3. Vòng lặp: mười bước cho mỗi thay đổi</h2>
+<table>
+<tr><th>#</th><th>Bước</th><th>File hoặc lệnh</th><th>Ai quyết định</th><th>Bài</th></tr>
+<tr><td>1</td><td><strong>Chọn việc</strong> từ báo cáo lỗi, trace, hoặc lộ trình</td><td>báo cáo lỗi, <code>map.md</code></td><td>người</td><td>9</td></tr>
+<tr><td>2</td><td><strong>Viết case trước</strong></td><td><code>datasets/v1/dev/&lt;family&gt;.yaml</code>, CHANGELOG, <code>pnpm test</code>, <code>pnpm check</code></td><td>người viết + người duyệt</td><td>8</td></tr>
+<tr><td>3</td><td><strong>Thay đổi</strong> tool, prompt, model hoặc context, kèm test không gọi model</td><td><code>src/*.ts</code>, <code>*.test.ts</code></td><td>kỹ sư</td><td>2, 4, 6</td></tr>
+<tr><td>4</td><td><strong>Tạo Assistant Version mới</strong></td><td><code>assistant-versions/av-N.yaml</code></td><td>kỹ sư</td><td>2</td></tr>
+<tr><td>5</td><td><strong>Eval Run trên dev</strong></td><td><code>pnpm eval -- --version av-N</code></td><td>máy</td><td>3</td></tr>
+<tr><td>6</td><td><strong>Báo cáo lỗi</strong>; quay lại bước 3 nếu cần</td><td><code>analyze-run.mjs</code> + file nhãn</td><td>người gán nhãn</td><td>9</td></tr>
+<tr><td>7</td><td><strong>Gate</strong>: ngưỡng, so Baseline, rồi held-out</td><td><code>--split heldout</code>, scorecard</td><td>quy tắc + người</td><td>3, 6</td></tr>
+<tr><td>8</td><td><strong>Release</strong> và chuyển Baseline</td><td><code>baseline.yaml</code> (bằng tay)</td><td>người</td><td>—</td></tr>
+<tr><td>9</td><td><strong>Quan sát production</strong>: log, trace, feedback</td><td><a href="../reference/production-observability.html">Thu thập trên production</a></td><td>máy</td><td>6</td></tr>
+<tr><td>10</td><td><strong>Trace → case</strong>: gỡ PII, người duyệt, rồi quay về bước 1</td><td>Eval Case mới</td><td>người</td><td>8, 9</td></tr>
+</table>
+
+<p>Ba điểm đáng nhớ trong vòng lặp này:</p>
+<ul>
+<li><strong>Case đi trước code (bước 2 trước bước 3).</strong> Anthropic gọi đây là eval-driven development: “build evals to define planned capabilities before agents can fulfill them, then iterate until the agent performs well.” Bộ case mới nên bắt đầu ở mức thấp: capability evals “should start at a low pass rate”<span class="sidenote">Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>, các mục “Capability vs. regression evals” và “Going from zero to one”.</span>. Family <code>docs</code> của <code>av-1</code> đạt 41.7% chính là “ngọn đồi để leo” cho RAG.</li>
+<li><strong>Case đã đạt ổn định trở thành bộ chống regression.</strong> Theo Anthropic, capability evals có pass rate cao “can ‘graduate’ to become a regression suite that is run continuously to catch any drift”, và bộ regression “should have a nearly 100% pass rate”. Vì vậy dataset chỉ lớn lên: mỗi vòng thêm case khó mới, và giữ lại case cũ để bảo vệ những gì đã làm được.</li>
+<li><strong>Không một lớp nào bắt được hết lỗi.</strong> Anthropic dùng hình ảnh Swiss Cheese Model: eval offline, giám sát production, feedback của User và đọc transcript, mỗi lớp lấp lỗ của lớp khác. “Converting user-reported failures into test cases ensures your suite reflects actual usage.” Đó là bước 10.</li>
+</ul>
+
+<h2>4. Thực hành: xếp đúng thứ tự cho ba tình huống</h2>
+<p>Bấm lần lượt bước bạn nghĩ đến tiếp theo. Chọn sai thì sẽ thấy bước đó thực ra nằm ở vị trí nào và vì sao.</p>
+<div class="seq" id="s-rag"></div>
+<div class="seq" id="s-bug"></div>
+<div class="seq" id="s-grader"></div>
+
+<h2>5. Repo đang ở đâu trên vòng lặp</h2>
+<table>
+<tr><th>Bước</th><th>Hiện trạng (10/12/2026)</th><th>Việc tiếp theo</th></tr>
+<tr><td>Nền móng (6 hợp đồng)</td><td>Có đủ (ticket 01–08)</td><td>—</td></tr>
+<tr><td>1–6</td><td>Chạy được, làm tay. Một Eval Run thật (<code>av-1</code>)</td><td>ticket 11 (<code>av-2</code>: latency và prompt)</td></tr>
+<tr><td>7 Gate</td><td>Có ngưỡng và Baseline. <strong>Chưa có held-out</strong>; gate theo family đang tắt</td><td>ticket 10 (lên ~180 case, chia 60/40)</td></tr>
+<tr><td>8 Release</td><td>Chưa có, vì chưa có production (ticket 07)</td><td>Fog: rollout theo Organization, Test trước Live, rollback</td></tr>
+<tr><td>9 Quan sát</td><td>Chưa có</td><td>Fog: log một dòng mỗi turn trước, rồi ADR về công cụ và PII</td></tr>
+<tr><td>10 Trace → case</td><td>Chưa có</td><td>Fog: gỡ PII, luồng duyệt case</td></tr>
+</table>
+<p>Ghi chú: pipeline hiện là một vòng <strong>hở</strong>. Nửa trên (case → version → Eval Run → báo cáo) đã chạy được. Nửa dưới (release → production → case mới) còn nằm trong phần “Fog” của <code>map.md</code>. Muốn agent cải thiện liên tục thì phải khép được vòng này. Nếu chỉ chạy nửa trên, dataset sẽ chỉ chứa những câu team tự nghĩ ra, không phải những câu User thật sự hỏi.</p>
+
+<h2>6. Một vòng đầy đủ, viết bằng lệnh</h2>
+<pre><code># 2. viết case, kiểm tra schema và fixture
+pnpm --filter @paybridge/console-assistant-evals test
+pnpm --filter @paybridge/console-assistant-evals check
+
+# 3–4. đổi code, test không gọi model, tạo av-N.yaml với code.hash mới
+pnpm --filter @paybridge/console-assistant test
+
+# 5. Eval Run trên dev (tốn tiền; --only để chạy một phần)
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-N
+
+# 6. báo cáo lỗi so với Baseline
+node .scratch/learn-assistant/code/report/analyze-run.mjs runs/&lt;new&gt;.json labels.yaml --baseline runs/&lt;baseline&gt;.json
+
+# chỉ sửa case hoặc grader? chấm lại transcript cũ, không gọi model
+pnpm --filter @paybridge/console-assistant-evals eval -- --regrade &lt;run-id&gt;
+
+# 7. release candidate: held-out, chỉ đọc số tổng hợp
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-N --split heldout</code></pre>
+<p class="note">Lệnh cuối chỉ chạy được sau khi ticket 10 tạo bộ held-out. Đường dẫn trong lệnh <code>node</code> cần chỉnh theo thư mục bạn đứng (xem <a href="../reference/failure-report.html">Báo cáo lỗi</a>).</p>
+
+<h2>7. Kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc</strong>
+Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>. Đọc kỹ phần “Going from zero to one”: đó là lộ trình tám bước mà pipeline này đi theo. Trong repo, đọc lại <code>.scratch/console-agent/map.md</code>: phần “Fog” chính là danh sách việc để khép vòng lặp.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong terminal. Nếu muốn bắt tay vào khép vòng lặp, một bước nhỏ tốt để bắt đầu là “log một dòng JSON cho mỗi turn”. Tôi có thể cùng bạn viết ticket cho việc đó.
+</div>
+
+</main>
+<script src="../assets/sequence.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+sequence('s-rag', {
+  title: 'Tình huống 1: thêm <code>search_docs</code> (RAG) để Console Assistant trả lời câu hỏi về docs',
+  steps: [
+    { text: 'Viết thêm case family docs, có cả case “docs không có câu trả lời”', why: 'Case đi trước code. av-1 đạt 41.7% ở docs: đó là điểm xuất phát để đo tiến bộ.' },
+    { text: 'Viết tool search_docs và test không gọi model', why: 'Thêm khả năng qua giao diện tool. Test rẻ, chạy mọi lúc (Bài 2, 4).' },
+    { text: 'Đo riêng tầng tìm kiếm (recall@3) trên bộ case tìm kiếm', why: 'Bài 5: nếu phần tìm kiếm còn trượt thì sửa nó trước, chưa cần tới Eval Run tốn tiền.' },
+    { text: 'Tạo av-2.yaml: thêm tool, sửa câu “documentation → dont-know” trong prompt', why: 'Mọi thay đổi phải có tên. Quên sửa prompt thì prompt và tool sẽ mâu thuẫn nhau (Bài 4).' },
+    { text: 'Chạy Eval Run dev và đọc báo cáo lỗi', why: 'Biết case nào còn trượt và vì sao (Bài 9). Lặp lại các bước trước nếu cần.' },
+    { text: 'So với Baseline rồi chạy held-out', why: 'Gate: không case nào tệ đi mà không có lý do, và held-out xác nhận không chỉ “học thuộc” dev.' },
+    { text: 'Chuyển Baseline sang av-2', why: 'Một người làm việc này bằng tay (ticket 07). Đây là điểm duyệt cuối cùng.' },
+  ],
+});
+
+sequence('s-bug', {
+  title: 'Tình huống 2: một Operator báo Console Assistant nói sai trạng thái của một Payment (trên production)',
+  steps: [
+    { text: 'Tìm log và trace của turn đó', why: 'Không có quan sát production thì không tái hiện được (Bài 6).' },
+    { text: 'Gỡ PII rồi viết thành Eval Case, có người duyệt', why: 'Bước 10 của vòng lặp. Dữ liệu thật không được đi thẳng vào dataset.' },
+    { text: 'Chạy case mới trên Baseline và xác nhận nó trượt', why: 'Tái hiện lỗi trước khi sửa, giống viết test đỏ trước trong TDD.' },
+    { text: 'Gán failure mode để biết sửa ở đâu', why: 'Bài 9: tool, prompt, case hay grader? Mỗi loại sửa ở một chỗ khác nhau.' },
+    { text: 'Sửa và tạo Assistant Version mới', why: 'Thay đổi có tên mới, có code.hash mới.' },
+    { text: 'Eval Run toàn bộ dev: case mới đạt, không case cũ nào tệ đi', why: 'Sửa một lỗi không được làm hỏng chỗ khác. So với Baseline.' },
+    { text: 'Qua gate rồi release', why: 'Ngưỡng, held-out, và người duyệt.' },
+  ],
+});
+
+sequence('s-grader', {
+  title: 'Tình huống 3: <code>list-04</code> trượt vì <code>mustNotInclude</code> chấm quá chặt (Bài 9)',
+  steps: [
+    { text: 'Đọc transcript để xác nhận câu trả lời thật sự đúng', why: 'Chỉ sửa case khi chắc chắn lỗi nằm ở case, không phải ở model.' },
+    { text: 'Sửa case hoặc grader, kèm test cho grader', why: 'Test của grader giúp lần sửa sau không làm hỏng lại.' },
+    { text: 'Ghi CHANGELOG và nhờ người thứ hai duyệt', why: 'Sửa case làm điểm tăng mà hệ thống không tốt hơn. Ticket 05 yêu cầu người duyệt thứ hai.' },
+    { text: 'Chấm lại transcript cũ bằng --regrade, không gọi model', why: 'Rẻ, và tách thay đổi cách đo khỏi thay đổi hệ thống.' },
+    { text: 'Ghi rõ trong báo cáo rằng điểm tăng do sửa cách đo', why: 'Để không ai nhầm đây là av-1 tốt lên.' },
+  ],
+});
+
+quiz('warmup', [
+  {
+    q: '(Bài 1) Vì sao <code>final_answer</code> không có <code>execute</code>?',
+    options: ['để vòng lặp dừng khi model gọi nó', 'để tiết kiệm token của các tool result', 'vì AI SDK không cho tool cuối chạy', 'để model không thể gọi nó quá sớm'],
+    answer: 0,
+    why: '<code>stopWhen</code> có <code>hasToolCall(\'final_answer\')</code>. Gọi tool này chính là “nộp bài”: vòng lặp dừng và câu trả lời có cấu trúc được lấy từ input của nó.',
+  },
+  {
+    q: '(Bài 4) Thêm <code>search_docs</code> mà quên sửa câu “documentation → dont-know” trong system prompt. Điều gì dễ xảy ra?',
+    options: ['AI SDK từ chối đăng ký tool', 'model vẫn trả lời dont-know cho docs', 'code.hash sẽ không thay đổi chút nào', 'grader chấm mọi case docs là đạt'],
+    answer: 1,
+    why: 'Prompt và tool mâu thuẫn nhau, và model có thể làm theo prompt. Đây là cùng kiểu lỗi “quy tắc chồng nhau” đã gặp ở <code>refusal-05</code> trong Bài 9.',
+  },
+  {
+    q: '(Bài 6) Eval Run có 0 lỗi tool trên 153 lần gọi. Điều đó nói gì về production?',
+    options: ['production chắc chắn cũng không có lỗi tool', 'không cần timeout cho các lần gọi model', 'môi trường eval sạch, chưa thấy lỗi thật', 'có thể bỏ maxRetries ra khỏi cấu hình'],
+    answer: 2,
+    why: 'Fixture không có lỗi 429, token hết hạn hay API chậm. Những lỗi đó chỉ thấy được qua quan sát production: một lý do nữa phải khép vòng lặp.',
+  },
+  {
+    q: '(Bài 9) 26/37 lượt mất của <code>av-1</code> là “thiếu khả năng”. Trong vòng lặp, việc đó đi vào bước nào trước tiên?',
+    options: ['bước 7, hạ ngưỡng gate xuống', 'bước 3, đổi sang model khác', 'bước 10, lấy thêm trace thật', 'bước 1, chọn việc ưu tiên'],
+    answer: 3,
+    why: 'Báo cáo lỗi là đầu vào của bước 1: nó cho biết khả năng nào đáng làm nhất (Proposed Change: 15 lượt, docs: 7 lượt). Sau đó mới viết case và code.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Thêm một khả năng mới mà phải sửa <code>grader.ts</code> và <code>run.ts</code>. Điều này cho thấy gì?',
+    options: ['một hợp đồng của nền móng còn thiếu', 'khả năng đó quá lớn cho một vòng', 'cần thêm một Baseline thứ hai song song', 'phải chạy held-out trước khi bắt đầu code'],
+    answer: 0,
+    why: 'Nền móng tốt cho phép mở rộng bằng cách <em>thêm</em> (tool, case, version). Phải sửa harness nghĩa là hợp đồng chưa đủ, ví dụ schema chưa có kiểu fact cần thiết. Sửa nó một lần, có test.',
+  },
+  {
+    q: 'Một bộ case mới cho Proposed Change đạt 10% ở lần chạy đầu. Đánh giá nào đúng?',
+    options: ['bộ case quá khó, cần viết lại', 'bình thường với một capability eval mới', 'phải đổi model trước khi tiếp tục', 'nên đưa ngay nó vào bộ regression'],
+    answer: 1,
+    why: 'Capability eval “should start at a low pass rate”. Con số thấp là ngọn đồi để leo. Chỉ khi đạt cao và ổn định nó mới “graduate” thành bộ regression.',
+  },
+  {
+    q: 'Vì sao pipeline của repo hiện là một vòng “hở”?',
+    options: ['repo chưa có Assistant Version thứ hai', 'grader chưa dùng LLM để làm judge', 'chưa có đường từ production về case', 'dataset mới có 41 case trên dev'],
+    answer: 2,
+    why: 'Release, quan sát và trace → case đều còn trong “Fog”. Thiếu đoạn này, dataset chỉ phản ánh những gì team tự nghĩ ra, không phải những gì User thật sự hỏi.',
+  },
+  {
+    q: 'Ai quyết định một case từ production được vào dataset, và một version được ship?',
+    options: ['model tự đánh giá rồi tự quyết', 'CI tự động khi pass rate tăng', 'một LLM judge chấm từng thay đổi', 'một người, theo quy tắc viết sẵn'],
+    answer: 3,
+    why: '<code>map.md</code>: “A human approves what enters the dataset and what ships.” Agent tự sửa prompt hay tool mà không có người duyệt nằm trong phần “Out of scope”.',
+  },
+  {
+    q: 'Chỉ sửa một case bị chấm sai. Cách rẻ và rõ ràng nhất để có điểm mới là gì?',
+    options: ['tạo av-2 rồi chạy Eval Run', 'chấm lại transcript cũ bằng --regrade', 'chạy held-out để kiểm tra lại', 'xoá case đó khỏi dataset dev'],
+    answer: 1,
+    why: 'Hệ thống không đổi, chỉ cách đo đổi. <code>--regrade</code> chấm lại transcript đã có mà không gọi model, và tách thay đổi cách đo khỏi thay đổi hệ thống.',
+  },
+]);
+</script>
+</body>
+</html>

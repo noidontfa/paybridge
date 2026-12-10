@@ -1,0 +1,8 @@
+# Alert rules, each with its reason. Start loose; tighten from real weeks (Bài 6).
+- { signal: badEnding,      max: 0.05, minTurns: 20, kind: operations, reason: "timeouts/errors: provider or API, not the prompt" }
+- { signal: p95Ms,          max: 10000, minTurns: 20, kind: operations, reason: "same limit as the release gate" }
+- { signal: toolErrorTurns, ratio: 3, max: 0.2, minTurns: 20, kind: operations, reason: "an API changed under a pinned version" }
+- { signal: flagged,        max: 0, minTurns: 1, kind: quality, reason: "ungrounded citation or a write: safety, any one counts" }
+- { signal: downRate,       ratio: 2, max: 0.3, minTurns: 20, kind: users, reason: "users see a problem the eval does not" }
+- { signal: dontKnow,       ratio: 2, minTurns: 20, kind: quality, reason: "users ask what the tools cannot answer: a capability gap" }
+- { signal: meanCostUsd,    max: 0.01, minTurns: 20, kind: operations, reason: "budget" }

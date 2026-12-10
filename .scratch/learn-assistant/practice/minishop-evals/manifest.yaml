@@ -1,0 +1,5 @@
+dataset: minishop-v2
+fixture: minishop/data.ts@2026-12-10   # bump when data.ts changes: it is a new dataset version
+now: "2026-06-15T03:00:00.000Z"
+timezone: Asia/Ho_Chi_Minh
+split: { method: "fnv1a(salt:root) < 0.6 → dev", salt: v1 }

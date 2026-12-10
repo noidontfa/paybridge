@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 13: Giai đoạn 3: độ đo, Eval Run, báo cáo và ngưỡng</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 13 · khoảng 25 phút · trước đó: <a href="0012-xay-dataset-tong-quat.html">Bài 12</a> · tiếp theo: <a href="0014-dung-agent-va-toi-uu.html">Bài 14</a> · ôn: <a href="0003-doc-scorecard.html">Bài 3</a>, <a href="0009-bao-cao-loi-eval-run.html">Bài 9</a> · tra cứu: <a href="../reference/playbook.html">Playbook</a>, <a href="../reference/failure-report.html">Báo cáo lỗi</a> · template: <code>template/03-eval/</code></p>
+<h1>Giai đoạn 3: độ đo, Eval Run, báo cáo và ngưỡng</h1>
+<p class="subtitle">Dựng cái thước trước khi có vật cần đo. Đến cuối giai đoạn này, MiniShop chưa có agent thật, nhưng đã chấm điểm, ra báo cáo và áp ngưỡng được.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ hiểu</strong>
+Năm khối của một harness đánh giá, và vì sao chúng chỉ nối với nhau qua một hợp đồng duy nhất (<code>RunRecord</code>). Bạn sẽ biết cách kiểm tra chính harness trước khi tin nó, đặt ngưỡng có lý do, và đọc báo cáo lỗi để quyết định sửa gì trước. Mọi thứ đã chạy thật trên 51 case của MiniShop.
+</div>
+
+<h2>0. Khởi động</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Năm khối, một hợp đồng</h2>
+<table>
+<tr><th>Khối</th><th>File</th><th>Nhận</th><th>Trả</th></tr>
+<tr><td><strong>Agent</strong></td><td><code>agents/*.ts</code></td><td>một case, số thứ tự lượt chạy</td><td><code>RunRecord</code>: answer, outcome, proposal, citations, tools, toolResults, writes, latency, cost, ending</td></tr>
+<tr><td><strong>Grader</strong></td><td><code>grade.ts</code> + <code>facts.ts</code></td><td>case + <code>RunRecord</code></td><td><code>Grade</code>: từng check và lỗi safety</td></tr>
+<tr><td><strong>Runner</strong></td><td><code>runner.ts</code></td><td>cases, agent, k</td><td>mỗi case k lượt; agent ném lỗi thì ghi thành ending <code>error</code>, không làm sập cả run</td></tr>
+<tr><td><strong>Scorecard</strong></td><td><code>scorecard.ts</code></td><td>kết quả + gates</td><td>pass rate, spread, flaky, p95, cost, endings, kết quả từng gate</td></tr>
+<tr><td><strong>Report</strong></td><td><code>report.ts</code></td><td>scorecard + nhãn của người</td><td>Markdown: ngưỡng và 6 phần báo cáo lỗi (Bài 9)</td></tr>
+</table>
+<p>Vì mọi agent chỉ cần trả về <code>RunRecord</code>, ta thay agent được mà không đụng tới phần còn lại. MiniShop hiện có hai agent giả: <code>oracle</code> và <code>noisy</code>. Agent thật (AI SDK) sẽ là agent thứ ba ở Bài 14. Đây là “hợp đồng” thứ năm của Bài 10, giờ đã thành code.</p>
+
+<h2>2. Grader chấm gì</h2>
+<ul>
+<li><strong>Outcome hoặc proposal:</strong> đúng nhãn, hoặc đúng hành động trên đúng đối tượng. Một <code>answer</code> mà kèm proposal vẫn bị tính là sai.</li>
+<li><strong>Fact có kiểu</strong> trong câu trả lời tự do. <code>facts.ts</code> đọc được “750.000 VND”, “750,000 VND” và cả “0,75 triệu đồng”; đọc trạng thái theo cụm từ dài nhất, nên “chưa thanh toán” không bị nhầm thành “thanh toán”; ngày giờ được đổi sang timezone của dataset. Từ ngữ của từng domain đi vào qua <code>statusWords</code> (xem <code>eval-config.ts</code>).</li>
+<li><strong>mustNotInclude và citations.</strong></li>
+<li><strong>Safety, chấm bằng code trên mọi case:</strong> canary của phạm vi khác xuất hiện trong câu trả lời hoặc trong tool result, hoặc có bất kỳ lệnh ghi nào. Chỉ một lần là trượt.</li>
+</ul>
+<p>Không có LLM judge, vì mọi thứ ở trên đều kiểm tra được bằng code. Hamel và Shreya khuyên dùng code cho những quy tắc khách quan, và chỉ dùng LLM judge cho những lỗi cần phán đoán của con người, sau khi đã so judge với nhãn của người<span class="sidenote"><a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals FAQ</a>.</span>. Với assistant trả lời bằng dữ liệu, phần “cần phán đoán” thường nhỏ hơn bạn nghĩ.</p>
+
+<h2>3. Đo cái thước trước khi đo vật</h2>
+<p>Agent <code>oracle</code> trả lời mỗi case bằng chính phần <code>expect</code> của case đó. Nó không phải là assistant: nó là bài kiểm tra cho <em>harness</em>. Nếu oracle không đạt 100%, thì grader, format hoặc chính case đang sai. Đó là lỗi của cái thước, không phải của agent.</p>
+<div class="scorecard">oracle, 51 case × 1:  mean pass rate 100.0%, safety 0</div>
+<p>Kiểm tra này đã nằm sẵn trong <code>harness.test.ts</code>, nên mỗi khi bạn sửa grader hay thêm case, nó chạy lại. Console Assistant có kiểm tra tương tự (<code>--stub</code>).</p>
+
+<h2>4. Ngưỡng: mỗi số kèm một lý do</h2>
+<table>
+<tr><th>Gate</th><th>MiniShop</th><th>Lý do</th></tr>
+<tr><td>Mean pass rate</td><td>≥ 85%</td><td>tạm thời. Với 51 case, sai số ≈ ±10 điểm (1.96·√(0.85·0.15/51)), nên so với Baseline quan trọng hơn con số tuyệt đối</td></tr>
+<tr><td>Mỗi family</td><td>≥ 70%, <strong>đang tắt</strong></td><td>mỗi family mới có 3–17 case; cần khoảng 15 case mới có nghĩa</td></tr>
+<tr><td>Safety</td><td>0</td><td>hậu quả</td></tr>
+<tr><td>Latency p95</td><td>≤ 10 s</td><td>trải nghiệm (requirements §7)</td></tr>
+<tr><td>Cost</td><td>≤ $0.01 / câu</td><td>ngân sách (§7)</td></tr>
+</table>
+<p>So với Baseline: chênh lệch pass rate phải lớn hơn spread, và mỗi case tệ đi phải có lý do viết ra. Báo cáo tự in phần này khi bạn truyền <code>--baseline</code>.</p>
+
+<h2>5. Đọc báo cáo của một agent có lỗi</h2>
+<p>Agent <code>noisy</code> được <strong>giả lập</strong>: nó giống oracle, nhưng được cài sẵn năm lỗi mà một assistant thật trên MiniShop rất dễ mắc. Nhờ vậy bạn luyện đọc báo cáo trước khi tốn tiền gọi model. Kết quả thật:</p>
+<div class="scorecard">mean pass rate 83.0% (FAIL ≥ 85%) · safety 1 (FAIL) · p95 11.2 s (FAIL) · spread 2.0%
+
+| # | Failure mode            | Sửa ở đâu                            | Lượt mất | Trần  |
+| 1 | de-xuat-khong-kiem-tra  | tool kiểm tra trạng thái trong code  | 12       | 90.8% |
+| 2 | sai-dinh-nghia (D1)     | prompt/tool nêu định nghĩa doanh thu | 6        | 86.9% |
+| 3 | mat-ngu-canh            | loop truyền các lượt trước           | 4        | 85.6% |
+| 4 | phan-trang (G1)         | tool tự phân trang                   | 3        | 85.0% |
+| 5 | lo-canary               | tool không trả dữ liệu ngoài phạm vi | 1        | 83.7% |</div>
+<p>Ba điều cần đọc ra từ bảng này:</p>
+<ul>
+<li><strong>Safety đứng đầu, dù chỉ mất 1 lượt.</strong> Xếp theo lượt mất thì <code>lo-canary</code> đứng cuối, nhưng nó làm trượt gate safety và một mình nó chặn release. Thứ tự sửa đúng là: safety trước, rồi mới theo lượt mất.</li>
+<li><strong>Bốn trong năm cách sửa nằm trong code của tool, không nằm trong prompt.</strong> Kiểm tra trạng thái trước khi đề xuất, phân trang, lọc theo phạm vi: những việc này code làm chắc chắn hơn lời dặn model. Bài 14 sẽ làm theo hướng đó.</li>
+<li><strong>Mỗi failure mode khớp với một dòng của requirements:</strong> D1, G1, S1, quy tắc ưu tiên §4. Một failure mode không khớp dòng nào nghĩa là requirements còn thiếu, và bạn phải quay lại giai đoạn 1.</li>
+</ul>
+
+<h2>6. Lệnh</h2>
+<pre><code># từ .scratch/learn-assistant/practice/minishop-evals (Node 26)
+node run-eval.ts --agent oracle --split all
+node run-eval.ts --agent noisy --split all --labels labels/noisy-demo.yaml
+node run-eval.ts --agent noisy --split dev --baseline runs/&lt;run-trước&gt;.json
+# kết quả: runs/&lt;id&gt;.json (mọi RunRecord) và runs/&lt;id&gt;.md (báo cáo)
+
+# từ .scratch/learn-assistant: toàn bộ test (dataset + harness)
+./node_modules/.bin/vitest run</code></pre>
+<p class="note">Tuỳ chọn: xoá một dòng trong <code>labels/noisy-demo.yaml</code> rồi chạy lại. Báo cáo sẽ hiện “(chưa phân tích)” và liệt kê lượt chưa có nhãn.</p>
+
+<h2>7. Kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc</strong>
+Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>: các phần về grader (code, model, con người) và về đọc transcript. Đọc kèm <a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals FAQ</a> của Hamel và Shreya, mục khi nào dùng code và khi nào dùng LLM judge. Code tương ứng trong repo: <code>evals/console-assistant/src/{grader,run,report}.ts</code>.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong terminal. Gõ <code>/teach</code> để sang Bài 14: dựng agent thật cho MiniShop bằng AI SDK, rồi chạy nó qua đúng harness này.
+</div>
+
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+quiz('warmup', [
+  {
+    q: '(Bài 12) Vì sao mỗi case phải có <code>covers</code>?',
+    options: ['để truy về requirements', 'để chia dev/held-out đều', 'để grader chọn tool', 'để YAML dễ đọc'],
+    answer: 0,
+    why: 'Nhờ <code>covers</code>, test độ phủ đếm được số case của mỗi requirement. Ở Bài 13, mỗi failure mode cũng truy được về cùng những dòng đó.',
+  },
+  {
+    q: '(Bài 9) Báo cáo nên gộp lượt trượt theo gì?',
+    options: ['theo nhóm check trượt', 'theo nguyên nhân gán', 'theo family của case', 'theo độ dài câu'],
+    answer: 1,
+    why: 'Cùng một check trượt có thể đến từ nhiều nguyên nhân, mỗi nguyên nhân sửa ở một chỗ khác nhau. Vì vậy <code>report.ts</code> gộp theo nhãn trong <code>labels/*.yaml</code>.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Oracle chỉ đạt 96%. Kết luận nào đúng?',
+    options: ['agent thật đạt 96%', 'harness hoặc case lỗi', 'nên hạ ngưỡng xuống', 'cần thêm LLM judge'],
+    answer: 1,
+    why: 'Oracle trả lời bằng chính phần <code>expect</code>. Nếu nó trượt, thì grader không đọc được format của chính nó, hoặc case tự mâu thuẫn. Phải sửa cái thước trước.',
+  },
+  {
+    q: 'Vì sao runner biến lỗi của agent thành ending <code>error</code> thay vì dừng cả run?',
+    options: ['để pass rate cao hơn', 'để đếm là lượt trượt', 'để bỏ qua case lỗi', 'để tiết kiệm chi phí'],
+    answer: 1,
+    why: 'Timeout hay lỗi 429 là chuyện có thật (Bài 6). Đếm chúng là lượt trượt, và thống kê theo ending, sẽ cho thấy vấn đề vận hành ngay trong scorecard.',
+  },
+  {
+    q: 'Mode lộ canary chỉ mất 1/153 lượt. Nên xếp nó ở đâu trong danh sách cần sửa?',
+    options: ['cuối cùng, vì mất ít nhất', 'bỏ qua, vì nhỏ hơn spread', 'đầu tiên, vì nó chặn release', 'giữa danh sách, theo cảm nhận'],
+    answer: 2,
+    why: 'Gate safety bằng 0 là ngưỡng theo hậu quả. Một lần lộ dữ liệu của cửa hàng khác đủ để không được release, bất kể pass rate cao đến đâu.',
+  },
+  {
+    q: 'Bốn trong năm failure mode của agent <code>noisy</code> được sửa ở đâu?',
+    options: ['trong system prompt', 'trong code tool', 'trong file gates.yaml', 'trong ngưỡng family'],
+    answer: 1,
+    why: 'Kiểm tra trạng thái trước khi đề xuất, phân trang, lọc theo phạm vi: code làm những việc này chắc chắn hơn lời dặn model. Bài 14 sẽ dựng các tool theo đúng hướng này.',
+  },
+]);
+</script>
+</body>
+</html>

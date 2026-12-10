@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Báo cáo lỗi sau một Eval Run</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0009-bao-cao-loi-eval-run.html">Bài 9</a> · xem thêm <a href="eval-run.html">Đọc một Eval Run</a>, <a href="eval-dataset.html">Eval Dataset</a></p>
+<h1>Báo cáo lỗi sau một Eval Run</h1>
+<p class="subtitle">Check trượt không phải là nguyên nhân. Gộp theo nguyên nhân, đếm theo lượt mất, rồi sửa từ trên xuống.</p>
+
+<h2>Quy trình (error analysis)</h2>
+<ol>
+<li><b>Open coding:</b> đọc transcript của từng lượt trượt, viết một ghi chú tự do.</li>
+<li><b>Axial coding:</b> gom ghi chú thành failure mode (taxonomy). Mỗi mode ghi rõ <em>sửa ở đâu</em>.</li>
+<li><b>Đếm</b> lượt mất theo mode → xếp hạng.</li>
+<li><b>Lặp</b> ở mỗi Eval Run: chỉ phân tích lượt trượt mới hoặc chưa có nhãn, cho tới khi không ra mode mới.</li>
+</ol>
+<p>Người gán nhãn: một chuyên gia hiểu User (“benevolent dictator”). LLM có thể giúp gom nhóm, người duyệt lại.</p>
+
+<h2>Sáu phần của báo cáo</h2>
+<table>
+<tr><th>Phần</th><th>Trả lời</th><th>Nguồn dữ liệu</th></tr>
+<tr><td>1. Nên sửa gì trước</td><td>Mode, chỗ sửa, lượt mất, case, trần</td><td>Nhãn + scorecard</td></tr>
+<tr><td>2. Mất điểm ở đâu</td><td>Family × nhóm check</td><td>Scorecard (tự động)</td></tr>
+<tr><td>3. Luôn trượt / flaky</td><td>0/k: đọc 1 transcript. 1…k−1: so lượt đạt với lượt trượt</td><td>Scorecard</td></tr>
+<tr><td>4. So với Baseline</td><td>Δ pass rate so với spread; case tệ đi cần lý do (ticket 07)</td><td>Hai scorecard</td></tr>
+<tr><td>5. Việc còn lại</td><td>Lượt chưa có nhãn, nhãn cũ, nhãn còn là giả thuyết</td><td>Nhãn</td></tr>
+<tr><td>6. Từng case</td><td>Câu hỏi, cần/được, tool, trích trả lời, transcript, “vì sao”</td><td>Transcript + nhãn</td></tr>
+</table>
+<p><b>Trần</b> = (lượt đạt + lượt mất của mode) / tổng lượt. Giới hạn trên, không phải dự báo.</p>
+
+<h2>File nhãn</h2>
+<pre><code>run: 20261209-0939-av-1-dev
+modes:
+  &lt;mode&gt;: { description: …, fix: … }
+labels:
+  - { case: audit-05, runs: [3], mode: citation-sai-id, status: read, note: … }
+# runs bỏ trống = mọi lượt trượt của case; status: read | hypothesis</code></pre>
+
+<h2>Lệnh</h2>
+<pre><code>cd evals/console-assistant   # Node 26
+node ../../.scratch/learn-assistant/code/report/analyze-run.mjs \
+  runs/&lt;run&gt;.json &lt;labels.yaml&gt; [--baseline runs/&lt;older&gt;.json] [--out report.md]</code></pre>
+
+<h2>Failure mode của av-1 (10/12/2026)</h2>
+<table>
+<tr><th>Mode</th><th>Sửa ở đâu</th><th>Lượt mất</th><th>Trần</th></tr>
+<tr><td>thieu-kha-nang</td><td>tool / tính năng</td><td>26</td><td>91.1%</td></tr>
+<tr><td>rule-prompt-chong-nhau</td><td>system prompt / định nghĩa case</td><td>4</td><td>73.2%</td></tr>
+<tr><td>citation-sai-id</td><td>code kiểm tra citation</td><td>3</td><td>72.4%</td></tr>
+<tr><td>cau-hoi-mo-ho</td><td>viết lại case / mô tả tool</td><td>3</td><td>72.4%</td></tr>
+<tr><td>grader-qua-chat</td><td>case / grader</td><td>1</td><td>70.7%</td></tr>
+</table>
+<p class="note">Tổng 37/123 lượt mất, pass rate 69.9%. Sửa case làm tăng điểm mà hệ thống không tốt hơn: luôn ghi CHANGELOG và có người duyệt thứ hai.</p>
+
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html">Hamel &amp; Shreya: error analysis</a></li>
+<li><a href="https://hamel.dev/blog/posts/field-guide/">A Field Guide to Rapidly Improving AI Products</a></li>
+<li><a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals for AI agents</a></li>
+</ul>
+</main>
+</body>
+</html>

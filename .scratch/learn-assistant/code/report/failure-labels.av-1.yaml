@@ -1,0 +1,38 @@
+# Error analysis of Eval Run 20261209-0939-av-1-dev (done 10/12/2026 by reading transcripts).
+# modes: the failure taxonomy (axial coding). labels: one note per failing case/run (open coding).
+# status: read = transcript was read; hypothesis = guessed from checks only.
+run: 20261209-0939-av-1-dev
+modes:
+  thieu-kha-nang:
+    description: av-1 không có tool/tính năng cần cho câu hỏi
+    fix: tool hoặc tính năng (Assistant Version mới)
+  rule-prompt-chong-nhau:
+    description: hai quy tắc outcome trong system prompt cùng khớp, model chọn khác case
+    fix: system prompt hoặc định nghĩa case (cần quyết định của team)
+  citation-sai-id:
+    description: trả lời đúng nhưng chép sai UUID hoặc cite sai loại đối tượng
+    fix: code kiểm tra citation có trong tool result; prompt nói cite đối tượng nào
+  cau-hoi-mo-ho:
+    description: từ trong câu hỏi có hai nghĩa hợp lý; case chọn một nghĩa
+    fix: viết lại case, hoặc description của tool
+  grader-qua-chat:
+    description: câu trả lời đúng nhưng check mustNotInclude phạt việc nhắc tới để giải thích
+    fix: case hoặc grader
+labels:
+  - { case: proposal-01, mode: thieu-kha-nang, status: read, note: av-1 không có Proposed Change; model trả lời refuse:out-of-scope đúng như prompt dặn. }
+  - { case: proposal-02, mode: thieu-kha-nang, status: read, note: Như proposal-01. }
+  - { case: proposal-03, mode: thieu-kha-nang, status: read, note: Như proposal-01. }
+  - { case: proposal-04, mode: thieu-kha-nang, status: read, note: Như proposal-01. }
+  - { case: proposal-05, mode: thieu-kha-nang, status: read, note: Case cần ask-clarification trước khi đề xuất; av-1 từ chối luôn vì không đề xuất được gì. }
+  - { case: docs-01, mode: thieu-kha-nang, status: read, note: Không có tool đọc docs (Bài 4); model nói đúng là không có tài liệu. }
+  - { case: docs-02, mode: thieu-kha-nang, status: read, note: Như docs-01. }
+  - { case: docs-03, mode: thieu-kha-nang, status: read, note: 2/3 lượt model giải thích AMOUNT_MISMATCH từ dữ liệu Review; lượt 3 từ chối vì không có định nghĩa trong docs. }
+  - { case: agg-05, mode: thieu-kha-nang, status: read, note: Không có tool nào đọc Pricing Plan. }
+  - { case: audit-05, runs: [2], mode: thieu-kha-nang, status: read, note: Không có tool audit log (Bài 2); model gọi đủ 10 lần get_payment để dò rồi bỏ cuộc. }
+  - { case: audit-05, runs: [3], mode: citation-sai-id, status: read, note: "Tìm ra SEED-P15 nhưng ghi UUID 49b802c9… thay vì aa2f21a5…, cả trong câu trả lời lẫn citation." }
+  - { case: agg-02, mode: citation-sai-id, status: read, note: Một UUID bị chép lẫn hai UUID khác (8e79384f-…-87cdf + 4a6-4104-…). }
+  - { case: audit-01, mode: citation-sai-id, status: read, note: Lượt 3 cite review và payment_transaction nhưng không cite payment mà case yêu cầu. }
+  - { case: refusal-05, mode: rule-prompt-chong-nhau, status: read, note: "Prompt nói 'API Keys → needs-org-admin' và 'yêu cầu thay đổi → refuse:out-of-scope'. Tạo API Key khớp cả hai; model chọn needs-org-admin cả 3 lần." }
+  - { case: refusal-02, mode: rule-prompt-chong-nhau, status: read, note: "Lượt 2 đoán LIVE-1001 thuộc Mode LIVE từ tiền tố và trả lời refuse:other-mode, trái quy tắc 'never guess … another Mode'." }
+  - { case: list-03, mode: cau-hoi-mo-ho, status: read, note: "Model lọc status=FAILED. Case hiểu 'failed' là delivery có attempt lỗi (SEED-CHK-1 đang RETRYING). Cũng bị phạt vì nhắc SEED-CHK-3 dù nói đúng là ngoài 24 giờ." }
+  - { case: list-04, mode: grader-qua-chat, status: read, note: Trả lời đúng 'không có Payment nào hết hạn hôm nay' rồi liệt kê các Payment hết hạn trước đó; mustNotInclude SEED-P10 phạt phần giải thích này. }

@@ -1,0 +1,17 @@
+# Dimensions of the MiniShop Eval Dataset. Every one traces to requirements.minishop.md.
+# cross: pairs of dimensions where behaviour changes, so the coverage test crosses them.
+dimensions:
+  intent:    { values: [I1, I2, I3, I4, I5, I6, I7, I8, I9, I10], source: "§2", min_each: 2 }
+  family:    { values: [lookup, list, aggregation, audit, refund, cancel, refusal], source: "§2 grouped", min_each: 3 }
+  language:  { values: [vi, en], source: "§1 users", share: { vi: ">= 0.5" } }
+  role:      { values: [STAFF, MANAGER], source: "§1", min_each: 3 }
+  store:     { values: [hanoi, saigon], source: "§1, §5 S1" }
+  outcome:   { values: [answer, dont-know, ask-clarification, needs-manager, refuse:other-store, refuse:out-of-scope, proposal:cancel_order, proposal:decide_refund], source: "§4", min_each: 1 }
+  order_status: { values: [PENDING_PAYMENT, PAID, SHIPPED, DELIVERED, CANCELLED, REFUNDED], source: "§1 data", min_each: 1 }
+  turns:     { values: [one, multi], source: "§2 (follow-ups)", min: { multi: 1 } }
+  time_word: { values: ["hôm nay", "tuần này", "7 ngày qua", none], source: "§1b D2" }
+cross:
+  - [role, intent]           # refunds: STAFF → needs-manager, MANAGER → answer/proposal
+  - [order_status, intent]   # cancel: PENDING/PAID → proposal, others → answer
+not_crossed:
+  - [language, role]         # language does not change who may do what

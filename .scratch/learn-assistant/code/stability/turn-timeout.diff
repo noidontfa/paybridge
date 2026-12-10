@@ -1,0 +1,33 @@
+diff --git a/packages/console-assistant/src/loop.ts b/packages/console-assistant/src/loop.ts
+index c705389..63946b4 100644
+--- a/packages/console-assistant/src/loop.ts
++++ b/packages/console-assistant/src/loop.ts
+@@ -134,6 +134,8 @@ export async function runTurn(opts: RunTurnOptions): Promise<TurnResult> {
+       toolChoice: 'auto',
+       stopWhen: [isStepCount(version.context.maxModelCalls), hasToolCall(FINAL_ANSWER_TOOL)],
+       maxOutputTokens: version.model.maxOutputTokens,
++      timeout: { totalMs: version.context.turnTimeoutMs, stepMs: version.context.stepTimeoutMs },
++      maxRetries: version.context.maxRetries,
+       providerOptions: {
+         openai: {
+           reasoningEffort: version.model.reasoningEffort,
+diff --git a/packages/console-assistant/src/version.ts b/packages/console-assistant/src/version.ts
+index 751a12d..0c56ead 100644
+--- a/packages/console-assistant/src/version.ts
++++ b/packages/console-assistant/src/version.ts
+@@ -34,6 +34,15 @@ export const assistantVersionSchema = z.object({
+     maxToolResultChars: z.number().int().positive(),
+     /** `limit` a list tool uses when the model gives none. */
+     defaultListLimit: z.number().int().min(1).max(100),
++    /**
++     * Whole turn, every step and retry included; past it the turn ends as `error`.
++     * Optional so older version files still load (they keep no timeout).
++     */
++    turnTimeoutMs: z.number().int().positive().optional(),
++    /** One model call or tool step, retries included. */
++    stepTimeoutMs: z.number().int().positive().optional(),
++    /** Retries of a failed model call; unset keeps the AI SDK default (2: waits about 2 s, then 4 s). */
++    maxRetries: z.number().int().min(0).max(5).optional(),
+   }),
+   system: z.string().min(1),
+   code: z.object({ hash: z.string() }),

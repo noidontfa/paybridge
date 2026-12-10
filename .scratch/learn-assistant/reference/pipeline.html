@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Bản đồ pipeline của Console Assistant</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · từ <a href="../lessons/0010-pipeline-mo-rong-lien-tuc.html">Bài 10</a> · trang tổng hợp cả khoá · bản tổng quát: <a href="playbook.html">Playbook</a></p>
+<h1>Bản đồ pipeline</h1>
+<p class="subtitle">Nền móng xây một lần. Vòng lặp chạy cho mỗi thay đổi. Người duyệt cái gì vào dataset và cái gì được ship.</p>
+
+<h2>Nền móng: sáu hợp đồng</h2>
+<table>
+<tr><th>Hợp đồng</th><th>File</th><th>Bài</th><th>Tra cứu</th></tr>
+<tr><td>Phạm vi và quyền (session của User)</td><td>ticket 01, ADR 0019</td><td><a href="../lessons/0001-mot-turn-cua-console-assistant.html">1</a></td><td><a href="component-map.html">Thành phần</a></td></tr>
+<tr><td>Giao diện tool</td><td><code>packages/console-assistant/src/tools.ts</code></td><td><a href="../lessons/0002-them-mot-tool.html">2</a>, <a href="../lessons/0004-rag-la-mot-tool.html">4</a>, <a href="../lessons/0007-image-generation.html">7</a></td><td><a href="add-a-tool.html">Thêm tool</a>, <a href="rag.html">RAG</a>, <a href="image-generation.html">Ảnh</a></td></tr>
+<tr><td>Assistant Version</td><td><code>assistant-versions/av-N.yaml</code></td><td><a href="../lessons/0002-them-mot-tool.html">2</a></td><td><a href="add-a-tool.html">Thêm tool</a></td></tr>
+<tr><td>Eval Case + fixture</td><td><code>evals/console-assistant/src/schema.ts</code>, <code>fixture/</code></td><td><a href="../lessons/0008-xay-eval-dataset.html">8</a></td><td><a href="eval-dataset.html">Eval Dataset</a></td></tr>
+<tr><td>Kết quả Eval Run</td><td><code>runs/&lt;id&gt;.json</code>, <code>runs/transcripts/</code></td><td><a href="../lessons/0003-doc-scorecard.html">3</a>, <a href="../lessons/0009-bao-cao-loi-eval-run.html">9</a></td><td><a href="eval-run.html">Eval Run</a>, <a href="failure-report.html">Báo cáo lỗi</a></td></tr>
+<tr><td>Gate + Baseline</td><td><code>V1_GATES</code>, <code>baseline.yaml</code>, ticket 07</td><td><a href="../lessons/0003-doc-scorecard.html">3</a>, <a href="../lessons/0006-do-on-dinh.html">6</a></td><td><a href="stability.html">Độ ổn định</a></td></tr>
+</table>
+<p class="note">Phép thử: thêm một khả năng chỉ cần <em>thêm</em> tool, case và version. Nếu phải sửa harness, một hợp đồng còn thiếu.</p>
+
+<h2>Vòng lặp: mười bước</h2>
+<table>
+<tr><th>#</th><th>Bước</th><th>Lệnh hoặc file</th><th>Ai</th><th>Repo</th></tr>
+<tr><td>1</td><td>Chọn việc</td><td>báo cáo lỗi, <code>map.md</code></td><td>người</td><td>có</td></tr>
+<tr><td>2</td><td>Viết case trước</td><td><code>&lt;family&gt;.yaml</code>, CHANGELOG, <code>test</code>, <code>check</code></td><td>người + người duyệt</td><td>có</td></tr>
+<tr><td>3</td><td>Thay đổi + test không gọi model</td><td><code>src/*.ts</code></td><td>kỹ sư</td><td>có</td></tr>
+<tr><td>4</td><td>Assistant Version mới</td><td><code>av-N.yaml</code> (code.hash)</td><td>kỹ sư</td><td>có</td></tr>
+<tr><td>5</td><td>Eval Run dev</td><td><code>eval -- --version av-N [--only …]</code></td><td>máy</td><td>có</td></tr>
+<tr><td>6</td><td>Báo cáo lỗi → quay lại 3</td><td><code>analyze-run.mjs</code> + nhãn</td><td>người gán nhãn</td><td>trong workspace học</td></tr>
+<tr><td>7</td><td>Gate: ngưỡng, Baseline, held-out</td><td><code>--split heldout</code></td><td>quy tắc + người</td><td>chưa có held-out (ticket 10)</td></tr>
+<tr><td>8</td><td>Release, chuyển Baseline</td><td><code>baseline.yaml</code></td><td>người</td><td>chưa (Fog)</td></tr>
+<tr><td>9</td><td>Quan sát production</td><td>log JSON mỗi turn → trace</td><td>máy</td><td>chưa (Fog)</td></tr>
+<tr><td>10</td><td>Trace → case (gỡ PII, duyệt)</td><td>Eval Case mới</td><td>người</td><td>chưa (Fog)</td></tr>
+</table>
+
+<h2>Quy tắc của vòng lặp</h2>
+<ul>
+<li><b>Case trước code</b> (eval-driven development). Capability eval bắt đầu thấp.</li>
+<li><b>Đạt cao và ổn định → “graduate”</b> thành bộ regression (gần 100%). Dataset chỉ lớn lên.</li>
+<li><b>Chỉ đổi cách đo</b> (case, grader): <code>--regrade &lt;run-id&gt;</code>, ghi CHANGELOG, người duyệt thứ hai, ghi rõ trong báo cáo.</li>
+<li><b>So version:</b> Δ pass rate phải lớn hơn spread. Case tệ đi phải có lý do viết ra.</li>
+<li><b>Held-out:</b> chỉ cho release candidate, chỉ đọc số tổng hợp.</li>
+<li><b>Swiss cheese:</b> eval offline, giám sát production, feedback, đọc transcript. Không lớp nào đủ một mình.</li>
+</ul>
+
+<h2>Lệnh</h2>
+<pre><code>pnpm --filter @paybridge/console-assistant-evals test      # schema + grader
+pnpm --filter @paybridge/console-assistant-evals check     # id trong case có trong fixture
+pnpm --filter @paybridge/console-assistant test            # tool, loop (không gọi model)
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-N [--only id,id] [--runs 3]
+pnpm --filter @paybridge/console-assistant-evals eval -- --regrade &lt;run-id&gt;
+pnpm --filter @paybridge/console-assistant-evals eval -- --version av-N --split heldout</code></pre>
+
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals for AI agents</a> (“Going from zero to one”, “Capability vs. regression evals”)</li>
+<li><a href="https://hamel.dev/blog/posts/evals-faq/">Hamel &amp; Shreya: AI Evals FAQ</a></li>
+<li><code>.scratch/console-agent/map.md</code> (Destination, Notes, Fog, Out of scope)</li>
+</ul>
+</main>
+</body>
+</html>

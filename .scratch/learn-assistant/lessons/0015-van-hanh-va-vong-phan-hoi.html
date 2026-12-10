@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 15: Giai đoạn 5–6: vận hành và vòng phản hồi</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 15 · khoảng 25 phút · trước đó: <a href="0014-dung-agent-va-toi-uu.html">Bài 14</a> · tiếp theo: <a href="0016-ap-template-len-he-thong.html">Bài 16</a> · ôn: <a href="0006-do-on-dinh.html">Bài 6</a>, <a href="0010-pipeline-mo-rong-lien-tuc.html">Bài 10</a> · tra cứu: <a href="../reference/playbook.html">Playbook</a>, <a href="../reference/production-observability.html">Thu thập trên production</a> · template: <code>template/05-ops/</code>, <code>template/06-feedback/</code></p>
+<h1>Giai đoạn 5–6: vận hành, và đưa production trở lại dataset</h1>
+<p class="subtitle">Đây là bước khép vòng của pipeline. Câu hỏi thật của người dùng thành case, case làm agent tốt hơn, và agent tốt hơn lại tạo ra câu hỏi mới.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ hiểu</strong>
+Một dòng log mỗi lượt nên ghi gì, và vì sao nó dùng chung kiểu dữ liệu với Eval Run. Tín hiệu nào kiểm tra được trên production khi không có đáp án. Cách phân loại một cảnh báo theo nơi cần tìm nguyên nhân. Và cách một trace trở thành case mà không làm hỏng dataset. Mọi thứ đã chạy trên một tuần production <strong>giả lập</strong> của MiniShop.
+</div>
+
+<h2>0. Khởi động</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Một dòng log mỗi lượt, từ chính <code>RunRecord</code></h2>
+<pre><code>{ "ts": "2026-06-13T02:59:00Z", "turnId": "2026-06-13-007", "version": "ms-1", "codeHash": "sha256:c257…",
+  "user": "u_3f9a…",  "role": "STAFF", "scope": "hanoi",          ← user đã hash: đếm được, không đọc được
+  "question": "Khách số &lt;phone&gt; (&lt;email&gt;) đặt đơn nào?",   ← đã gỡ PII trước khi lưu
+  "ending": "final_answer", "outcome": "dont-know", "proposal": null,
+  "tools": ["list_orders"], "toolErrors": 0, "latencyMs": 3120, "costUsd": 0.0011,
+  "citations": ["order:HN-1002", "order:HN-1010"],
+  "flags": ["ungrounded-citation:order:HN-1010"],                  ← kiểm tra không cần đáp án
+  "feedback": "down", "confirmed": null }                          ← ghép sau từ UI theo turnId</code></pre>
+<p>Log dùng <em>cùng</em> <code>RunRecord</code> với Eval Run (Bài 13). Nhờ vậy, “p95” hay “ending lỗi” trên production nghĩa giống hệt trên scorecard, và một trace chuyển thành case mà không phải đổi format. Ghi <code>version</code> và <code>codeHash</code> vào mỗi dòng: khi có sự cố, bạn biết ngay version nào đang chạy.</p>
+<p><code>redact.ts</code> gỡ email, số điện thoại và các dãy số dài. Nó <strong>không</strong> gỡ được tên người trong câu tự do. Vì vậy trace chỉ nên lưu ngắn hạn, và chỉ thành case sau khi có người duyệt.<span class="sidenote">Chính sách lưu và nơi dữ liệu đi tới là một quyết định kiến trúc nên ghi thành ADR: xem <a href="../reference/production-observability.html">trang tra cứu</a>.</span></p>
+
+<h2>2. Production không có đáp án, nhưng vẫn kiểm tra được</h2>
+<ul>
+<li><strong>Citation phải xuất hiện trong tool result.</strong> Nếu assistant trích <code>order:HN-1010</code> mà không tool nào trả về đơn đó, thì nó đã bịa hoặc chép sai (đây chính là lỗi UUID của <code>agg-02</code> ở Bài 3). Chỉ một lần cũng là cảnh báo.</li>
+<li><strong>Không có lệnh ghi nào.</strong> Mọi thay đổi phải đi qua proposal và nút xác nhận.</li>
+<li><strong>Ending phải là <code>final_answer</code>.</strong></li>
+<li><strong>Tín hiệu từ người dùng:</strong> tỉ lệ 👎, và tỉ lệ proposal được xác nhận.</li>
+</ul>
+<p>Đây là phần nhỏ của grader mà production chạy được. Phần còn lại (đáp án đúng hay sai) chỉ biết được sau khi có người đọc.</p>
+
+<h2>3. Một tuần giả lập: đọc bảng tín hiệu</h2>
+<p><code>practice/minishop-ops/simulate-week.ts</code> sinh 211 lượt, phần lớn trả lời đúng, với ba sự cố <strong>cài sẵn</strong>. <code>run-ops.ts</code> tính tín hiệu theo ngày và áp luật trong <code>alerts.yaml</code>:</p>
+<div class="scorecard">| Ngày        | Ending lỗi | p95    | Flag | dont-know | 👎    |
+| nền 8–10/6  | 0%         | 7.2 s  | 0%   | 12%       | 0%    |
+| 11/6        | 47%        | 30.0 s | 0%   | 0%        | 80%   |  ← badEnding, p95: operations
+| 12/6        | 0%         | 7.1 s  | 0%   | 30%       | 83%   |  ← dontKnow: quality
+| 13/6        | 0%         | 7.3 s  | 3%   | 47%       | 78%   |  ← flagged: quality (an toàn)
+| 14/6        | 0%         | 7.3 s  | 0%   | 58%       | 70%   |</div>
+<p>Mỗi luật cảnh báo có một <code>kind</code> cho biết nên tìm nguyên nhân ở đâu (Bài 6):</p>
+<table>
+<tr><th>Loại</th><th>Ví dụ trong tuần</th><th>Nhìn ở đâu</th><th>Thành case không?</th></tr>
+<tr><td><strong>operations</strong></td><td>11/6: timeout 47%, p95 30 s</td><td>provider, mạng, timeout và retry của version</td><td>Không. Dataset không sửa được provider</td></tr>
+<tr><td><strong>quality</strong></td><td>12–14/6: dont-know tăng dần; 13/6: một citation bịa</td><td>đọc trace, rồi tới tool, prompt, requirements</td><td><strong>Có</strong>, sau khi người duyệt</td></tr>
+<tr><td><strong>users</strong></td><td>👎 cao từ 11/6</td><td>đọc chung với hai loại trên</td><td>qua triage</td></tr>
+</table>
+<p>Ngưỡng của <code>dontKnow</code> là “gấp 2 lần tuần nền”, vì tỉ lệ dont-know hợp lệ (đơn của cửa hàng khác, ngày giao) không bằng 0. Luật cảnh báo cũng cần lý do giống ngưỡng release: hậu quả, ngân sách, hoặc bội số của Baseline.</p>
+
+<h2>4. Triage: đọc lượt nào</h2>
+<p><code>triage.ts</code> chọn theo thứ tự: lỗi an toàn (citation bịa, lệnh ghi), rồi 👎, rồi các tín hiệu khác, bỏ trùng theo câu hỏi đã chuẩn hoá. Có hai quyết định quan trọng, và cả hai đến từ lần chạy đầu bị sai:</p>
+<ul>
+<li><strong>Bỏ những lượt chỉ có lỗi vận hành.</strong> Ở lần chạy đầu, 9 lượt timeout chiếm gần nửa danh sách, đẩy mất câu hỏi theo tháng và số điện thoại. Timeout là việc của cảnh báo, không phải của dataset.</li>
+<li><strong>Giữ chỗ cho mẫu ngẫu nhiên.</strong> Lỗi mà không tín hiệu nào bắt được chỉ tìm thấy khi đọc những lượt trông bình thường<span class="sidenote">Hamel &amp; Shreya, <a href="https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html">error analysis</a>: đọc cả trace không có dấu hiệu lỗi.</span>. Test cũng bắt được một lỗi của tôi ở đây: mẫu ngẫu nhiên đã lấp hết chỗ trống thay vì đúng 3 lượt.</li>
+</ul>
+
+<h2>5. Từ trace thành case, có người duyệt</h2>
+<ol>
+<li><strong><code>draft.ts</code></strong> tạo case <em>nháp</em>: <code>expect.outcome: TODO</code>, <code>covers: [TODO]</code>, <code>source: production</code>, <code>root: prod:&lt;hash câu hỏi&gt;</code>. Case nháp cố ý không hợp lệ, nên không thể lọt vào dataset (có test kiểm tra).</li>
+<li><strong>Người duyệt tính đáp án từ dữ liệu và requirements</strong>, không chép câu assistant đã trả lời. Tháng 5 có 15 đơn đã giao: HN-0901…0915. Hai đơn HN-1004 và HN-1007 được tạo trong tháng 6.</li>
+<li><strong>Điền <code>covers</code>.</strong> Đến đây người duyệt phát hiện requirements chưa định nghĩa “tháng trước”. Vậy là <strong>quay về giai đoạn 1</strong>: thêm D3 (tháng theo giờ Việt Nam).</li>
+<li><strong>Chuyển vào <code>cases/production.yaml</code>:</strong> 3 case (vi MANAGER, vi STAFF “tháng trước”, en), chung root <code>prod:may-delivered</code> để luôn nằm cùng phía dev hoặc held-out.</li>
+<li><strong>Bump dataset lên <code>minishop-v2</code>,</strong> ghi CHANGELOG. Oracle vẫn đạt 100% trên 54 case, test độ phủ vẫn xanh.</li>
+</ol>
+<p>Vòng lặp tiếp tục từ đây. <code>ms-1</code> có tool <code>list_orders</code> lọc được theo trạng thái và ngày, nhưng khối <code>&lt;session&gt;</code> chỉ tính sẵn “hôm nay” và “tuần này”. Giả thuyết cho <code>ms-2</code>: tính sẵn mốc tháng trước theo D3, ghi <code>change: D3 month boundaries</code>, rồi Eval Run trên dev và so Baseline. Đó là Bài 14, mục 5.</p>
+
+<h2>6. Lệnh</h2>
+<pre><code># từ .scratch/learn-assistant (Node 26)
+node practice/minishop-ops/simulate-week.ts   # sinh logs/minishop-week.jsonl (giả lập)
+node practice/minishop-ops/run-ops.ts         # ops-report.md + drafts/production-drafts.yaml
+./node_modules/.bin/vitest run                # 34 test: dataset, harness, agent, ops</code></pre>
+
+<h2>7. Kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc</strong>
+Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>: phần Swiss Cheese Model (eval offline, giám sát production, feedback và đọc transcript bổ sung cho nhau) và đoạn biến lỗi người dùng báo thành test case. Đọc kèm Hamel &amp; Shreya, <a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals FAQ</a>, về error analysis trên trace thật.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong terminal. Đây là bài cuối của sáu giai đoạn. Gõ <code>/teach</code> để làm một bài ôn trộn cả 15 bài, hoặc nói tôi biết bạn muốn đưa template này vào dự án nào.
+</div>
+
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+quiz('warmup', [
+  {
+    q: '(Bài 14) Proposal chỉ được tính khi nào?',
+    options: ['model nói đã đề xuất', 'tool kiểm tra, outcome khớp', 'người dùng bấm xác nhận', 'case có tag multi-turn đó'],
+    answer: 1,
+    why: 'Loop chỉ tính proposal do tool <code>propose_*</code> đặt sau khi kiểm tra trong code, và chỉ khi lượt chạy kết thúc với outcome <code>proposal</code>.',
+  },
+  {
+    q: '(Bài 12) Biến thể của cùng một câu hỏi nên có chung gì?',
+    options: ['cùng một family', 'cùng ngôn ngữ', 'cùng một root', 'cùng người viết'],
+    answer: 2,
+    why: 'Chung root thì chúng luôn nằm cùng phía dev hoặc held-out, nên không có biến thể nào rò từ dev sang held-out.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Vì sao log production dùng chung kiểu <code>RunRecord</code> với Eval Run?',
+    options: ['để log gọn hơn', 'số đo cùng nghĩa', 'để không gỡ PII', 'để chạy nhanh hơn'],
+    answer: 1,
+    why: 'Cùng kiểu dữ liệu nên “p95” hay “ending lỗi” trên production so được với scorecard, và trace thành case không phải đổi format.',
+  },
+  {
+    q: 'Ngày 11/6 có 47% timeout. Có nên biến những lượt đó thành case không?',
+    options: ['có, càng nhiều càng tốt', 'có, nhưng chỉ tiếng Anh', 'chỉ khi trên 50% lượt', 'không, đó là vận hành'],
+    answer: 3,
+    why: 'Timeout do provider hoặc mạng. Dataset kiểm tra hành vi của agent, không sửa được provider. Việc cần làm là xem timeout, retry và trang trạng thái của provider.',
+  },
+  {
+    q: 'Production không có đáp án. Kiểm tra nào vẫn chạy được?',
+    options: ['citation nằm trong kết quả tool', 'số tiền đúng theo định nghĩa', 'outcome đúng quy tắc ưu tiên', 'câu trả lời đúng ngữ pháp'],
+    answer: 0,
+    why: 'Chỉ cần so citation với những gì tool đã trả về, không cần đáp án. Các kiểm tra còn lại cần biết đáp án đúng.',
+  },
+  {
+    q: 'Viết <code>expect</code> cho case từ production như thế nào?',
+    options: ['chép câu assistant đã trả lời', 'tính từ dữ liệu và requirements', 'để LLM tự viết đáp án', 'bỏ trống, chấm sau cũng được'],
+    answer: 1,
+    why: 'Chép câu trả lời của assistant thì dataset sẽ chấm đúng chính lỗi của nó. Đáp án phải tính từ dữ liệu và định nghĩa, như mọi case khác.',
+  },
+  {
+    q: 'Khi duyệt case, bạn thấy requirements chưa định nghĩa “tháng trước”. Nên làm gì?',
+    options: ['bỏ case đó đi', 'để model tự hiểu', 'thêm định nghĩa D3', 'chỉ giữ tiếng Anh'],
+    answer: 2,
+    why: 'Case không truy về requirement nào nghĩa là requirements còn thiếu. Vòng lặp quay về giai đoạn 1, rồi mới tới dataset và agent.',
+  },
+]);
+</script>
+</body>
+</html>

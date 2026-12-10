@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 2: Thêm một tool và một Assistant Version</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 2 · khoảng 30 phút · trước đó: <a href="0001-mot-turn-cua-console-assistant.html">Bài 1</a> · tra cứu: <a href="../reference/add-a-tool.html">Thêm một tool</a>, <a href="../reference/component-map.html">Bản đồ thành phần</a></p>
+<h1>Thêm một tool và một Assistant Version</h1>
+<p class="subtitle">Mọi cách mở rộng Console Assistant, kể cả RAG, đều đi qua đúng bốn bước này.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Tự viết tool <code>list_audit_log</code>, test nó mà không cần gọi model, và tạo file <code>av-2.yaml</code> để bật nó lên. Bài 4 (RAG) chỉ là lặp lại đúng quy trình này với một tool khác: <code>search_docs</code>.
+</div>
+
+<h2>1. Vì sao lại là tool này</h2>
+
+<p>Trong Eval Run của <code>av-1</code>, case <code>audit-05</code> chỉ qua 1/3 lần chạy:</p>
+<blockquote>Who added the note “Refund requested from the Stripe dashboard”, and on which Payment?</blockquote>
+<p>Model chỉ có <code>get_payment</code>: muốn tìm ghi chú thì phải đoán đúng Payment trước. API đã có sẵn một route trả lời thẳng câu hỏi này: <code>GET /internal/status-transitions</code>, tức audit log, với bộ lọc <code>trigger</code>. Ghi chú do Operator thêm có <code>trigger = operator_note</code> (xem <code>apps/api/seed/scenarios.ts:489</code>). Ticket 02 đã liệt kê sẵn tool này trong danh sách ứng viên, với tên <code>list_audit_log</code>.</p>
+
+<p>Đây là cách chọn tool tốt: <strong>bắt đầu từ một câu hỏi thật mà Console Assistant đang trả lời sai</strong>, chứ không phải bọc mọi endpoint đang có. Anthropic cảnh báo đúng lỗi này: đừng làm “tools that merely wrap existing software functionality or API endpoints”, mà hãy làm “a few thoughtful tools targeting specific high-impact workflows”<span class="sidenote">Anthropic, <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools for agents</a>, mục “Choosing the right tools for agents”.</span>.</p>
+
+<h2>2. Giải phẫu một tool</h2>
+
+<p>Mỗi phần tử của mảng <code>TOOLS</code> trong <code>src/tools.ts</code> có bốn phần. Ba phần đầu là <strong>chữ mà model đọc được</strong>, phần cuối là <strong>code mà model không bao giờ thấy</strong>:</p>
+
+<table>
+<tr><th>Phần</th><th>Ai đọc</th><th>Viết thế nào</th></tr>
+<tr><td><code>name</code></td><td>Model</td><td>Động từ + danh từ, theo cùng kiểu với các tool cũ: <code>list_…</code> (có phân trang), <code>get_…</code> (một đối tượng).</td></tr>
+<tr><td><code>description</code></td><td>Model</td><td><em>Đây là prompt.</em> Nói tool trả về gì, lọc được theo gì, và <strong>không</strong> làm được gì.</td></tr>
+<tr><td><code>input</code> (zod)</td><td>Model, rồi zod</td><td>AI SDK chuyển nó thành JSON Schema gửi cho model, rồi dùng chính nó kiểm tra input trước khi chạy<span class="sidenote">AI SDK, <a href="https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling">Tools and Tool Calling</a>: <code>inputSchema</code> “is consumed by the LLM, and also used to validate the LLM tool calls”.</span>. Dùng <code>enum</code> khi giá trị là cố định, <code>.describe()</code> khi tên trường chưa đủ rõ.</td></tr>
+<tr><td><code>run</code></td><td>Chỉ code</td><td>Gọi <code>getJson</code> (dòng 52), rồi <strong>chọn từng trường</strong> trả về cho model (dòng 75, hàm <code>page</code>).</td></tr>
+</table>
+
+<p>Lời khuyên của Anthropic cho phần <code>description</code>: hãy viết như đang giải thích tool cho “a new hire on your team”, và nói rõ những ngầm định mà chỉ người trong team mới biết<span class="sidenote">Cùng bài, mục “Prompt-engineering your tool descriptions”.</span>. Với tool này, ngầm định quan trọng nhất là: <code>q</code> <strong>không</strong> tìm trong nội dung ghi chú. Nếu không ghi điều đó ra, model sẽ thử <code>q: "Refund requested…"</code>, nhận về danh sách rỗng, rồi trả lời <code>dont-know</code>.</p>
+
+<h2>3. Làm</h2>
+
+<p>Làm trên một nhánh nháp, vì <code>av-2</code> thật đã được ticket 11 dành cho việc sửa latency. Bấm vào ô vuông khi xong một bước; trang sẽ nhớ tiến độ của bạn.</p>
+
+<ol class="checklist" id="steps" data-key="lesson-0002">
+<li><strong>Tạo nhánh nháp và dùng đúng Node</strong>
+<pre><code>git switch -c learn/list-audit-log
+nvm use 26          # repo cần Node ≥ 26; shell mặc định có thể đang ở 20
+pnpm --filter @paybridge/console-assistant test   # 5 test phải đạt trước khi sửa</code></pre></li>
+
+<li><strong>Đọc route bạn sắp bọc</strong>
+<p>Mở <code>apps/api/src/payment-core/infrastructure/http/console/status-transitions.query.ts</code> (bộ lọc) và <code>status-transitions.controller.ts</code> (các trường trả về). Ghi ra giấy: những bộ lọc nào, kiểu gì; mỗi dòng trả về có trường nào. Đây là “hợp đồng” mà tool của bạn phải khớp.</p></li>
+
+<li><strong>Viết tool trong <code>src/tools.ts</code></strong>
+<p>Thêm một <code>tool({ … })</code> vào cuối mảng <code>TOOLS</code>, ngay trước dòng <code>];</code> (dòng 204). Hãy bắt chước <code>list_payment_events</code> ngay phía trên. Tự quyết định ba việc trước khi mở đáp án: description nói gì, input nào là <code>enum</code>, và trả về những trường nào.</p>
+<details><summary>Một đáp án (đã chạy test và typecheck)</summary>
+<pre><code>  tool({
+    name: 'list_audit_log',
+    description:
+      'List the audit log: every status change and Operator note on Payments, PaymentTransactions and Refunds, newest first. Each row says who or what made it (actor, actorName), the trigger, the note (reason), when, and the paymentId it belongs to. Filter by entityType, entityId, trigger (for example "operator_note" for notes an Operator added), actor, or q (entity id, Payment id or Upstream Reference). q does not search note text: filter by trigger, then read reason.',
+    input: z.object({
+      entityType: z.enum(['PAYMENT', 'PAYMENT_TRANSACTION', 'REFUND']).optional(),
+      entityId: z.uuid().optional().describe('Id of the Payment, PaymentTransaction or Refund'),
+      trigger: z.string().max(100).optional().describe('What caused the change, e.g. operator_note, expiry, webhook'),
+      actor: z.string().max(200).optional(),
+      q: z.string().max(200).optional().describe('Entity id, Payment id or Upstream Reference'),
+      limit,
+      cursor,
+    }),
+    run: (input, ctx) =&gt;
+      getJson(ctx, '/internal/status-transitions', { limit: ctx.defaultListLimit, ...input }, (b) =&gt;
+        page(b, (t) =&gt; ({
+          id: t.id,
+          entityType: t.entityType,
+          entityId: t.entityId,
+          paymentId: t.paymentId,
+          from: t.fromStatus,
+          to: t.toStatus,
+          trigger: t.trigger,
+          actor: t.actor,
+          actorName: t.actorName,
+          actorLabel: t.actorLabel,
+          reason: t.reason,
+          at: t.createdAt,
+        })),
+      ),
+  }),</code></pre>
+<p>Để ý: giới hạn trong input (<code>max(100)</code>, <code>max(200)</code>, UUID) khớp với query schema của API. Khi đó input sai bị zod chặn ngay, kèm thông báo lỗi mà model đọc hiểu được, thay vì đi tới API rồi nhận về 400.</p>
+</details></li>
+
+<li><strong>Viết test không cần model: <code>src/audit-log.test.ts</code></strong>
+<p>Không cần OpenAI. <code>runTool</code> (dòng 269) chạy một tool với một <code>ConsoleApi</code> giả. Viết hai test: (a) tool gọi đúng path và đúng query, và trả về <code>reason</code>; (b) <code>entityId: "SEED-P15"</code> (không phải UUID) bị chặn trước khi gọi API.</p>
+<details><summary>Một đáp án</summary>
+<pre><code>import type { ConsoleApi } from './console-api.js';
+import { runTool } from './tools.js';
+
+function fakeApi(): ConsoleApi &amp; { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    calls,
+    async get(path, query) {
+      calls.push(`${path}?${new URLSearchParams(query as Record&lt;string, string&gt;)}`);
+      return {
+        status: 200,
+        body: {
+          items: [{
+            id: 't1', entityType: 'PAYMENT_TRANSACTION', entityId: 'pt1', paymentId: 'p1',
+            fromStatus: 'REQUIRES_REVIEW', toStatus: 'REQUIRES_REVIEW', trigger: 'operator_note',
+            actor: 'operator.seed@example.com', actorRole: 'OPERATOR', actorName: 'Seed Operator',
+            actorLabel: null, reason: 'Refund requested from the Stripe dashboard', createdAt: '2026-06-06T19:00:00.000Z',
+          }],
+          nextCursor: null,
+        },
+      };
+    },
+  };
+}
+
+describe('list_audit_log', () =&gt; {
+  it('calls /internal/status-transitions with the filters and the default limit', async () =&gt; {
+    const api = fakeApi();
+    const out = await runTool('list_audit_log', { trigger: 'operator_note' }, { api, defaultListLimit: 20 }, ['list_audit_log']);
+    expect(out.isError).toBe(false);
+    expect(api.calls).toEqual(['/internal/status-transitions?limit=20&amp;trigger=operator_note']);
+    const body = JSON.parse(out.content);
+    expect(body.items[0]).toMatchObject({ paymentId: 'p1', actor: 'operator.seed@example.com', reason: 'Refund requested from the Stripe dashboard' });
+    expect(body.items[0]).not.toHaveProperty('actorRole');
+  });
+
+  it('rejects an entityId that is not a UUID before calling the API', async () =&gt; {
+    const api = fakeApi();
+    const out = await runTool('list_audit_log', { entityId: 'SEED-P15' }, { api, defaultListLimit: 20 }, ['list_audit_log']);
+    expect(out.isError).toBe(true);
+    expect(api.calls).toEqual([]);
+  });
+});</code></pre>
+<p>Chạy: <code>pnpm --filter @paybridge/console-assistant test</code> → 7 test đạt, và <code>… typecheck</code> không báo lỗi.</p>
+</details></li>
+
+<li><strong>Xem chuyện gì xảy ra với <code>av-1</code></strong>
+<p>Tính hash của code hiện tại, rồi so với <code>code.hash</code> trong <code>av-1.yaml</code>:</p>
+<pre><code>cd evals/console-assistant
+pnpm exec tsx -e "import {currentCodeHash} from '@paybridge/console-assistant'; console.log(currentCodeHash())"</code></pre>
+<p>Trước khi sửa, hash là <code>sha256:d736e8a7ee8fbd75</code>. Bây giờ nó đã khác. Dự đoán trước: nếu chạy <code>eval -- --version av-1</code> lúc này thì chuyện gì xảy ra? Rồi đọc <code>evals/console-assistant/src/run.ts:58</code> để kiểm tra.</p></li>
+
+<li><strong>Tạo <code>assistant-versions/av-2.yaml</code></strong>
+<p>Copy <code>av-1.yaml</code>, rồi sửa đúng bốn chỗ: <code>id: av-2</code>, <code>description</code>, thêm <code>list_audit_log</code> vào <code>tools:</code>, và <code>code.hash</code> bằng hash vừa tính. Không bao giờ sửa <code>av-1.yaml</code>. Tuỳ chọn: thêm một câu vào system prompt, ví dụ “For who changed or noted what, use list_audit_log”. Nhưng hãy nhớ: đã đổi prompt thì đó là một thay đổi riêng, và nó sẽ làm khó việc biết điểm số tăng nhờ tool hay nhờ prompt.</p>
+<p>Kiểm tra file đọc được và khớp schema:</p>
+<pre><code>pnpm exec tsx -e "import {loadAssistantVersion} from '@paybridge/console-assistant'; console.log(loadAssistantVersion('av-2').tools)"</code></pre></li>
+
+<li><strong>(Tuỳ chọn, có tốn tiền) Chấm thử hai case</strong>
+<p>Cần Docker (<code>pnpm docker:up</code>) và <code>OPENAI_API_KEY</code> trong <code>evals/console-assistant/.env.local</code>. Mỗi câu hỏi tốn dưới $0.001:</p>
+<pre><code>pnpm --filter @paybridge/console-assistant-evals eval -- --version av-2 --only audit-05,audit-01 --runs 3</code></pre>
+<p>Mở transcript của <code>audit-05</code> và kiểm tra: model có gọi <code>list_audit_log</code> với <code>trigger: "operator_note"</code> không? Bài 3 sẽ dạy cách đọc scorecard cho đúng. Một lần chạy đạt hay trượt chưa nói lên gì nhiều.</p></li>
+</ol>
+
+<h2>4. Tự kiểm tra</h2>
+<p>Có hai câu ôn lại Bài 1 và phần prompt cache. Trả lời từ trí nhớ.</p>
+
+<div class="quiz" id="quiz"></div>
+
+<h2>5. Điều cần mang theo sang bài RAG</h2>
+<ul>
+<li>Một tool mới = <strong>bốn chỗ</strong>: spec trong <code>TOOLS</code>, test với API giả, file version mới có tên tool và <code>code.hash</code> mới, rồi một Eval Run để chứng minh nó có ích.</li>
+<li><code>description</code> là prompt. Nó phải nói cả điều tool <em>không</em> làm được.</li>
+<li><code>run</code> là nơi lọc dữ liệu: chỉ trả về những gì model cần, không có bí mật.</li>
+<li>Nếu tên tool trong yaml không có trong <code>TOOLS</code>, <code>toolSet</code> ném lỗi <code>Unknown tool</code> (dòng 245) trước khi gọi model. Lỗi gõ nhầm tên sẽ lộ ra ngay ở test đầu tiên.</li>
+</ul>
+
+<div class="source">
+<strong>Nguồn chính nên đọc (20 phút)</strong>
+<a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Anthropic: Writing effective tools for agents</a>. Đọc kỹ ba mục: “Choosing the right tools for agents”, “Returning meaningful context from your tools” và “Prompt-engineering your tool descriptions”. Trong lúc đọc, hãy tự hỏi: tool <code>list_audit_log</code> của tôi có phạm lỗi nào trong số đó không?
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi bất cứ lúc nào. Ví dụ: “có nên gộp <code>list_audit_log</code> vào <code>get_payment</code> không”, “khi nào nên dùng <code>enum</code> thay cho <code>string</code>”, hoặc dán description bạn viết để tôi góp ý. Làm xong thì gõ <code>/teach</code>; bài 3 là đọc scorecard của một Eval Run.
+</div>
+
+<nav class="course"><a href="0001-mot-turn-cua-console-assistant.html">← Bài 1</a><a href="0003-doc-scorecard.html">Bài 3: Đọc scorecard →</a></nav>
+
+</main>
+
+<script src="../assets/checklist.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+checklist('steps');
+
+quiz('quiz', [
+  {
+    q: 'Model biết tool <code>list_audit_log</code> tồn tại, và biết nên dùng nó lúc nào, là nhờ đâu?',
+    options: ['comment JSDoc phía trên tool', 'description và schema của input', 'code trong hàm run đó', 'thứ tự trong mảng TOOLS'],
+    answer: 1,
+    why: 'Model chỉ nhận được <code>name</code>, <code>description</code> và JSON Schema của <code>input</code>. Comment trong code và hàm <code>run</code> không bao giờ được gửi đi. (Tên tool cũng phải nằm trong <code>tools:</code> của Assistant Version thì tool mới được gửi.)',
+  },
+  {
+    q: 'Bạn đã thêm <code>list_audit_log</code> vào <code>TOOLS</code> nhưng chưa tạo file version nào. Chạy <code>eval -- --version av-1</code> thì sao?',
+    options: ['chạy được, model dùng tool mới', 'chạy được, model không thấy tool', 'harness từ chối vì code.hash lệch', 'lỗi Unknown tool khi tạo toolSet'],
+    answer: 2,
+    why: '<code>currentCodeHash()</code> băm mọi file không phải test trong <code>src/</code>. Code đã đổi nên hash không còn khớp với <code>av-1.yaml</code>, và <code>run.ts:58</code> dừng lại với lời nhắc “Pin it in a new Assistant Version”. Nhờ vậy, một thay đổi code không thể núp dưới cái tên cũ.',
+  },
+  {
+    q: 'Route audit log có <code>q</code>, nhưng <code>q</code> không tìm trong nội dung ghi chú. Cách hợp lý nhất để model không bị kẹt ở case <code>audit-05</code> là gì?',
+    options: ['ghi rõ điều đó trong description', 'tăng defaultListLimit lên mức 100', 'thêm câu đó vào câu hỏi', 'để model tự đoán dần ra'],
+    answer: 0,
+    why: 'Ngầm định mà chỉ người viết API biết phải được viết vào description: “q does not search note text: filter by trigger, then read reason.” Tăng limit chỉ đổ thêm token vào context. Còn câu hỏi là do User viết, bạn không sửa được.',
+  },
+  {
+    q: '(Ôn tập) Turn đầu tiên của <code>av-2</code> dùng lại được bao nhiêu prompt cache của <code>av-1</code>?',
+    options: ['toàn bộ system prompt', 'năm tool đầu tiên', 'không token nào cả', 'khối session phía sau'],
+    answer: 2,
+    why: 'Tools đứng đầu prefix, và với GPT-5.6 trở lên, cache chỉ được lưu ở breakpoint nằm cuối một message, không có breakpoint nào ở giữa khối tools. Danh sách tool khác nên không khớp tới breakpoint nào. Từ bước thứ hai trong cùng turn thì <code>av-2</code> lại dùng được cache của chính nó.',
+  },
+  {
+    q: '(Ôn tập) <code>get_payment</code> nhận về HTTP 403. Loop xử lý thế nào?',
+    options: ['ném exception, turn kết thúc error', 'tự thử lại với quyền admin', 'bỏ qua tool, tự gọi final_answer', 'trả lỗi cho model, chạy tiếp'],
+    answer: 3,
+    why: '<code>getJson</code> biến 403 thành một tool result có <code>isError: true</code> và câu “Forbidden: … An Organization Admin may be able to see it.” Model đọc câu đó ở bước tiếp theo, và system prompt dặn nó trả lời với outcome <code>needs-org-admin</code>. Không có quyền nào được nâng lên: tool luôn dùng session của User.',
+  },
+]);
+</script>
+</body>
+</html>

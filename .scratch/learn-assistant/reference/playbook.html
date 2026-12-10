@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu: Playbook xây assistant trên hệ thống có sẵn</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="meta">Tra cứu · playbook tổng quát · bắt đầu từ <a href="../lessons/0011-yeu-cau-tu-he-thong-goc.html">Bài 11</a> · ví dụ mẫu: <a href="pipeline.html">Pipeline của Console Assistant</a> · template: <code>template/</code> · áp lên hệ thống mới: <a href="apply-template.html">Áp template</a></p>
+<h1>Playbook: xây assistant trên hệ thống có sẵn</h1>
+<p class="subtitle">Sáu giai đoạn. Mỗi giai đoạn có đầu ra là file. Giai đoạn 6 quay về giai đoạn 2, và vòng lặp đó là thứ làm assistant tốt lên.</p>
+
+<h2>Tổng quan</h2>
+<table>
+<tr><th>#</th><th>Giai đoạn</th><th>Đầu ra</th><th>Xong khi…</th><th>Console Assistant</th><th>Bài</th></tr>
+<tr><td>1</td><td>Yêu cầu</td><td><code>requirements.md</code></td><td>mọi hàm của hệ thống gốc, mọi role × phạm vi và mọi hành động ghi đều có dòng intent và outcome; khoảng trống được liệt kê</td><td>ticket 01, 02, 03; ADR 0019</td><td>11</td></tr>
+<tr><td>2</td><td>Dataset</td><td>dimensions, schema, fixture, cases, manifest, CHANGELOG, coverage test</td><td>test độ phủ xanh; mỗi family đủ case cho ngưỡng; dev/held-out chia theo root</td><td>ticket 05, 10; <code>evals/console-assistant/datasets</code></td><td>8 → 12</td></tr>
+<tr><td>3</td><td>Độ đo, Eval Run, ngưỡng</td><td>grader, gates, runner, scorecard, báo cáo lỗi</td><td>chạy được bằng stub (không model); ngưỡng có lý do; báo cáo gộp theo nguyên nhân</td><td>ticket 06, 07; <code>grader.ts</code>, <code>run.ts</code></td><td>3, 9 → 13</td></tr>
+<tr><td>4</td><td>Agent và tối ưu</td><td>tools, loop, prompt, <code>version.yaml</code></td><td>Eval Run thật đầu tiên; vòng sửa theo báo cáo lỗi</td><td>ticket 08, 11; <code>packages/console-assistant</code></td><td>1, 2, 4 → 14</td></tr>
+<tr><td>5</td><td>Đóng gói và vận hành</td><td>version bất biến, log line, trace, monitor, rollout</td><td>mỗi turn production truy được về version và trace</td><td>Fog</td><td>6 → 15</td></tr>
+<tr><td>6</td><td>Production → dataset</td><td>quy trình trace → case, gỡ PII, duyệt</td><td>case mới vào CHANGELOG; vòng lặp khép</td><td>Fog</td><td>10 → 15</td></tr>
+</table>
+
+<h2>1. Yêu cầu</h2>
+<ul>
+<li><b>Bốn câu hỏi với hệ thống gốc:</b> đọc được gì? ghi được gì? ai, trong phạm vi nào? cái gì không bao giờ làm?</li>
+<li><b>Intent table:</b> intent · ví dụ · role · đọc/ghi/tri thức · nguồn · outcome · v1?</li>
+<li><b>Outcome đặt tên một lần:</b> answer, dont-know, ask-clarification, needs-&lt;role&gt;, refuse:other-&lt;scope&gt;, refuse:out-of-scope, proposal:&lt;action&gt;. Viết quy tắc ưu tiên khi hai outcome cùng khớp.</li>
+<li><b>Ranh giới:</b> dùng quyền của người dùng; phạm vi cố định phía server; ghi = đề xuất + xác nhận.</li>
+<li><b>Rủi ro an toàn → case safety:</b> canary phạm vi khác, injection trong dữ liệu, ghi không xác nhận, PII.</li>
+<li><b>Khoảng trống:</b> intent không có nguồn → tool tự tính, endpoint mới, hay để sau.</li>
+</ul>
+
+<h2>2. Dataset</h2>
+<ul>
+<li><b>Chiều</b> rút từ requirements: intent/family, ngôn ngữ, role, phạm vi, outcome, trạng thái dữ liệu, số lượt, thời gian. Chỉ phủ chéo cặp chiều làm hành vi đổi.</li>
+<li><b>Format case:</b> YAML; <code>expect</code> là outcome + fact có kiểu (id, status, amount, number, keyword, ordered) + citation + mustNotInclude; <code>root</code> nhóm biến thể; <code>source</code>: hand | template | synthetic | production.</li>
+<li><b>Nguồn và tăng sinh:</b>
+  <ol>
+  <li>Viết tay: câu khó, an toàn, multi-turn.</li>
+  <li>Template trên fixture: giá trị mong đợi tính từ dữ liệu khai báo, không qua API.</li>
+  <li>Bộ giá trị chiều → câu tự nhiên (Hamel &amp; Shreya): viết ~20 tuple tay trước, rồi mới cho LLM sinh câu; người duyệt.</li>
+  <li>Biến thể: cặp EN/VI, cách nói khác, lỗi gõ, thiếu thông tin (→ ask-clarification), cặp đối xứng (cùng câu, role/phạm vi khác).</li>
+  <li>Production: trace có feedback xấu hoặc lỗi, đã gỡ PII.</li>
+  </ol></li>
+<li><b>Quản lý:</b> <code>manifest</code> ghim phiên bản fixture; mọi thay đổi có dòng CHANGELOG và người duyệt thứ hai; đổi held-out hay fixture = dataset version mới.</li>
+<li><b>Cỡ:</b> sai số ≈ ±1.96·√(p(1−p)/n). 15 case/family ≈ ±20 điểm.</li>
+</ul>
+
+<h2>3. Độ đo, Eval Run, ngưỡng</h2>
+<ul>
+<li><b>Grader:</b> code cho phần kiểm tra được; LLM judge chỉ cho phần không kiểm tra được, và chỉ sau khi so với nhãn người.</li>
+<li><b>Run:</b> mỗi case k lần (k = 3); lưu transcript; mean pass rate, passed every run, spread, flaky, p50/p95, cost.</li>
+<li><b>Ngưỡng:</b> theo hậu quả (safety = 0) → so Baseline (Δ &gt; spread; case tệ đi cần lý do) → số tuyệt đối tạm.</li>
+<li><b>Báo cáo:</b> nên sửa gì trước (mode × lượt mất × trần) · mất điểm ở đâu · luôn trượt/flaky · so Baseline · việc còn lại · từng case.</li>
+</ul>
+
+<h2>4. Agent và tối ưu</h2>
+<ul>
+<li>Tool bọc API gốc bằng quyền người dùng; description là prompt.</li>
+<li>Loop: <code>generateText</code>, <code>final_answer</code> không execute, stopWhen, timeout, maxRetries.</li>
+<li>Version: model, prompt, tools, context, code.hash. Mọi thay đổi = version mới.</li>
+<li>Tối ưu theo thứ tự lượt mất: thiếu khả năng → quy tắc prompt → kiểm tra bằng code → model.</li>
+</ul>
+
+<h2>5–6. Vận hành và quay vòng</h2>
+<ul>
+<li>Một dòng log JSON mỗi turn (version, outcome, ending, modelCalls, toolCalls, usage, latency, requestId) trước; trace OpenTelemetry sau.</li>
+<li>Monitor: chất lượng (feedback, outcome lạ), vận hành (lỗi, timeout, p95), chi phí.</li>
+<li>Rollout theo version; rollback = trỏ về version cũ.</li>
+<li>Trace → case: chọn (lỗi, feedback xấu, mẫu ngẫu nhiên) → gỡ PII → viết theo schema → người duyệt → CHANGELOG → quay về giai đoạn 2.</li>
+</ul>
+
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: Demystifying evals for AI agents</a></li>
+<li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic: Building effective agents</a></li>
+<li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Anthropic: Writing effective tools for agents</a></li>
+<li><a href="https://hamel.dev/blog/posts/evals-faq/">Hamel &amp; Shreya: AI Evals FAQ</a></li>
+</ul>
+<h2>Giai đoạn 3 trong template (Bài 13)</h2>
+<table>
+<tr><th>File (template/03-eval)</th><th>Vai trò</th></tr>
+<tr><td><code>grade.ts</code></td><td><code>RunRecord</code>: hợp đồng duy nhất giữa agent và harness. Chấm outcome/proposal, fact, citations, safety (canary, lệnh ghi)</td></tr>
+<tr><td><code>facts.ts</code></td><td>đọc số, tiền, trạng thái, ngày giờ trong câu tự do; từ ngữ domain qua <code>statusWords</code></td></tr>
+<tr><td><code>runner.ts</code></td><td>k lượt mỗi case; agent ném lỗi thì ghi ending <code>error</code></td></tr>
+<tr><td><code>scorecard.ts</code></td><td>pass rate, passed every run, spread, flaky, p95, cost, endings, gates</td></tr>
+<tr><td><code>report.ts</code></td><td>ngưỡng + báo cáo lỗi gộp theo nhãn + so Baseline</td></tr>
+<tr><td><code>gates.yaml</code></td><td>mỗi ngưỡng kèm lý do; gate family tắt khi family &lt; ~15 case</td></tr>
+</table>
+<p><b>Kiểm tra cái thước trước:</b> agent <code>oracle</code> (trả lời bằng chính <code>expect</code>) phải đạt 100%. <b>Thứ tự sửa:</b> safety trước, rồi theo lượt mất. Ví dụ chạy: <code>practice/minishop-evals/run-eval.ts --agent oracle|noisy</code>.</p>
+<h2>Giai đoạn 4 trong template (Bài 14)</h2>
+<table>
+<tr><th>File</th><th>Vai trò</th></tr>
+<tr><td><code>template/04-agent/version.ts</code></td><td>Assistant Version: model, tools, limits (maxModelCalls, timeout, retry), system, <code>change</code>, <code>code.hash</code> qua nhiều thư mục</td></tr>
+<tr><td><code>template/04-agent/tool.ts</code></td><td><code>defineTool</code>; luật nằm trong <code>run</code>; chỉ tool propose_* đặt <code>proposal</code></td></tr>
+<tr><td><code>template/04-agent/loop.ts</code></td><td><code>runTurn</code> → <code>RunRecord</code>; proposal chỉ tính khi tool kiểm tra xong VÀ outcome = proposal</td></tr>
+<tr><td><code>practice/minishop-agent/scripted.ts</code></td><td>model giả theo kịch bản (MockLanguageModelV4): test code miễn phí, không test phán đoán</td></tr>
+</table>
+<p><b>Vòng tối ưu:</b> Eval Run dev → nhãn → đổi MỘT thứ → version mới với <code>change</code> → test kịch bản → Eval Run, so Baseline (Δ &gt; spread) → held-out một lần trước release.</p>
+<h2>Giai đoạn 5–6 trong template (Bài 15)</h2>
+<table>
+<tr><th>File</th><th>Vai trò</th></tr>
+<tr><td><code>template/05-ops/log.ts</code></td><td>một dòng JSON mỗi lượt từ <code>RunRecord</code>: version, codeHash, user đã hash, text đã gỡ PII, ending, outcome, tools, toolErrors, latency, cost, citations, <code>flags</code>, feedback, confirmed</td></tr>
+<tr><td><code>template/05-ops/monitor.ts</code> + <code>alerts.yaml</code></td><td>tín hiệu theo ngày; luật = ngưỡng tuyệt đối hoặc bội số tuần nền; mỗi luật có <code>kind</code>: operations / quality / users</td></tr>
+<tr><td><code>template/06-feedback/triage.ts</code></td><td>an toàn → 👎 → tín hiệu khác; bỏ lượt chỉ có lỗi vận hành; giữ chỗ cho mẫu ngẫu nhiên</td></tr>
+<tr><td><code>template/06-feedback/draft.ts</code></td><td>case nháp cố ý không hợp lệ (TODO) cho tới khi người duyệt viết expect từ dữ liệu</td></tr>
+</table>
+<p><b>Kiểm tra không cần đáp án:</b> citation có trong kết quả tool · không có lệnh ghi · ending = final_answer. <b>Trace → case:</b> nháp → expect từ dữ liệu → covers (thiếu thì quay về requirements) → cases/ chung root → bump dataset version + CHANGELOG → oracle và độ phủ vẫn xanh.</p>
+</main>
+</body>
+</html>

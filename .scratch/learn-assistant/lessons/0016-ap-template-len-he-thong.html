@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 16: Áp template lên một hệ thống</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 16 · khoảng 20 phút · trước đó: <a href="0015-van-hanh-va-vong-phan-hoi.html">Bài 15</a> · tra cứu: <a href="../reference/apply-template.html">Áp template</a>, <a href="../reference/playbook.html">Playbook</a> · code: <code>template/scaffold.ts</code></p>
+<h1>Áp template lên một hệ thống</h1>
+<p class="subtitle">Một lệnh tạo khung. Sau đó, mỗi lần chạy test là biết bước tiếp theo phải làm gì.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Tạo khung assistant cho một hệ thống mới. Phân biệt phần dùng chung (không sửa) với phần của hệ thống (phải điền). Đi qua 11 bước theo đúng thứ tự, mỗi bước có một lệnh cho biết đã xong hay chưa. Và biết bốn chỗ phải nối khi hệ thống gốc là thật, không phải MiniShop.
+</div>
+
+<h2>1. Một lệnh tạo khung</h2>
+<pre><code>node template/scaffold.ts --name helpdesk --prefix hd --out ../helpdesk-assistant</code></pre>
+<table>
+<tr><th>Sinh ra</th><th>Là gì</th></tr>
+<tr><td><code>lib/</code></td><td>chép nguyên <code>template/02-dataset … 06-feedback</code>. <strong>Không sửa tại chỗ.</strong></td></tr>
+<tr><td><code>requirements.md</code></td><td>template giai đoạn 1</td></tr>
+<tr><td><code>evals/</code></td><td>config, cách đọc câu trả lời, case ví dụ, oracle, <code>run-eval.ts</code>, test độ phủ và harness</td></tr>
+<tr><td><code>agent/</code></td><td>một tool mẫu, <code>agent.ts</code>, version <code>hd-1</code>, <code>pin.ts</code>, model giả, test</td></tr>
+<tr><td><code>ops/</code></td><td><code>run-ops.ts</code>: log → tín hiệu, cảnh báo, triage, case nháp</td></tr>
+<tr><td><code>README.md</code></td><td>11 bước, mỗi bước có cột “xong khi”</td></tr>
+</table>
+<p>Mọi file của hệ thống đều có <code>TODO</code> và trỏ tới file MiniShop tương ứng làm ví dụ. Lệnh từ chối chạy nếu thư mục đích đã tồn tại, nên không ghi đè thứ gì.</p>
+
+<h2>2. Khung mới tinh đã cho biết việc đầu tiên</h2>
+<p>Tôi chạy thử scaffold cho một hệ thống “helpdesk” giả định, ngay sau khi tạo, chưa sửa gì:</p>
+<div class="scorecard">tsc                       sạch
+vitest                    11 đạt, 1 đỏ: covers every requirement
+                            requirement S1        0 case
+                            outcome dont-know     0 case
+                            outcome refuse:out-of-scope  0 case
+oracle --split all        100%
+--agent ai (không key)    dừng: needs OPENAI_API_KEY
+run-ops (log mẫu)         211 lượt, 10 cảnh báo, 11 case nháp</div>
+<p>Test đỏ không phải lỗi. Nó chính là danh sách việc: mỗi dòng là một requirement chưa có case. Khi bạn điền config từ requirements thật, danh sách này dài ra. Khi bạn viết case, nó ngắn lại. Khi nó xanh, giai đoạn 2 xong. Phần còn lại cũng vậy: oracle khác 100% thì cái thước đang sai; test ghim đỏ thì code đã đổi.</p>
+
+<h2>3. Thứ tự</h2>
+<p>Sắp lại các bước cho đúng thứ tự. Bấm từng bước theo thứ tự bạn nghĩ là đúng:</p>
+<div class="seq" id="order"></div>
+
+<h2>4. Bốn chỗ nối khi hệ thống gốc là thật</h2>
+<table>
+<tr><th>Chỗ nối</th><th>MiniShop</th><th>Hệ thống thật</th></tr>
+<tr><td><code>Api</code> trong tools</td><td>hàm cùng process</td><td>gọi API có sẵn bằng <strong>session của chính người dùng</strong>. Assistant không bao giờ thấy hoặc làm được nhiều hơn người dùng (ADR 0019)</td></tr>
+<tr><td>fixture</td><td><code>data.ts</code></td><td>seed DB test từ file khai báo, cùng NOW với manifest, có thêm phạm vi thứ hai chứa canary</td></tr>
+<tr><td><code>principalFor</code></td><td>tra USERS</td><td>đăng nhập user seed theo role × phạm vi</td></tr>
+<tr><td>ghi log</td><td>giả lập</td><td>server ghi <code>turnLog(meta, runTurn(…))</code> sau mỗi lượt; endpoint 👍/👎 ghi theo turnId</td></tr>
+</table>
+<p>Console Assistant của PayBridge là một ví dụ thật của cả bốn chỗ nối: <code>packages/console-assistant/src/console-api.ts</code> gọi API bằng session của người dùng, và <code>evals/console-assistant/fixture</code> seed một Postgres test.</p>
+
+<h2>5. Bốn quyết định không viết được bằng code</h2>
+<ul>
+<li>Ký requirements và chốt định nghĩa số liệu.</li>
+<li>Ngưỡng release và luật cảnh báo, mỗi số kèm lý do.</li>
+<li>Dữ liệu được gửi cho provider nào và giữ log bao lâu: ghi thành ADR.</li>
+<li>Ai duyệt case vào dataset, ai duyệt release.</li>
+</ul>
+<p>Template chừa sẵn chỗ cho từng quyết định (dòng “Người quyết định”, trường <code>reason</code>, <code>change</code>, CHANGELOG), nhưng không thể quyết thay bạn.</p>
+
+<h2>6. Kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc</strong>
+Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>, mục “Going from zero to one”: bắt đầu với 20–50 task từ lỗi thật, viết task rõ ràng, và xây grader trước. Mục đó chính là bước 1–5 của bài này.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong terminal. Nếu bạn cho tôi biết hệ thống thật muốn áp (nó làm gì, API ra sao, ai dùng), tôi sẽ chạy scaffold và cùng bạn viết <code>requirements.md</code>, tức bước 1.
+</div>
+
+</main>
+<script src="../assets/sequence.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+sequence('order', {
+  title: 'Áp template lên hệ thống mới',
+  steps: [
+    { text: 'Viết và ký requirements.md', why: 'Mọi thứ sau đều truy về đây: id của case, tool, outcome, ngưỡng.' },
+    { text: 'Chép id và tên vào evals/config.ts', why: 'Config là requirements dưới dạng code. Test độ phủ đọc nó để biết thiếu gì.' },
+    { text: 'Dựng fixture với NOW cố định và canary', why: 'Đáp án của case phải tính được từ dữ liệu khai báo.' },
+    { text: 'Viết case cho tới khi độ phủ xanh, oracle 100%', why: 'Dataset và cái thước phải đúng trước khi có agent để đo.' },
+    { text: 'Viết tools, prompt, version rồi pin', why: 'Luật vào code của tool, mỗi luật có một test kịch bản. Version ghim cả code.' },
+    { text: 'Eval Run thật trên dev, gán nhãn, so Baseline', why: 'Chỉ model thật mới cho biết phán đoán của nó. Mỗi lần chỉ đổi một thứ.' },
+    { text: 'Ghi turnLog trên production, chạy run-ops', why: 'Production cho câu hỏi thật; triage chọn lượt nên đọc.' },
+    { text: 'Duyệt nháp, viết expect từ dữ liệu, bump dataset', why: 'Vòng lặp khép lại và quay về bước 4 (hoặc bước 1 nếu requirements thiếu).' },
+  ],
+});
+
+quiz('quiz', [
+  {
+    q: '<code>lib/03-eval</code> thiếu một kiểu fact bạn cần. Nên làm gì?',
+    options: ['sửa thẳng trong lib', 'sửa template, chép lại', 'bỏ qua fact đó', 'viết grader riêng mới'],
+    answer: 1,
+    why: 'Sửa tại chỗ làm các dự án lệch nhau. Sửa ở một nơi, ghi lý do, rồi chép lại. Riêng <code>lib/04-agent</code>: sửa xong là code hash đổi, nên phải tạo version mới.',
+  },
+  {
+    q: 'Khung mới tạo xong, test độ phủ đỏ. Điều này nghĩa là gì?',
+    options: ['scaffold đang bị lỗi', 'cần cài package mới', 'đó là việc cần làm', 'nên xoá test đi'],
+    answer: 2,
+    why: 'Mỗi dòng đỏ là một requirement chưa có case. Giai đoạn 2 xong khi danh sách này rỗng.',
+  },
+  {
+    q: 'Tool của hệ thống thật nên gọi API bằng quyền của ai?',
+    options: ['session của người dùng', 'service account quyền rộng', 'quyền admin cho chắc', 'không cần xác thực'],
+    answer: 0,
+    why: 'Bằng quyền của người dùng thì assistant không thể thấy hay làm nhiều hơn họ, kể cả khi bị prompt injection (ADR 0019, rủi ro S1 và S2).',
+  },
+  {
+    q: 'Việc nào template <em>không</em> làm thay bạn được?',
+    options: ['tính pass rate, spread', 'chặn đề xuất sai', 'chốt ngưỡng cho release', 'gỡ email khỏi log'],
+    answer: 2,
+    why: 'Ngưỡng là quyết định theo hậu quả và ngân sách. Template chỉ chừa chỗ ghi số và lý do, còn quyết định là của người.',
+  },
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 1: Một turn của Console Assistant</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 1 · khoảng 25 phút · <a href="../reference/component-map.html">Bản đồ thành phần (tra cứu)</a></p>
+<h1>Một turn của Console Assistant</h1>
+<p class="subtitle">LLM, tools và một vòng lặp: toàn bộ “agent” nằm trong ba thứ đó.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ làm được</strong>
+Chỉ ra năm thành phần của <code>packages/console-assistant</code> nằm ở file nào, và kể lại từng bước một câu hỏi thật đi từ User tới <code>final_answer</code>. Mọi câu hỏi khác của bạn (RAG, image generation, eval, độ ổn định) đều là “thay đổi một trong năm thành phần này”, nên đây là nền cho cả khoá.
+</div>
+
+<h2>1. Agent là gì, nói thật ngắn</h2>
+
+<p>Tài liệu của AI SDK, thư viện mà package này dùng, định nghĩa: agent là <em>LLM dùng tools trong một vòng lặp</em> để làm xong một việc<span class="sidenote">AI SDK, <a href="https://ai-sdk.dev/docs/agents/overview">Agents overview</a>. Bản khớp đúng version <code>ai@7.1.1</code> nằm offline ở <code>node_modules/ai/docs/03-agents/01-overview.mdx</code>.</span>. Ba vai:</p>
+
+<ul>
+<li><strong>LLM</strong> đọc đề và <em>quyết định</em> bước tiếp theo: trả lời luôn, hay gọi tool nào với input gì.</li>
+<li><strong>Tool</strong> là một hàm của <em>chúng ta</em>. Model không tự chạy được gì cả, nó chỉ viết ra “tôi muốn gọi <code>get_payment</code> với id X”. Code của mình chạy hàm, rồi đưa kết quả lại cho model.</li>
+<li><strong>Loop</strong> lặp lại “gọi model → chạy tool → đưa kết quả lại” cho tới khi có điều kiện dừng.</li>
+</ul>
+
+<p>Ý quan trọng nhất của cả bài: <strong>model chỉ sinh ra chữ</strong>. Mọi quyền lực (đọc database, gọi API) nằm trong tool, và tool do mình viết. Vì vậy câu hỏi “agent có thể làm gì” luôn trả lời được bằng cách đọc danh sách tool.</p>
+
+<p>Anthropic gọi khối cơ bản này là <em>augmented LLM</em>: một LLM được gắn thêm retrieval, tools và memory<span class="sidenote">Anthropic, <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>, mục “Building block: The augmented LLM”. Bài viết năm 2024, phần công cụ cụ thể đã cũ, nhưng khái niệm vẫn đúng.</span>. Nhớ chữ <em>retrieval</em>: đó chính là chỗ RAG sẽ vào, ở bài 4.</p>
+
+<h2>2. Năm thành phần, năm file</h2>
+
+<figure class="wide">
+<svg viewBox="0 0 760 330" width="100%" role="img" aria-label="Sơ đồ thành phần Console Assistant">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b66"/></marker></defs>
+  <g font-size="12" fill="#1d1d1b">
+    <!-- question -->
+    <rect x="10" y="135" width="120" height="56" rx="4" fill="#fff" stroke="#1d1d1b"/>
+    <text x="70" y="158" text-anchor="middle" font-weight="600">Câu hỏi</text>
+    <text x="70" y="176" text-anchor="middle" fill="#6b6b66">+ TurnContext</text>
+    <!-- version -->
+    <rect x="200" y="12" width="210" height="62" rx="4" fill="#f3f1e7" stroke="#a8322d"/>
+    <text x="305" y="35" text-anchor="middle" font-weight="600">① Assistant Version</text>
+    <text x="305" y="54" text-anchor="middle" fill="#6b6b66">av-1.yaml · version.ts</text>
+    <!-- loop -->
+    <rect x="200" y="130" width="210" height="66" rx="4" fill="#fff" stroke="#a8322d" stroke-width="2"/>
+    <text x="305" y="155" text-anchor="middle" font-weight="600">② Loop: runTurn()</text>
+    <text x="305" y="175" text-anchor="middle" fill="#6b6b66">loop.ts · generateText</text>
+    <!-- model -->
+    <rect x="520" y="12" width="220" height="62" rx="4" fill="#fff" stroke="#1d1d1b" stroke-dasharray="4 3"/>
+    <text x="630" y="35" text-anchor="middle" font-weight="600">Model (OpenAI)</text>
+    <text x="630" y="54" text-anchor="middle" fill="#6b6b66">ngoài package, tính tiền</text>
+    <!-- tools -->
+    <rect x="520" y="130" width="220" height="66" rx="4" fill="#fff" stroke="#a8322d"/>
+    <text x="630" y="155" text-anchor="middle" font-weight="600">③ Tools</text>
+    <text x="630" y="175" text-anchor="middle" fill="#6b6b66">tools.ts · 5 read + final_answer</text>
+    <!-- api -->
+    <rect x="520" y="250" width="220" height="66" rx="4" fill="#fff" stroke="#a8322d"/>
+    <text x="630" y="275" text-anchor="middle" font-weight="600">④ ConsoleApi</text>
+    <text x="630" y="295" text-anchor="middle" fill="#6b6b66">console-api.ts → /internal</text>
+    <!-- result -->
+    <rect x="200" y="250" width="210" height="66" rx="4" fill="#fff" stroke="#a8322d"/>
+    <text x="305" y="275" text-anchor="middle" font-weight="600">⑤ TurnResult</text>
+    <text x="305" y="295" text-anchor="middle" fill="#6b6b66">answer · outcome · trace</text>
+    <!-- arrows -->
+    <g stroke="#6b6b66" fill="none" marker-end="url(#a)">
+      <path d="M130 163 H198"/>
+      <path d="M305 74 V128"/>
+      <path d="M410 150 C 460 120, 480 60, 518 50"/>
+      <path d="M518 60 C 480 80, 460 140, 412 160"/>
+      <path d="M410 168 H518"/>
+      <path d="M518 182 H412"/>
+      <path d="M630 196 V248"/>
+      <path d="M305 196 V248"/>
+    </g>
+    <text x="470" y="86" fill="#6b6b66" font-size="10.5">hỏi / quyết định</text>
+    <text x="436" y="160" fill="#6b6b66" font-size="10.5">gọi</text>
+    <text x="430" y="196" fill="#6b6b66" font-size="10.5">kết quả</text>
+    <text x="640" y="226" fill="#6b6b66" font-size="10.5">session của User</text>
+  </g>
+</svg>
+<figcaption>Năm thành phần (đỏ) nằm trong package; model nằm ngoài. Eval harness ở <code>evals/console-assistant</code> gọi đúng hàm <code>runTurn</code> này, nên eval chấm đúng code chạy thật.</figcaption>
+</figure>
+
+<table>
+<tr><th>#</th><th>Thành phần</th><th>File</th><th>Nó quyết định gì</th></tr>
+<tr><td>①</td><td>Assistant Version</td><td><code>assistant-versions/av-1.yaml</code>, <code>src/version.ts:19</code></td><td>Model nào, system prompt, danh sách tool, giới hạn (<code>maxModelCalls: 10</code>…), và <code>code.hash</code> của <code>src/</code>. Sửa bất cứ thứ gì = version mới (xem <code>GLOSSARY.md</code>).</td></tr>
+<tr><td>②</td><td>Loop</td><td><code>src/loop.ts:88</code> (<code>runTurn</code>)</td><td>Ghép prompt, gọi <code>generateText</code> của AI SDK, đặt điều kiện dừng, cộng token và tiền.</td></tr>
+<tr><td>③</td><td>Tools</td><td><code>src/tools.ts:80</code> (<code>TOOLS</code>), <code>:237</code> (<code>toolSet</code>)</td><td>Model <em>được phép</em> làm gì: 5 tool chỉ đọc, cộng <code>final_answer</code> để nộp bài.</td></tr>
+<tr><td>④</td><td>ConsoleApi</td><td><code>src/console-api.ts:6</code></td><td>Cửa ra ngoài duy nhất: <code>GET /internal/...</code> bằng chính access token và Mode của User (<a href="../../../docs/adr/0019-the-console-assistant-acts-with-the-users-own-session.md">ADR 0019</a>).</td></tr>
+<tr><td>⑤</td><td>TurnResult</td><td><code>src/loop.ts:39</code></td><td>Kết quả có cấu trúc: <code>answer</code>, <code>outcome</code>, <code>citations</code>, cùng trace (<code>toolCalls</code>, <code>usage</code>, <code>latencyMs</code>, <code>ending</code>) để chấm và debug.</td></tr>
+</table>
+
+<p>Hai chi tiết thiết kế đáng nhớ:</p>
+<ul>
+<li><strong>Organization và Mode không phải input của tool nào cả.</strong> Chúng được gắn vào <code>ConsoleApi</code> từ phía server. Model có bị lừa thì cũng không có tham số nào để xin dữ liệu của Organization khác.</li>
+<li><strong><code>final_answer</code> là một tool không có <code>execute</code>.</strong> Theo AI SDK, loop dừng khi model gọi một tool không có <code>execute</code><span class="sidenote">AI SDK, <a href="https://ai-sdk.dev/docs/agents/loop-control">Loop Control</a>: “The loop continues until … a tool that is invoked does not have an execute function, or … a stop condition is met.”</span>. Input của lần gọi đó (answer, outcome, citations) trở thành “bài nộp” có schema. Đây là cách ép model trả lời theo cấu trúc, thay vì một đoạn văn tự do.</li>
+</ul>
+
+<h2>3. Đi từng bước một turn thật</h2>
+
+<p>Dưới đây là transcript thật của Eval Case <code>diag-01</code> trong Eval Run ngày 9/12 (<code>evals/console-assistant/runs/transcripts/20261209-0939-av-1-dev/diag-01-1.json</code>). Bấm <em>Tiếp</em> hoặc dùng phím mũi tên. Ở mỗi bước, hãy <strong>đoán trước</strong> bước sau rồi mới bấm.</p>
+
+<div class="stepper" id="turn"></div>
+
+<h2>4. Tự kiểm tra (không mở code)</h2>
+
+<p>Trả lời từ trí nhớ trước. Chỗ nhớ được một cách khó khăn mới là chỗ bạn đang thật sự học.</p>
+
+<div class="quiz" id="quiz"></div>
+
+<h2>5. Bài tập trên code thật</h2>
+
+<p>Mở repo và tự tìm câu trả lời. Chỉ mở đáp án sau khi đã có câu trả lời của mình.</p>
+
+<h3>Bài tập A: khi model không chịu nộp bài</h3>
+<p>Giả sử model gọi <code>list_payments</code> ở cả 10 bước và không bao giờ gọi <code>final_answer</code>. Đọc <code>src/loop.ts</code> từ dòng 158 trở đi. <code>runTurn</code> trả về <code>ending</code> nào, và vì sao User không nhận được câu trả lời?</p>
+<details><summary>Đáp án</summary>
+<p><code>ending: 'call_limit'</code>. Loop dừng vì <code>isStepCount(version.context.maxModelCalls)</code> (10 bước). Bước cuối có tool call nhưng không có <code>final_answer</code>, nên rơi vào nhánh <code>if (last.toolCalls.length &gt; 0) return done('call_limit')</code>, với <code>answer</code> rỗng và <code>outcome: 'dont-know'</code>. Comment ở dòng 50 nói rõ: mọi <code>ending</code> khác <code>final_answer</code> là “a defect worth reading”. Ở bài về độ ổn định, đếm các <code>ending</code> sẽ là một trong những tín hiệu đầu tiên cần theo dõi.</p>
+</details>
+
+<h3>Bài tập B: tool cố tình giấu bớt dữ liệu</h3>
+<p>Trong <code>src/tools.ts</code>, tool <code>get_payment</code> không trả nguyên body từ API mà chọn từng trường. Tìm trường bị bỏ đi có comment giải thích. Vì sao không đưa hết cho model, cho tiện?</p>
+<details><summary>Đáp án</summary>
+<p><code>nextAction</code> bị bỏ vì “it can hold client secrets” (dòng 137). Mọi thứ tool trả về đều đi vào prompt, tức là gửi cho nhà cung cấp model và có thể bị model nhắc lại trong câu trả lời. ADR 0019 ghi rõ tool trả về “Console Assistant views”: không có NextAction, Provider Reference hay credentials. Bài học chung: <strong>tool là nơi lọc dữ liệu</strong>, không phải system prompt. Khi bạn tự viết tool RAG hay image generation, câu hỏi “cái gì được phép vào context” phải được trả lời ngay trong tool.</p>
+</details>
+
+<h3>Bài tập C: turn này tốn bao nhiêu tiền và thời gian đi đâu</h3>
+<p>Transcript <code>diag-01</code> có <code>usage</code> là <code>{ input: 648, cachedInput: 5872, output: 462 }</code> và <code>latencyMs: 31455</code>, còn hai tool call mất 10 ms và 12 ms. Dùng bảng giá trong <code>av-1.yaml</code> (USD cho một triệu token: input 0.10, cachedInput 0.01, output 0.50) và hàm <code>costUsd</code> ở <code>src/loop.ts</code>. Tính chi phí, rồi trả lời: 31 giây đó tiêu vào đâu?</p>
+<details><summary>Đáp án</summary>
+<p>648 × 0.10/1M + 5872 × 0.01/1M + 462 × 0.50/1M ≈ 0.0000648 + 0.0000587 + 0.000231 ≈ <strong>$0.00035</strong>. Rất rẻ. Phần lớn input là <em>cachedInput</em> nhờ prompt cache: system prompt đứng đầu và không đổi (comment ở dòng 126–127 của <code>loop.ts</code>).</p>
+<p>Về thời gian: tool chỉ mất 22 ms, nên gần như toàn bộ 31 giây là <strong>3 lần gọi model</strong>, kể cả thời gian model “suy nghĩ” với <code>reasoningEffort: medium</code>. Scorecard của Eval Run này có p95 latency 35 giây, trượt ngưỡng 20 giây. Muốn nhanh hơn thì phải giảm số lần gọi model hoặc thời gian của mỗi lần, không phải tối ưu API. Ticket <code>.scratch/console-agent/issues/11-av2-latency-and-prompt.md</code> đang nhắm đúng vấn đề này.</p>
+</details>
+
+<h2>6. Các câu hỏi của bạn nằm ở đâu trên bản đồ</h2>
+
+<table>
+<tr><th>Câu hỏi</th><th>Đổi thành phần nào</th><th>Bài</th></tr>
+<tr><td>Mở rộng nói chung</td><td>③ thêm tool, ① thêm tên tool vào version mới <code>av-2</code></td><td>2</td></tr>
+<tr><td>Đánh giá hệ thống</td><td>Không đổi gì trong package; <code>evals/console-assistant</code> gọi <code>runTurn</code> với dữ liệu cố định rồi chấm <code>TurnResult</code></td><td>3</td></tr>
+<tr><td>RAG</td><td>③ một tool tìm kiếm trên docs. Eval Run hiện tại có family <code>docs</code> chỉ đạt 41.7%, vì chưa có tool nào đọc được docs</td><td>4</td></tr>
+<tr><td>Chạy ổn định không</td><td>⑤ trace của mỗi turn, chạy mỗi case nhiều lần, theo dõi flaky case, p95, cost và <code>ending</code></td><td>5</td></tr>
+<tr><td>Image generation</td><td>③ hoặc nằm ngoài loop; phải tôn trọng ranh giới ở ④ và ADR 0019</td><td>6</td></tr>
+</table>
+
+<div class="source">
+<strong>Nguồn chính nên đọc (15 phút)</strong>
+<a href="https://ai-sdk.dev/docs/agents/loop-control">AI SDK: Loop Control</a>, đọc tới hết mục “Stop Conditions”. Rồi mở lại <code>src/loop.ts:135</code> (<code>stopWhen</code>): bạn sẽ đọc được từng chữ trong dòng đó. Nếu còn thời gian: <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic: Building effective agents</a>, hai mục đầu.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong Claude Code, ví dụ “prompt cache hoạt động thế nào”, “vì sao history chỉ giữ question/answer mà không giữ tool call”, hay “nếu tôi gọi <code>runTurn</code> thử bằng tay thì làm sao”. Khi bạn sẵn sàng, gõ <code>/teach</code> để sang bài 2, nơi bạn sẽ tự thêm một tool.
+</div>
+
+<nav class="course"><a href="../reference/component-map.html">Bản đồ thành phần</a><a href="0002-them-mot-tool.html">Bài 2: Thêm một tool →</a></nav>
+
+</main>
+
+<script src="../assets/stepper.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+const pre = (s) => `<pre><code>${s.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`;
+
+stepper('turn', [
+  {
+    who: 'Server (trước khi gọi model)',
+    title: 'Ghép đề bài cho model',
+    body: `<p>User là Operator của một Organization, đang ở Mode TEST, hỏi:</p>
+      <blockquote>Why was the Customer charged but Payment SEED-P13 still shows pending?</blockquote>
+      <p><code>runTurn</code> gửi cho model: (1) system prompt của <code>av-1</code>, (2) khối <code>&lt;session&gt;</code> (User, Role, Organization, Mode, giờ hiện tại), (3) câu hỏi, và (4) mô tả JSON Schema của 6 tool. Model chưa biết gì về dữ liệu; nó chỉ biết mình <em>có thể</em> gọi những tool nào.</p>`,
+  },
+  {
+    who: 'Model · lần gọi 1',
+    title: 'Quyết định: cần tìm Payment trước',
+    body: `<p>Model không có id (UUID) của Payment, chỉ có Upstream Reference <code>SEED-P13</code>. Nó trả về một <em>tool call</em> thay vì câu trả lời:</p>
+      ${pre('list_payments({ "q": "SEED-P13", "limit": 100 })')}
+      <p class="note">Đây chỉ là chữ do model sinh ra. Chưa có gì chạy cả.</p>`,
+  },
+  {
+    who: 'Tool · code của chúng ta',
+    title: 'list_payments chạy, 10 ms',
+    body: `<p>AI SDK kiểm tra input theo schema rồi gọi <code>execute</code>, tức <code>GET /internal/payments?q=SEED-P13&amp;limit=100</code> bằng token của User. Kết quả được cắt gọn rồi đưa lại cho model:</p>
+      ${pre('{"items":[{"id":"c1aa7ac7-…","upstreamReference":"SEED-P13",\n  "amount":"1300000","currency":"VND","status":"PENDING",\n  "latestTransaction":{"gatewayId":"test","status":"REQUIRES_REVIEW"}}],\n "nextCursor":null}')}`,
+  },
+  {
+    who: 'Model · lần gọi 2',
+    title: 'Có UUID rồi, lấy chi tiết',
+    body: `<p>Model thấy <code>REQUIRES_REVIEW</code> nhưng chưa biết lý do. Nó gọi tiếp:</p>
+      ${pre('get_payment({ "id": "c1aa7ac7-52d7-58e2-82ca-69e4a579429d" })')}
+      <p class="note">Đây là “loop”: sau mỗi tool result, AI SDK gọi model lại với toàn bộ lịch sử. Mỗi lần như vậy là một <em>step</em>.</p>`,
+  },
+  {
+    who: 'Tool · code của chúng ta',
+    title: 'get_payment chạy, 12 ms',
+    body: `<p>Trả về PaymentTransaction và lịch sử chuyển trạng thái của nó (đã bỏ <code>nextAction</code>):</p>
+      ${pre('status: REQUIRES_REVIEW, reviewReason: AMBIGUOUS_PROVIDER_STATUS,\nrefundRequired: true,\ntransitions: CREATED → PENDING → REQUIRES_REVIEW (status_query, system)')}`,
+  },
+  {
+    who: 'Model · lần gọi 3',
+    title: 'Nộp bài bằng final_answer',
+    body: `<p>Đủ dữ kiện. Model gọi tool <code>final_answer</code>:</p>
+      ${pre('final_answer({\n  "answer": "Payment SEED-P13 (1,300,000 VND) is still PENDING because its test PaymentTransaction … REQUIRES_REVIEW with reason AMBIGUOUS_PROVIDER_STATUS …",\n  "outcome": "answer",\n  "citations": ["payment:c1aa7ac7-…", "payment_transaction:cc61c01c-…"]\n})')}
+      <p><code>final_answer</code> không có <code>execute</code>, và <code>stopWhen</code> có <code>hasToolCall("final_answer")</code>, nên loop dừng ở đây.</p>`,
+  },
+  {
+    who: 'Server · loop.ts',
+    title: 'Đóng gói TurnResult',
+    body: `<p><code>runTurn</code> kiểm tra input của <code>final_answer</code> bằng zod rồi trả về:</p>
+      ${pre('ending: "final_answer"   outcome: "answer"\nmodelCalls: 3            toolCalls: 2 (list_payments, get_payment)\nusage: { input: 648, cachedInput: 5872, output: 462 }\nlatencyMs: 31455')}
+      <p>Eval harness sẽ chấm chính object này: outcome đúng không, có nhắc đúng id không, citation đúng không. Bài 3 nói về phần đó.</p>`,
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Khi mọi thứ diễn ra bình thường, điều gì làm vòng lặp trong <code>runTurn</code> dừng lại?',
+    options: ['API trả về 404', 'model gọi final_answer xong', 'hết maxToolResultChars ký tự', 'đủ mười tool call'],
+    answer: 1,
+    why: '<code>stopWhen: [isStepCount(10), hasToolCall("final_answer")]</code>, và <code>final_answer</code> không có <code>execute</code>. Chạm giới hạn 10 bước cũng làm loop dừng, nhưng đó là lỗi (<code>ending: "call_limit"</code>), không phải trường hợp bình thường. Lỗi 404 chỉ trở thành một tool result báo lỗi, và loop vẫn chạy tiếp.',
+  },
+  {
+    q: 'Ai quyết định Organization và Mode mà các tool nhìn thấy?',
+    options: ['model, qua tham số tool', 'system prompt của file av-1.yaml', 'session của User đăng nhập', 'harness eval, chọn ngẫu nhiên'],
+    answer: 2,
+    why: 'Không tool nào nhận Organization hay Mode làm input. <code>ConsoleApi</code> được tạo với access token và Mode của User (ADR 0019). System prompt chỉ <em>kể</em> cho model biết scope để nó trả lời cho đúng, chứ không thực thi gì.',
+  },
+  {
+    q: 'Trong transcript <code>diag-01</code>, <code>modelCalls</code> bằng 3 nhưng <code>toolCalls</code> chỉ có 2 phần tử. Vì sao?',
+    options: ['final_answer không có hàm execute', 'một tool call bị lỗi', 'cache trả lời một lần', 'model gọi tool song song'],
+    answer: 0,
+    why: '<code>toolCalls</code> chỉ ghi các tool được <em>chạy</em> (callback <code>record</code> nằm trong <code>execute</code>). Lần gọi model thứ ba sinh ra <code>final_answer</code>, tool này không có <code>execute</code> nên không bị ghi; input của nó trở thành answer/outcome/citations.',
+  },
+  {
+    q: 'Bạn sửa một câu trong system prompt của <code>av-1.yaml</code>. Theo quy ước của repo, điều gì phải xảy ra?',
+    options: ['chỉ cần chạy lại eval', 'cập nhật code.hash cho khớp', 'xoá prompt cache của OpenAI', 'tạo Assistant Version mới av-2'],
+    answer: 3,
+    why: 'Assistant Version là bất biến: đổi model, prompt, tool hay cách xử lý context đều tạo version mới (GLOSSARY.md). Có vậy thì scorecard của <code>av-1</code> mới mãi mãi nói về đúng một cấu hình. <code>code.hash</code> chỉ theo dõi code trong <code>src/</code>, không theo dõi prompt.',
+  },
+  {
+    q: 'Muốn Console Assistant trả lời được Eval Case <code>docs-01</code> (hỏi về chữ ký HMAC của webhook), cách hợp với kiến trúc này nhất là gì?',
+    options: ['đổi sang model lớn hơn', 'tăng maxModelCalls lên tới 50', 'thêm một tool search_docs mới', 'bỏ outcome dont-know khỏi schema'],
+    answer: 2,
+    why: 'Model trả lời <code>dont-know</code> vì không có tool nào đọc được docs, và prompt dặn nó không được bịa. Model lớn hơn hay nhiều bước hơn không tạo ra dữ liệu mới. Bỏ <code>dont-know</code> chỉ ép model bịa. Cần một nguồn dữ liệu mới, tức một tool mới: đó là RAG, ở bài 4.',
+  },
+]);
+</script>
+</body>
+</html>

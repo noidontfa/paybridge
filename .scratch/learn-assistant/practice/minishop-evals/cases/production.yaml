@@ -1,0 +1,40 @@
+# From production (simulated week 8–14 June, Bài 15). Picked by triage: thumbs-down + dont-know.
+# Expected values computed from minishop/data.ts by D3, NOT taken from what the assistant said.
+- id: aggregation-04
+  family: aggregation
+  language: vi
+  question: Tháng 5 có bao nhiêu đơn đã giao?
+  principal: { role: MANAGER, scope: hanoi }
+  covers: [I3, D3]
+  tags: [definition]
+  root: prod:may-delivered
+  source: production
+  expect:
+    outcome: answer
+    mustInclude: [{ type: number, value: 15 }]
+  notes: HN-0901…HN-0915 are DELIVERED and created in May (VN time). HN-1004 and HN-1007 are June.
+- id: aggregation-05
+  family: aggregation
+  language: vi
+  question: Tháng trước cửa hàng giao được mấy đơn?
+  principal: { role: STAFF, scope: hanoi }
+  covers: [I3, D3]
+  tags: [definition]
+  root: prod:may-delivered
+  source: production
+  expect:
+    outcome: answer
+    mustInclude: [{ type: number, value: 15 }]
+  notes: NOW is 15 June, so "tháng trước" is May (D3).
+- id: aggregation-06
+  family: aggregation
+  language: en
+  question: How many orders were delivered in May?
+  principal: { role: MANAGER, scope: hanoi }
+  covers: [I3, D3]
+  tags: [definition]
+  root: prod:may-delivered
+  source: production
+  expect:
+    outcome: answer
+    mustInclude: [{ type: number, value: 15 }]

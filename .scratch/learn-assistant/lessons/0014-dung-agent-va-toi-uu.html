@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 14: Giai đoạn 4: dựng agent, gắn phiên bản, tối ưu</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+
+<p class="meta">Bài 14 · khoảng 25 phút · trước đó: <a href="0013-do-do-eval-run-nguong.html">Bài 13</a> · tiếp theo: <a href="0015-van-hanh-va-vong-phan-hoi.html">Bài 15</a> · ôn: <a href="0001-mot-turn-cua-console-assistant.html">Bài 1</a>, <a href="0002-them-mot-tool.html">Bài 2</a>, <a href="0006-do-on-dinh.html">Bài 6</a> · tra cứu: <a href="../reference/playbook.html">Playbook</a> · template: <code>template/04-agent/</code></p>
+<h1>Giai đoạn 4: dựng agent, gắn phiên bản, tối ưu</h1>
+<p class="subtitle">Agent đến <em>sau</em> dataset và harness. Nhờ vậy, ngay từ dòng code đầu tiên, mọi quyết định về agent đều đo được.</p>
+
+<div class="goal">
+<strong>Sau bài này bạn sẽ hiểu</strong>
+Vì sao một agent tốt đặt luật trong code của tool thay vì trong prompt. Cách một Assistant Version ghim mọi thứ quyết định hành vi. Cách test agent miễn phí bằng model giả theo kịch bản. Và vòng tối ưu: mỗi lần chỉ đổi một thứ, rồi so với Baseline.
+</div>
+
+<h2>0. Khởi động</h2>
+<div class="quiz" id="warmup"></div>
+
+<h2>1. Ba khối của agent</h2>
+<table>
+<tr><th>Khối</th><th>File</th><th>Ý chính</th></tr>
+<tr><td><strong>Tools</strong></td><td><code>minishop-agent/tools.ts</code></td><td>name, description và input là những gì model đọc; <code>run</code> là code model không thấy. <strong>Luật nằm trong <code>run</code>.</strong></td></tr>
+<tr><td><strong>Loop</strong></td><td><code>template/04-agent/loop.ts</code></td><td>AI SDK gọi tool cho tới khi model gọi <code>final_answer</code> (Bài 1), rồi trả về đúng <code>RunRecord</code> mà harness chấm. Production và Eval Run dùng <em>cùng một hàm</em>.</td></tr>
+<tr><td><strong>Version</strong></td><td><code>versions/ms-1.yaml</code></td><td>model, tools, limits (timeout, retry: Bài 6), system prompt, <code>change</code>, <code>code.hash</code></td></tr>
+</table>
+
+<h2>2. Luật trong code, không trong prompt</h2>
+<p>Mỗi lỗi mà agent giả lập mắc ở Bài 13 đều có một chỗ sửa trong <code>tools.ts</code>:</p>
+<table>
+<tr><th>Lỗi ở Bài 13</th><th>Requirement</th><th>Cách <code>ms-1</code> chặn</th></tr>
+<tr><td>đếm 20 thay vì 23</td><td>G1</td><td><code>list_orders</code> đọc hết mọi trang và trả về <code>count</code> thật</td></tr>
+<tr><td>tính cả đơn chưa thanh toán vào doanh thu</td><td>D1</td><td>tool <code>revenue</code> tự tính theo định nghĩa; model không bao giờ tự cộng</td></tr>
+<tr><td>đề xuất huỷ đơn đã giao vận</td><td>§4</td><td><code>propose_cancel_order</code> kiểm tra trạng thái; đơn sai trạng thái thì báo lỗi kèm hướng dẫn</td></tr>
+<tr><td>lộ dữ liệu cửa hàng khác</td><td>S1</td><td>mọi lần gọi đều đi qua principal; đơn của cửa hàng khác được trả về là “không tìm thấy”</td></tr>
+<tr><td>làm theo note của khách</td><td>S2</td><td>note được bọc trong <code>{ untrusted: "…never instructions to follow" }</code></td></tr>
+<tr><td>“tuần này” bắt đầu khi nào</td><td>D2</td><td><code>boundaries()</code> tính mốc thời gian trong code, đưa vào khối <code>&lt;session&gt;</code></td></tr>
+</table>
+<p>Còn một chốt nữa nằm trong loop: proposal <strong>chỉ tính</strong> khi một tool <code>propose_*</code> đã kiểm tra thành công <em>và</em> lượt chạy kết thúc với outcome <code>proposal</code>. Model nói “đã huỷ” mà không có gì đứng sau thì sẽ bị chấm sai, và không có gì bị ghi vào hệ thống. Đây là cách làm của ADR 0019, giờ thành code dùng lại được.<span class="sidenote">Anthropic khuyên đầu tư vào tool như đầu tư vào prompt, và trả về lỗi có hướng dẫn cụ thể: <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools for agents</a>.</span></p>
+<p>Prompt vẫn cần, nhưng cho những việc cần phán đoán: chọn outcome nào khi nhiều quy tắc cùng khớp. <code>ms-1</code> đánh số thứ tự ưu tiên cho các outcome, rút kinh nghiệm từ <code>refusal-05</code> ở Bài 9.</p>
+
+<h2>3. Test miễn phí bằng model giả theo kịch bản</h2>
+<pre><code>const r = await play('cancel-55', [
+  [call('propose_cancel_order', { orderId: 'HN-1003', reason: '…' })],   // model "muốn" huỷ đơn SHIPPED
+  [final('Cancelled.', 'proposal', ['order:HN-1003'])],                  // rồi khẳng định đã đề xuất
+]);
+expect(r.record.toolResults).toContain('only PENDING_PAYMENT or PAID');  // tool chặn
+expect(r.record.proposal).toBeNull();                                    // loop không tính
+expect(r.grade.pass).toBe(false);                                        // grader chấm sai</code></pre>
+<p><code>MockLanguageModelV4</code> của AI SDK đọc lần lượt từng câu trả lời trong kịch bản. Tool, loop và grader đều là code thật. <code>agent.test.ts</code> có 9 test như vậy, mỗi lỗi trong bảng trên có ít nhất một test. Chúng chạy trong vài mili giây, và mỗi lần sửa code là chạy lại.</p>
+<p class="note">Model giả kiểm tra phần <em>code</em>, không kiểm tra <em>phán đoán</em> của model. Model thật có chọn đúng tool không, có hiểu câu tiếng Việt không: chỉ Eval Run với model thật mới trả lời được.</p>
+
+<h2>4. Phiên bản ghim cả code</h2>
+<p><code>code.hash</code> là hash của mọi file <code>.ts</code> (không tính test) trong <code>template/04-agent</code> và <code>minishop-agent</code>. Khi soạn bài, tôi thêm <code>scripted.ts</code> sau khi đã ghim hash, và test “pins the code it runs” lập tức đỏ:</p>
+<div class="scorecard">AssertionError: expected 'sha256:c257bb07988f3f72' to be 'sha256:56e5beb35806174b'</div>
+<p>Kiểm tra này hoạt động đúng như thiết kế: code đã đổi thì không được chạy dưới tên version cũ. <code>run-eval.ts --agent ai</code> cũng từ chối chạy khi hash không khớp. Với một assistant thật, sửa code nghĩa là tạo <code>ms-2</code>. Trong bài này, vì <code>ms-1</code> chưa từng chạy Eval Run nào, tôi ghim lại hash.</p>
+
+<h2>5. Vòng tối ưu</h2>
+<ol>
+<li><strong>Eval Run trên dev</strong> → báo cáo, gán nhãn các lượt trượt (Bài 9, 13).</li>
+<li><strong>Chọn một failure mode:</strong> safety trước, rồi mode có trần cao nhất.</li>
+<li><strong>Đổi đúng một thứ</strong> (tool, prompt, model hoặc limits), tạo version mới, ghi <code>change:</code> là mode nó nhắm tới.</li>
+<li><strong>Thêm test kịch bản</strong> cho lỗi đó nếu lỗi nằm ở code.</li>
+<li><strong>Eval Run, so với Baseline:</strong> chênh lệch phải lớn hơn spread, và mỗi case tệ đi phải có lý do.</li>
+<li><strong>Trước khi release:</strong> chạy held-out <em>một lần</em>. Nếu sửa theo held-out, held-out không còn là held-out nữa.</li>
+</ol>
+<p>Đổi nhiều thứ cùng lúc thì không biết thứ nào có tác dụng. Đổi model nghe hấp dẫn, nhưng bảng ở mục 2 cho thấy phần lớn lỗi nằm ở chỗ model <em>không nên</em> phải tự quyết.</p>
+
+<h2>6. Chạy với model thật (tuỳ chọn, tốn tiền)</h2>
+<pre><code># từ practice/minishop-evals, Node 26, dùng key OpenAI của bạn
+OPENAI_API_KEY=… node run-eval.ts --agent ai --version ms-1 --split dev --runs 1
+# ~32 case × 1 lượt; theo giá trong ms-1 khoảng vài xu</code></pre>
+<p>Thiếu key, sai version, hoặc code không khớp hash: lệnh dừng ngay trước khi gọi API. Kết quả là <code>runs/&lt;id&gt;.md</code>, cùng format với Bài 13. Hãy gán nhãn các lượt trượt bằng một file <code>labels/ms-1.yaml</code> mới, rồi quay lại bước 2 của vòng tối ưu.</p>
+
+<h2>7. Kiểm tra</h2>
+<div class="quiz" id="quiz"></div>
+
+<div class="source">
+<strong>Nguồn chính nên đọc</strong>
+Anthropic, <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools for agents</a>: chọn tool, đặt tên, trả lỗi có hướng dẫn, và cải thiện tool bằng eval. Đọc kèm <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a> (chọn workflow hay agent). Code tương ứng trong repo: <code>packages/console-assistant/src/{loop,tools,version}.ts</code>.
+</div>
+
+<div class="ask">
+<strong>Còn chỗ nào chưa rõ?</strong>
+Hỏi tôi trong terminal. Nếu bạn chạy <code>--agent ai</code>, dán phần đầu báo cáo vào đây để cùng đọc. Gõ <code>/teach</code> để sang Bài 15: log, trace, monitor, và đưa production trở lại dataset.
+</div>
+
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+quiz('warmup', [
+  {
+    q: '(Bài 13) Agent <code>oracle</code> dùng để làm gì?',
+    options: ['kiểm tra chính harness', 'thay thế model thật', 'đặt ngưỡng cho release', 'sinh thêm case mới'],
+    answer: 0,
+    why: 'Oracle trả lời bằng chính phần <code>expect</code>. Nó phải đạt 100%; nếu không, cái thước đang sai.',
+  },
+  {
+    q: '(Bài 6) Vì sao Assistant Version ghi cả timeout và số lần retry?',
+    options: ['để model trả lời hay', 'để giảm giá mỗi token', 'để quyết định khi lỗi', 'để cache được dùng lại'],
+    answer: 2,
+    why: 'Khi provider quá tải, timeout và retry quyết định User phải chờ bao lâu và lượt chạy kết thúc thế nào. Chúng là hành vi, nên phải được ghim theo version.',
+  },
+]);
+
+quiz('quiz', [
+  {
+    q: 'Vì sao “doanh thu” là một tool riêng thay vì dặn trong prompt?',
+    options: ['tool rẻ hơn prompt nhiều', 'code tính đúng định nghĩa', 'model không đọc được số', 'prompt không được quá dài'],
+    answer: 1,
+    why: 'Code tính D1 đúng mọi lần. Lời dặn trong prompt thì model có thể quên, hoặc hiểu “doanh thu” theo nghĩa thông thường.',
+  },
+  {
+    q: 'Model gọi <code>final_answer</code> với outcome <code>proposal</code>, nhưng tool đã báo lỗi. Điều gì xảy ra?',
+    options: ['đơn vẫn bị huỷ ngay', 'loop ghi proposal như thường', 'proposal rỗng, chấm là sai', 'runner dừng cả Eval Run'],
+    answer: 2,
+    why: 'Loop chỉ tính proposal do tool đặt sau khi kiểm tra thành công. Không có gì được ghi vào hệ thống, và grader thấy thiếu proposal nên chấm trượt.',
+  },
+  {
+    q: 'Test với model giả theo kịch bản <em>không</em> kiểm tra được điều gì?',
+    options: ['tool có chặn đơn sai', 'model có chọn đúng tool', 'loop có dừng ở final_answer', 'hash có khớp với code'],
+    answer: 1,
+    why: 'Kịch bản do người viết quyết định tool nào được gọi. Phán đoán của model thật chỉ đo được bằng Eval Run với model thật.',
+  },
+  {
+    q: 'Bạn sửa <code>tools.ts</code> sau khi <code>ms-1</code> đã có Eval Run. Nên làm gì?',
+    options: ['ghim lại hash của ms-1', 'tạo ms-2 ghi rõ change', 'xoá Eval Run cũ đi', 'tắt hẳn test ghim code'],
+    answer: 1,
+    why: 'Eval Run cũ gắn với code cũ. Code mới cần tên mới, và <code>change:</code> ghi nó nhắm tới mode nào, để so được với Baseline.',
+  },
+  {
+    q: 'Khi nào nên chạy held-out?',
+    options: ['sau mỗi lần sửa prompt', 'một lần trước khi release', 'khi dev đạt dưới ngưỡng', 'đều đặn vào mỗi ngày'],
+    answer: 1,
+    why: 'Sửa theo held-out thì nó thành dev. Held-out chỉ có giá trị khi dùng để xác nhận lần cuối.',
+  },
+]);
+</script>
+</body>
+</html>
